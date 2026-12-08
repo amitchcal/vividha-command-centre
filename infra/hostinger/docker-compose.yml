@@ -1,0 +1,44 @@
+# n8n + Caddy (automatic HTTPS) for a fresh "Ubuntu 24.04" Hostinger VPS.
+# Used by setup.sh only when the server was NOT created from Hostinger's "Ubuntu 24.04 with n8n" template.
+# Values come from /opt/vividha-n8n/.env (written by setup.sh). Traceability: Phase 0, NFR-Security, NFR-Reliability.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - N8N_DOMAIN=${N8N_DOMAIN}
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:stable
+    restart: unless-stopped
+    environment:
+      - N8N_HOST=${N8N_DOMAIN}
+      - N8N_PROTOCOL=https
+      - N8N_PORT=5678
+      - WEBHOOK_URL=https://${N8N_DOMAIN}/
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}   # keep a copy offline: without it, saved credentials cannot be decrypted
+      - GENERIC_TIMEZONE=Asia/Kolkata
+      - TZ=Asia/Kolkata
+      - N8N_SECURE_COOKIE=true
+      - N8N_PROXY_HOPS=1
+      - N8N_RUNNERS_ENABLED=true
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - EXECUTIONS_DATA_PRUNE=true                # keep the disk small
+      - EXECUTIONS_DATA_MAX_AGE=336               # hours = 14 days
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=none      # failures are kept for debugging (US-05)
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=all
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./backup:/backup
+    expose: ["5678"]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  n8n_data:

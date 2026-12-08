@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.1.0 – Phase 0 foundations (8 Dec 2026)
+
+### Added
+- Monorepo layout; IYA demo moved to `legacy/iya-demo` as a pattern library.
+- Supabase project `vividha-command-centre` (Mumbai): 18 tables, all with brand_id; RLS on every table; publish
+  functions `claim_for_publish` / `finish_publish` (no double posts, brand check, audit row). US-04, US-05, US-06.
+- Seed data: AccelPro (active, brand colours read from accelpro.academy), Affiqube and Consulting (inactive),
+  AccelPro channels, agents AG-01 to AG-11.
+- `/health` page and `/api/health`: Supabase, Claude, OpenAI, n8n, webhook round trip, Telegram, Brevo. US-05.
+- Interim password sign-in (replaced by Supabase Auth in Phase 1).
+- n8n `wf_core_health` workflow and the agent webhook contract.
+- Hostinger setup script (hardening, n8n + Caddy HTTPS, nightly workflow backup to GitHub).
+- Docs: user stories with acceptance criteria, secrets checklist, Phase 0 plan, cost estimate, demo script.
+
+### Changed
+- Build order: platform approvals first, then server, then agents in order of approval.
+
+### Fixed
+- Supabase advisor 0029: RLS helper moved to the `private` schema so it is not callable over the API.
