@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 – AG-06 Meta Publisher (8 Dec 2026)
+
+### Added
+- `wf_pub_meta` (AG-06): Facebook Page and Instagram publishing with claim, preflight (daily limit, content rules), per-brand credential, Page/Instagram brand check, Reel status polling, finish_publish, run and event logging. US-04, US-05, US-06.
+- Build script `n8n/src/build.mjs`; Code-node logic kept as separate JS files.
+- End-to-end tests in a local n8n against a mock Supabase and Meta API (5 scenarios, 17 checks, all passing).
+- Docs: docs/ag-06-meta-publisher.md.
+
 ## 0.1.0 – Phase 0 foundations (8 Dec 2026)
 
 ### Added
