@@ -20,6 +20,7 @@ const todayStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), is
 
 return [{
   json: {
+    agent_id: 'AG-06',
     ok: errors.length === 0,
     error: errors.length ? errors.join('; ') : null,
     brand_id: brand,

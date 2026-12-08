@@ -10,16 +10,19 @@ const N8N = process.env.N8N_BIN;
 const MOCK = 'http://127.0.0.1:4010';
 const ITEM = '11111111-1111-4111-8111-111111111111';
 
-function prepare(dir) {
-  const wf = JSON.parse(readFileSync(join(here, '..', 'workflows', '00_Core', 'wf_pub_meta.json'), 'utf8'));
-  wf.id = 'agTestWf06';
-  const ids = { supabaseApi: 'credSb', facebookGraphApi: 'credMeta', httpHeaderAuth: 'credHdr' };
+function prepare(dir, file) {
+  const wf = JSON.parse(readFileSync(join(here, '..', 'workflows', '00_Core', `${file}.json`), 'utf8'));
+  wf.id = 'agTestWf';
+  const ids = { supabaseApi: 'credSb', facebookGraphApi: 'credMeta', httpHeaderAuth: 'credHdr', youTubeOAuth2Api: 'credYt' };
   for (const n of wf.nodes) {
     if (n.name === 'Config') {
       n.parameters.jsCode = n.parameters.jsCode
         .replace("'https://crxhjbilasvmemawgcsb.supabase.co'", `'${MOCK}'`)
-        .replace('`https://graph.facebook.com/${GRAPH_VERSION}`', '`' + MOCK + '/${GRAPH_VERSION}`');
+        .replace('`https://graph.facebook.com/${GRAPH_VERSION}`', '`' + MOCK + '/${GRAPH_VERSION}`')
+        .replace("'https://www.googleapis.com/youtube/v3'", `'${MOCK}/youtube/v3'`)
+        .replace("'https://www.googleapis.com/upload/youtube/v3'", `'${MOCK}/upload/youtube/v3'`);
     }
+    if (n.name === 'Preflight') n.parameters.jsCode = n.parameters.jsCode.replace('/^https:\\/\\//i.test(video.url)', '/^https?:\\/\\//i.test(video.url)');
     if (n.name === 'Test input') n.parameters.jsCode = n.parameters.jsCode.replace('PASTE-CONTENT-ITEM-ID', ITEM);
     for (const [type, c] of Object.entries(n.credentials || {})) c.id = ids[type];
   }
@@ -28,6 +31,8 @@ function prepare(dir) {
     { id: 'credSb', name: 'Core · Supabase', type: 'supabaseApi', data: { host: MOCK, serviceRole: 'test-service-key' } },
     { id: 'credMeta', name: 'AccelPro · Meta', type: 'facebookGraphApi', data: { accessToken: 'SYSTEM_USER_TOKEN' } },
     { id: 'credHdr', name: 'Core · Command Centre secret', type: 'httpHeaderAuth', data: { name: 'x-cc-secret', value: 'test' } },
+    { id: 'credYt', name: 'AccelPro · YouTube', type: 'youTubeOAuth2Api',
+      data: { clientId: 'cid', clientSecret: 'csecret', oauthTokenData: { access_token: 'YT_TOKEN', token_type: 'Bearer', refresh_token: 'r', expires_in: 3599 } } },
   ]));
 }
 
@@ -35,7 +40,7 @@ function runScenario(scenario) {
   const dir = `/tmp/n8n-e2e-${scenario}`;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  prepare(dir);
+  prepare(dir, scenario.startsWith('yt') ? 'wf_pub_youtube' : 'wf_pub_meta');
   const env = { ...process.env, N8N_USER_FOLDER: dir, N8N_ENCRYPTION_KEY: 'e2e-test-key-0123456789', N8N_DIAGNOSTICS_ENABLED: 'false',
     DB_SQLITE_POOL_SIZE: '1', N8N_RUNNERS_ENABLED: 'true', N8N_LOG_LEVEL: 'warn' };
   execFileSync(N8N, ['import:credentials', `--input=${dir}/creds.json`], { env, stdio: 'pipe' });
@@ -47,7 +52,7 @@ function runScenario(scenario) {
     execFileSync('sleep', ['1']);
     let out = '';
     try {
-      out = execFileSync(N8N, ['execute', '--id=agTestWf06', '--rawOutput'], { env, encoding: 'utf8', timeout: 180000, stdio: ['ignore', 'pipe', 'pipe'] });
+      out = execFileSync(N8N, ['execute', '--id=agTestWf', '--rawOutput'], { env, encoding: 'utf8', timeout: 180000, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
       out = (e.stdout || '') + (e.stderr || '');
     }
@@ -83,6 +88,23 @@ const checks = {
   daily_limit: (c) => [
     ['No Meta call made', c.every((x) => !x.key.includes('/v26.0/'))],
     ['finish_publish failed with daily-limit message', finish(c)?.p_ok === false && /Daily limit reached/.test(finish(c)?.p_error || '')],
+  ],
+  yt_upload: (c) => [
+    ['Channel checked with the brand credential', has(c, 'GET /youtube/v3/channels')[0]?.auth === 'Bearer YT_TOKEN'],
+    ['Resumable session started with metadata', (() => { const x = has(c, 'POST /upload/youtube/v3/videos')[0]; const b = x?.body;
+      return x?.query.uploadType === 'resumable' && b?.snippet?.title === 'Three AI habits for project managers' && b.snippet.categoryId === '27'
+        && b.snippet.tags.includes('AIforPM') && b.status.privacyStatus === 'private' && b.status.containsSyntheticMedia === true && x.uptype === 'video/mp4'; })()],
+    ['Video bytes uploaded to the session URL', (() => { const x = has(c, 'PUT /upload/session/abc')[0]; return x?.auth === 'Bearer YT_TOKEN' && x.body?.raw_head?.startsWith('FAKE-MP4'); })()],
+    ['finish_publish ok with watch URL', finish(c)?.p_ok === true && finish(c)?.p_url === 'https://www.youtube.com/watch?v=vid123'],
+    ['agent_runs row success as AG-05', (() => { const b = has(c, 'POST /rest/v1/agent_runs')[0]?.body; return b?.status === 'success' && b.agent_id === 'AG-05'; })()],
+  ],
+  yt_mismatch: (c) => [
+    ['No upload started', has(c, 'POST /upload/youtube/v3/videos').length === 0],
+    ['finish_publish failed with brand-check message', finish(c)?.p_ok === false && /Brand check failed/.test(finish(c)?.p_error || '')],
+  ],
+  yt_no_video: (c) => [
+    ['No download and no YouTube call', c.every((x) => !x.key.includes('/files/') && !x.key.includes('youtube'))],
+    ['finish_publish failed asking for a video', finish(c)?.p_ok === false && /needs one video/.test(finish(c)?.p_error || '')],
   ],
   not_claimable: (c) => [
     ['No Meta call and no finish_publish', c.every((x) => !x.key.includes('/v26.0/')) && !finish(c)],

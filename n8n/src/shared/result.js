@@ -1,4 +1,4 @@
-// AG-06 · Result — every path (success or failure) ends here in one shape.
+// Shared · Result — every path (success or failure) ends here in one shape.
 const j = $input.first().json;
 const ok = j.ok === true;
 return [{

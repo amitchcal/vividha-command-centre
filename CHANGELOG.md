@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 – AG-05 YouTube Publisher (8 Dec 2026)
+
+### Added
+- `wf_pub_youtube` (AG-05): resumable upload with per-brand Google credential, channel brand check, YouTube metadata limits, AI disclosure (`containsSyntheticMedia`), privacy by channel status, size cap. US-04, US-05, US-06.
+- YouTube scenarios in the end-to-end tests (3 scenarios, 9 checks).
+
+### Changed
+- Claim check, result and run-logging Code nodes moved to `n8n/src/shared/`; agent id now comes from each workflow's Config. AG-06 re-tested: all checks pass.
+
 ## 0.2.0 – AG-06 Meta Publisher (8 Dec 2026)
 
 ### Added

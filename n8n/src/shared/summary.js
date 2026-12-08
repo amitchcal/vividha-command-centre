@@ -1,4 +1,4 @@
-// AG-06 · Run summary — rows for agent_runs and events (Agent Console, US-05).
+// Shared · Run summary — rows for agent_runs and events (Agent Console, US-05).
 const cfg = $('Config').first().json;
 const item = $('Check claim').first().json.item;
 const res = $('Result').first().json;
@@ -12,7 +12,7 @@ return [{
     run: {
       brand_id: cfg.brand_id,
       work_order_id: cfg.work_order_id,
-      agent_id: 'AG-06',
+      agent_id: cfg.agent_id,
       status: res.ok && finishOk ? 'success' : 'error',
       input: { content_item_id: item.id, channel: item.channel },
       output: { url: res.url, post_id: res.post_id },
@@ -22,7 +22,7 @@ return [{
     },
     event: {
       brand_id: cfg.brand_id,
-      source: 'AG-06',
+      source: cfg.agent_id,
       work_order_id: cfg.work_order_id,
       type: 'publish',
       status: res.ok && finishOk ? 'success' : 'error',

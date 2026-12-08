@@ -1,4 +1,4 @@
-// AG-06 · Check claim — did claim_for_publish lock the item for us? (no double posts, brand check). US-04.
+// Shared · Check claim — did claim_for_publish lock the item for us? (no double posts, brand check). US-04.
 const cfg = $('Config').first().json;
 const res = $input.first().json;
 const short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 300);

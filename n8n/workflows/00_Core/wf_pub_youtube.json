@@ -1,0 +1,1241 @@
+{
+  "name": "wf_pub_youtube · AG-05 YouTube Publisher (00_Core)",
+  "nodes": [
+    {
+      "name": "Webhook (AG-05)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "68fd6999-73d7-4f18-9157-db8e14e2a726",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Core · Command Centre secret"
+        }
+      },
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ag-05",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e5a10413-3cc5-491b-9c83-24d31e836ba9",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Accepted (202)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { accepted: true, agent: 'AG-05' } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "7074ef2d-b822-4227-b31c-eec3f1f067b6",
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "name": "Run test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "id": "bfefd8b3-bdc3-4c54-90ba-8ce23c117d6e",
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "name": "Test input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-05 · Test input — used only by \"Run test\" (manual). Paste the content item id to publish.\nreturn [{ json: { brand_id: 'accelpro', content_item_id: 'PASTE-CONTENT-ITEM-ID' } }];\n"
+      },
+      "id": "b4604bf2-8f3e-4f3f-9ee4-04baa0b209bb",
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-05 · Config — normalise the request and set run constants. Stories: US-04, US-06.\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst YT_API = 'https://www.googleapis.com/youtube/v3';\nconst YT_UPLOAD = 'https://www.googleapis.com/upload/youtube/v3';\nconst MAX_VIDEO_MB = 1024; // protects the server's memory; raise on a bigger VPS\n\nconst raw = $input.first().json;\nconst req = raw && typeof raw.body === 'object' && raw.body !== null ? raw.body : raw;\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\n\nconst brand = String(req.brand_id || '').trim();\nconst item = String(req.content_item_id || '').trim();\nconst errors = [];\nif (!/^[a-z0-9_]+$/.test(brand)) errors.push('brand_id is missing or invalid');\nif (!UUID.test(item)) errors.push('content_item_id is missing or not a UUID');\n\nconst now = new Date();\nconst ist = new Date(now.getTime() + 330 * 60000);\nconst todayStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60000);\n\nreturn [{\n  json: {\n    agent_id: 'AG-05',\n    ok: errors.length === 0,\n    error: errors.length ? errors.join('; ') : null,\n    brand_id: brand,\n    content_item_id: item,\n    work_order_id: UUID.test(String(req.work_order_id || '')) ? req.work_order_id : null,\n    supabase_url: SUPABASE_URL,\n    yt_api: YT_API,\n    yt_upload: YT_UPLOAD,\n    max_video_mb: MAX_VIDEO_MB,\n    started_at: now.toISOString(),\n    today_start: todayStart.toISOString(),\n  },\n}];\n"
+      },
+      "id": "69469b92-8129-43cc-8e0c-55c377cb23f0",
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "name": "Claim item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/rpc/claim_for_publish",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_item: $('Config').first().json.content_item_id, p_brand: $('Config').first().json.brand_id }) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "2b628872-175b-452f-8197-488c0eb1cb4b",
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "name": "Check claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Shared · Check claim — did claim_for_publish lock the item for us? (no double posts, brand check). US-04.\nconst cfg = $('Config').first().json;\nconst res = $input.first().json;\nconst short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 300);\n\nif (!cfg.ok) return [{ json: { claimed: false, reason: `Bad request: ${cfg.error}` } }];\nif (res.statusCode !== 200) {\n  return [{ json: { claimed: false, reason: `Claim failed: HTTP ${res.statusCode} ${short(res.body)}` } }];\n}\nconst rows = Array.isArray(res.body) ? res.body : [];\nif (!rows.length) {\n  return [{ json: { claimed: false, reason: 'Not claimable: item is not scheduled/failed, is already published, or belongs to another brand' } }];\n}\nreturn [{ json: { claimed: true, item: rows[0] } }];\n"
+      },
+      "id": "e75b5001-2780-4688-a871-6c1a95446fbc",
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "name": "Claimed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7975845d-1c75-4e93-972e-79b937b6c8fe",
+              "leftValue": "={{ $json.claimed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "7f87bea5-32f6-4c6b-b3f5-ae269c736e56",
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "name": "Log skipped",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/events",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ brand_id: $('Config').first().json.brand_id, source: $('Config').first().json.agent_id, work_order_id: $('Config').first().json.work_order_id, type: 'publish_skipped', status: 'skipped', payload: { content_item_id: $('Config').first().json.content_item_id, reason: $json.reason } }) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "f74c39a9-802d-44af-abe8-900f3c00d250",
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "name": "Get YouTube channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/channels",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "select",
+              "value": "platform,account_ref,status,daily_limit"
+            },
+            {
+              "name": "brand_id",
+              "value": "=eq.{{ $('Check claim').first().json.item.brand_id }}"
+            },
+            {
+              "name": "platform",
+              "value": "eq.youtube"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "c1819ec6-303a-46e1-bb48-f59c36a2452e",
+      "position": [
+        1440,
+        200
+      ]
+    },
+    {
+      "name": "Published today",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/content_items",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "select",
+              "value": "id"
+            },
+            {
+              "name": "brand_id",
+              "value": "=eq.{{ $('Check claim').first().json.item.brand_id }}"
+            },
+            {
+              "name": "channel",
+              "value": "eq.youtube"
+            },
+            {
+              "name": "status",
+              "value": "eq.published"
+            },
+            {
+              "name": "published_at",
+              "value": "=gte.{{ $('Config').first().json.today_start }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "fffe1ce4-923d-4eb3-9db1-52fdbcfd646e",
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "name": "Preflight",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-05 · Preflight — channel set-up, daily limit and YouTube's metadata rules. US-04, NFR-Limits.\n// Privacy: \"public\" only when the channel row is \"connected\" (set after the API audit); otherwise \"private\",\n// because uploads from an unaudited project are locked to private anyway.\nconst { item } = $('Check claim').first().json;\nconst ch = $('Get YouTube channel').first().json;\nconst today = $input.first().json;\nconst fail = (error) => [{ json: { ok: false, error } }];\n\nif (item.channel !== 'youtube') return fail(`AG-05 publishes YouTube only; this item's channel is \"${item.channel}\"`);\nif (ch.statusCode !== 200 || !Array.isArray(ch.body)) return fail(`Could not read channels: HTTP ${ch.statusCode}`);\nconst yt = ch.body[0];\nif (!yt) return fail(`No youtube channel is set up for brand \"${item.brand_id}\"`);\nif (yt.status === 'disabled') return fail(`The youtube channel for \"${item.brand_id}\" is disabled`);\nif (!yt.account_ref || !/^UC[\\w-]{22}$/.test(yt.account_ref)) {\n  return fail('YouTube channel ID is missing or invalid: set channels.account_ref (starts with UC, 24 characters)');\n}\n\nconst used = today.statusCode === 200 && Array.isArray(today.body) ? today.body.length : 0;\nif (yt.daily_limit != null && used >= yt.daily_limit) {\n  return fail(`Daily limit reached for youtube: ${used} of ${yt.daily_limit} uploads already published today (IST)`);\n}\n\nconst media = (Array.isArray(item.media_refs) ? item.media_refs : []).filter((m) => m && m.url);\nconst video = media.find((m) => m.kind === 'video' || /\\.(mp4|mov|m4v|webm)(\\?|$)/i.test(m.url));\nif (!video) return fail('YouTube needs one video (media_refs entry with kind \"video\")');\nif (!/^https:\\/\\//i.test(video.url)) return fail('Video URL must be a public https link');\n\nconst clean = (s) => String(s || '').replace(/[<>]/g, '').trim();\nconst title = clean(item.title || String(item.body || '').split('\\n')[0]);\nif (!title) return fail('YouTube needs a title (content_items.title)');\nif (title.length > 100) return fail(`Title is ${title.length} characters; YouTube allows 100`);\n\nconst tags = [...new Set((Array.isArray(item.hashtags) ? item.hashtags : [])\n  .map((t) => clean(String(t).replace(/^#/, ''))).filter((t) => t.length > 1))];\nconst tagChars = tags.reduce((n, t) => n + t.length + (t.includes(' ') ? 2 : 0), 0) + Math.max(tags.length - 1, 0);\nif (tagChars > 500) return fail(`Tags total ${tagChars} characters; YouTube allows 500`);\n\nconst description = clean([item.body || '', tags.map((t) => `#${t.replace(/\\s+/g, '')}`).join(' ')].filter(Boolean).join('\\n\\n'));\nif (description.length > 5000) return fail(`Description is ${description.length} characters; YouTube allows 5,000`);\n\nconst privacy = yt.status === 'connected' ? 'public' : 'private';\nreturn [{\n  json: {\n    ok: true,\n    brand_id: item.brand_id,\n    channel_id: yt.account_ref,\n    video_url: video.url,\n    privacy,\n    metadata: {\n      snippet: { title, description, tags, categoryId: '27' }, // 27 = Education\n      status: { privacyStatus: privacy, selfDeclaredMadeForKids: false, containsSyntheticMedia: item.ai_label !== false },\n    },\n  },\n}];\n"
+      },
+      "id": "df127f78-4bdc-48b3-9e40-a446499b7b60",
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "name": "Preflight ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "36f532cc-e2d8-4435-9581-4ce19ebf593e",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "c813f480-b376-478d-a805-6ab655c76025",
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "name": "Download video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.video_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "de582762-9bfb-4e6c-b62c-272c1034d45a",
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "name": "Video check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-05 · Video check — the video downloaded, is a video, and is within the size cap.\nconst cfg = $('Config').first().json;\nconst pre = $('Preflight').first().json;\nconst r = $input.first();\nconst fail = (error) => [{ json: { ok: false, brand_id: pre.brand_id, error } }];\n\nif (r.json.statusCode !== 200) return fail(`Could not download the video: HTTP ${r.json.statusCode} from ${pre.video_url}`);\nconst bin = r.binary && r.binary.data;\nif (!bin) return fail('The video download returned no file');\nconst mime = bin.mimeType || '';\nif (!/^video\\//.test(mime) && !/octet-stream/.test(mime)) return fail(`Downloaded file is not a video (type ${mime})`);\n\nconst len = Number((r.json.headers || {})['content-length'] || 0);\nif (len && len > cfg.max_video_mb * 1024 * 1024) {\n  return fail(`Video is ${(len / 1048576).toFixed(0)} MB; the limit on this server is ${cfg.max_video_mb} MB`);\n}\nreturn [{ json: { ok: true, brand_id: pre.brand_id, mime: /^video\\//.test(mime) ? mime : 'video/*' }, binary: r.binary }];\n"
+      },
+      "id": "1b2c90aa-2f44-4884-9fd6-76c33373ef64",
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "name": "Video ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "83a207d5-5269-4196-a9b8-8ba0ae257be8",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "6e4f3931-1a92-4285-9fb1-faf68a390d2a",
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "name": "Pick brand credential",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4340b983-05fb-42da-9d77-032269a2dea4",
+                    "leftValue": "={{ $json.brand_id }}",
+                    "rightValue": "accelpro",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "accelpro"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "no credential"
+        }
+      },
+      "id": "a6d88b22-ef3b-428f-9d73-a624086e8ea5",
+      "position": [
+        3120,
+        0
+      ]
+    },
+    {
+      "name": "No credential",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-05 · No credential — this brand has no YouTube credential in the workflow yet. US-06.\nconst j = $input.first().json;\nreturn [{\n  json: {\n    ok: false,\n    error: `No YouTube credential is set up for brand \"${j.brand_id}\". In n8n: copy the \"· AccelPro\" node group, `\n      + `set the credential on its three HTTP nodes to \"<Brand> · YouTube\", rename them, and add a rule for \"${j.brand_id}\" in \"Pick brand credential\".`,\n  },\n}];\n"
+      },
+      "id": "b7c06992-c243-48fc-8c5c-115eb0ee851b",
+      "position": [
+        3360,
+        0
+      ]
+    },
+    {
+      "name": "Check channel · AccelPro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.yt_api }}/channels",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "id"
+            },
+            {
+              "name": "mine",
+              "value": "true"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "",
+          "name": "AccelPro · YouTube"
+        }
+      },
+      "id": "d2655d41-6016-4fa2-a45b-d8c33e57447c",
+      "position": [
+        3360,
+        200
+      ]
+    },
+    {
+      "name": "Verify channel · AccelPro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-05 · Verify channel — the brand's credential must be signed in to this exact channel.\n// Blocks a wrong credential from uploading to another brand's channel. US-04, US-06.\n// Brand-agnostic: uses only $input and shared nodes, so it can be copied into a new brand's group unchanged.\nconst pre = $('Preflight').first().json;\nconst r = $input.first().json;\nconst fail = (error) => [{ json: { ok: false, error } }];\nconst e = r.body && r.body.error;\n\nif (r.statusCode !== 200) {\n  return fail(`Could not read the YouTube channel for this credential: ${e ? `${e.code} ${e.message}` : `HTTP ${r.statusCode}`}`);\n}\nconst items = (r.body && r.body.items) || [];\nconst ids = items.map((i) => i.id);\nif (!ids.length) return fail('This Google sign-in has no YouTube channel. Reconnect the credential and choose the brand channel');\nif (!ids.includes(pre.channel_id)) {\n  return fail(`Brand check failed: the credential is signed in to channel ${ids.join(', ')}, but this brand's channel is ${pre.channel_id}`);\n}\nreturn [{ json: { ok: true }, binary: $('Video check').first().binary }];\n"
+      },
+      "id": "c6b2a92f-6cb8-4023-81fc-e9d86a1bafab",
+      "position": [
+        3600,
+        0
+      ]
+    },
+    {
+      "name": "Channel ok? · AccelPro",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "12020028-e27a-4585-a4cf-d017221217ce",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "1bae7dcd-6d8b-4916-abc0-ab4eb8ad3276",
+      "position": [
+        3840,
+        0
+      ]
+    },
+    {
+      "name": "Start upload · AccelPro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.yt_upload }}/videos",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "uploadType",
+              "value": "resumable"
+            },
+            {
+              "name": "part",
+              "value": "snippet,status"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Upload-Content-Type",
+              "value": "={{ $('Video check').first().json.mime }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Preflight').first().json.metadata) }}"
+      },
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "",
+          "name": "AccelPro · YouTube"
+        }
+      },
+      "id": "eaee6c4e-45be-4015-a631-fada76616cd8",
+      "position": [
+        4080,
+        0
+      ]
+    },
+    {
+      "name": "Upload session · AccelPro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-05 · Upload session — YouTube returned a resumable upload address. Brand-agnostic (copy per brand unchanged).\nconst r = $input.first().json;\nconst e = r.body && r.body.error;\nconst location = (r.headers || {}).location;\nif (r.statusCode !== 200 || !location) {\n  return [{ json: { ok: false, error: e ? `YouTube error ${e.code}: ${e.message}` : `YouTube HTTP ${r.statusCode}: no upload address` } }];\n}\nreturn [{ json: { ok: true, upload_url: location }, binary: $('Video check').first().binary }];\n"
+      },
+      "id": "1632d82b-ab96-4db0-8a8e-a4fea4a2304b",
+      "position": [
+        4320,
+        0
+      ]
+    },
+    {
+      "name": "Session ok? · AccelPro",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6b8fc2af-3207-41d4-8a53-9e7771bb877b",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "68d5e733-d1ec-415a-b5ce-e33824079a92",
+      "position": [
+        4560,
+        0
+      ]
+    },
+    {
+      "name": "Upload video · AccelPro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "",
+          "name": "AccelPro · YouTube"
+        }
+      },
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $json.upload_url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "45a2fc95-3ae6-494e-8027-82416a1420c9",
+      "position": [
+        4800,
+        0
+      ]
+    },
+    {
+      "name": "Upload result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-05 · Upload result — the video is on YouTube. Notes when YouTube forced it to private (unaudited project).\nconst pre = $('Preflight').first().json;\nconst r = $input.first().json;\nconst e = r.body && r.body.error;\nif (![200, 201].includes(r.statusCode) || !r.body || !r.body.id) {\n  return [{ json: { ok: false, error: e ? `YouTube error ${e.code}: ${e.message}` : `YouTube HTTP ${r.statusCode}: upload did not return a video id` } }];\n}\nconst got = r.body.status && r.body.status.privacyStatus;\nreturn [{\n  json: {\n    ok: true,\n    post_id: r.body.id,\n    url: `https://www.youtube.com/watch?v=${r.body.id}`,\n    privacy: got || pre.privacy,\n    note: got && got !== pre.privacy ? `Requested ${pre.privacy}, YouTube set ${got}` : null,\n  },\n}];\n"
+      },
+      "id": "24cef9c6-3c9d-478e-b88c-5184e02bc97b",
+      "position": [
+        5040,
+        0
+      ]
+    },
+    {
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Shared · Result — every path (success or failure) ends here in one shape.\nconst j = $input.first().json;\nconst ok = j.ok === true;\nreturn [{\n  json: {\n    ok,\n    url: ok ? j.url || null : null,\n    post_id: ok ? j.post_id || null : null,\n    error: ok ? null : String(j.error || 'Unknown error').slice(0, 2000),\n  },\n}];\n"
+      },
+      "id": "6f30969e-bc74-408e-bcae-4ca77711faa9",
+      "position": [
+        2400,
+        200
+      ]
+    },
+    {
+      "name": "Finish publish",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/rpc/finish_publish",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_item: $('Check claim').first().json.item.id, p_ok: $json.ok, p_url: $json.url, p_post_id: $json.post_id, p_error: $json.error }) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "a6e03b71-e3e1-40c2-99c1-3f36e107a2dc",
+      "position": [
+        2640,
+        200
+      ]
+    },
+    {
+      "name": "Run summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Shared · Run summary — rows for agent_runs and events (Agent Console, US-05).\nconst cfg = $('Config').first().json;\nconst item = $('Check claim').first().json.item;\nconst res = $('Result').first().json;\nconst fin = $input.first().json;\nconst finishOk = fin.statusCode >= 200 && fin.statusCode < 300;\nconst error = res.error || (finishOk ? null\n  : `Posted, but finish_publish failed (HTTP ${fin.statusCode}); the item is stuck in \"publishing\" — fix it by hand`);\n\nreturn [{\n  json: {\n    run: {\n      brand_id: cfg.brand_id,\n      work_order_id: cfg.work_order_id,\n      agent_id: cfg.agent_id,\n      status: res.ok && finishOk ? 'success' : 'error',\n      input: { content_item_id: item.id, channel: item.channel },\n      output: { url: res.url, post_id: res.post_id },\n      error,\n      started_at: cfg.started_at,\n      finished_at: new Date().toISOString(),\n    },\n    event: {\n      brand_id: cfg.brand_id,\n      source: cfg.agent_id,\n      work_order_id: cfg.work_order_id,\n      type: 'publish',\n      status: res.ok && finishOk ? 'success' : 'error',\n      payload: { content_item_id: item.id, channel: item.channel, url: res.url, error },\n    },\n  },\n}];\n"
+      },
+      "id": "14e9e72f-d4d1-4c5f-b158-41dc468c85f5",
+      "position": [
+        2880,
+        200
+      ]
+    },
+    {
+      "name": "Log agent run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/agent_runs",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.run) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "ca0e3652-6f89-4a0c-816c-d6ce6102fec2",
+      "position": [
+        3120,
+        200
+      ]
+    },
+    {
+      "name": "Log event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/events",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Run summary').first().json.event) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "ac82faff-5dd1-4aa9-a564-1b5727d82e80",
+      "position": [
+        3360,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (AG-05)": {
+      "main": [
+        [
+          {
+            "node": "Accepted (202)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted (202)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run test": {
+      "main": [
+        [
+          {
+            "node": "Test input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test input": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Claim item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim item": {
+      "main": [
+        [
+          {
+            "node": "Check claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check claim": {
+      "main": [
+        [
+          {
+            "node": "Claimed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claimed?": {
+      "main": [
+        [
+          {
+            "node": "Get YouTube channel",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get YouTube channel": {
+      "main": [
+        [
+          {
+            "node": "Published today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Published today": {
+      "main": [
+        [
+          {
+            "node": "Preflight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preflight": {
+      "main": [
+        [
+          {
+            "node": "Preflight ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preflight ok?": {
+      "main": [
+        [
+          {
+            "node": "Download video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download video": {
+      "main": [
+        [
+          {
+            "node": "Video check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video check": {
+      "main": [
+        [
+          {
+            "node": "Video ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video ok?": {
+      "main": [
+        [
+          {
+            "node": "Pick brand credential",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick brand credential": {
+      "main": [
+        [
+          {
+            "node": "Check channel · AccelPro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No credential",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No credential": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check channel · AccelPro": {
+      "main": [
+        [
+          {
+            "node": "Verify channel · AccelPro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify channel · AccelPro": {
+      "main": [
+        [
+          {
+            "node": "Channel ok? · AccelPro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Channel ok? · AccelPro": {
+      "main": [
+        [
+          {
+            "node": "Start upload · AccelPro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start upload · AccelPro": {
+      "main": [
+        [
+          {
+            "node": "Upload session · AccelPro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload session · AccelPro": {
+      "main": [
+        [
+          {
+            "node": "Session ok? · AccelPro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Session ok? · AccelPro": {
+      "main": [
+        [
+          {
+            "node": "Upload video · AccelPro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload video · AccelPro": {
+      "main": [
+        [
+          {
+            "node": "Upload result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload result": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Finish publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finish publish": {
+      "main": [
+        [
+          {
+            "node": "Run summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run summary": {
+      "main": [
+        [
+          {
+            "node": "Log agent run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log agent run": {
+      "main": [
+        [
+          {
+            "node": "Log event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "timezone": "Asia/Kolkata"
+  },
+  "meta": {
+    "traceability": "US-04 publish on schedule, US-05 visible errors, US-06 brand separation; NFR-Limits daily caps; AI disclosure via containsSyntheticMedia"
+  }
+}
