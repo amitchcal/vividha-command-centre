@@ -1,8 +1,5 @@
 // Phase 0 demo page: every dependency green, plus channel status per brand (US-05, US-06).
-import { redirect } from "next/navigation";
-import { isSignedIn } from "@/lib/auth";
 import { db } from "@/lib/db";
-import Brand from "../Brand";
 import HealthBoard from "./HealthBoard";
 
 export const dynamic = "force-dynamic";
@@ -23,11 +20,9 @@ async function loadChannels(): Promise<{ channels: Channel[]; brands: { id: stri
 }
 
 export default async function HealthPage() {
-  if (!(await isSignedIn())) redirect("/login?next=health");
   const { brands, channels, error } = await loadChannels();
   return (
-    <main className="shell">
-      <header className="top"><Brand sub="System health" /><form action="/api/logout" method="POST"><button className="btn ghost">Sign out</button></form></header>
+    <>
       <div className="titleblock">
         <div className="eyebrow">Phase 0 · Foundations</div>
         <h1>System <em>health</em></h1>
@@ -57,6 +52,6 @@ export default async function HealthPage() {
           </div>
         ))}
       </section>
-    </main>
+    </>
   );
 }

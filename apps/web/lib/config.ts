@@ -11,6 +11,9 @@ export const cfg = {
   // Data
   supabaseUrl: env("SUPABASE_URL"),
   supabaseServiceKey: env("SUPABASE_SERVICE_ROLE_KEY"),
+  // Publishable key: safe in the browser; used only for direct media uploads with a signed URL.
+  supabasePublishableKey: env("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_cdldJCwJanRpE-rGEanbUA_D2kRIc6C"),
+  mediaBucket: "media",
   // Automation (self-hosted n8n). Leave empty until the Hostinger server is live.
   n8nBaseUrl: env("N8N_BASE_URL").replace(/\/$/, ""),
   sharedSecret: env("N8N_SHARED_SECRET"),           // header x-cc-secret on every webhook, both ways

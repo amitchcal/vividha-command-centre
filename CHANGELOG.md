@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 – Command Centre web app (9 Dec 2026)
+
+### Added
+- One-place CEO console (Next.js, `apps/web`): sidebar, brand switcher (US-06), Home with KPIs, approval queue, ready/failed queue, go-live tracker and recent activity.
+- Content: list with status and channel filters; New post; post page with edit, Approve/Reject with reason (US-03), Publish now (calls the agent's n8n webhook with `x-cc-secret`, US-04), Reset after failure, auto-refresh while publishing, full history.
+- Media library with direct browser upload to Supabase Storage through a signed URL (no Vercel size limit).
+- Channels page: account ID, n8n credential, status, daily limit, auto-publish per platform, with where-to-find help (US-05, US-10).
+- Agents page (on/off, build state, last run) and Activity page (audit log plus agent events).
+
 ## 0.3.0 – AG-05 YouTube Publisher (8 Dec 2026)
 
 ### Added

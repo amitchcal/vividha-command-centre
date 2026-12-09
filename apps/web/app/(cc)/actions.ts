@@ -1,0 +1,195 @@
+"use server";
+// All Command Centre writes. Each action re-checks sign-in, scopes to the active brand and writes an audit row.
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { isSignedIn } from "@/lib/auth";
+import { BRAND_COOKIE, currentBrand } from "@/lib/brand";
+import { db } from "@/lib/db";
+import { callAgent, CHANNELS, PUBLISHABLE, PUBLISHER, TYPES, type Channel } from "@/lib/publish";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+
+async function guard() {
+  if (!(await isSignedIn())) redirect("/login");
+  return currentBrand();
+}
+
+async function audit(brand: string, action: string, entity: string, entityId: string | null, details: Record<string, unknown> = {}) {
+  await db().from("audit_log").insert({ brand_id: brand, actor: "ceo", action, entity, entity_id: entityId, details });
+}
+
+const back = (path: string, msg: string, kind: "ok" | "err" = "ok"): never =>
+  redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}`);
+
+function parseTags(raw: string) {
+  return [...new Set(raw.split(/[\s,]+/).map((t) => t.replace(/^#/, "").trim()).filter(Boolean))].slice(0, 30);
+}
+
+function parseMedia(raw: string) {
+  return raw.split(/\n+/).map((u) => u.trim()).filter((u) => /^https:\/\//i.test(u)).map((url) => ({
+    url, kind: /\.(mp4|mov|m4v|webm)(\?|$)/i.test(url) ? "video" : "image",
+  }));
+}
+
+// IST datetime-local ("2026-12-10T18:30") to ISO.
+function istToIso(v: string) {
+  if (!v) return null;
+  const d = new Date(`${v}:00+05:30`);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+export async function switchBrand(f: FormData) {
+  await guard();
+  const b = s(f, "brand");
+  if (/^[a-z0-9_]+$/.test(b)) (await cookies()).set(BRAND_COOKIE, b, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
+  revalidatePath("/", "layout");
+}
+
+function readItem(f: FormData) {
+  const channel = s(f, "channel") as Channel;
+  const type = s(f, "type");
+  if (!CHANNELS.includes(channel)) throw new Error("Pick a channel");
+  if (!(TYPES as readonly string[]).includes(type)) throw new Error("Pick a content type");
+  const title = s(f, "title").slice(0, 300) || null;
+  const body = s(f, "body").slice(0, 20000) || null;
+  if (!title && !body) throw new Error("Add a title or a caption");
+  return {
+    channel, type, title, body,
+    pillar: s(f, "pillar") || null,
+    hashtags: parseTags(s(f, "hashtags")),
+    media_refs: parseMedia(s(f, "media")),
+    scheduled_at: istToIso(s(f, "scheduled_at")),
+  };
+}
+
+export async function createContent(f: FormData) {
+  const brand = await guard();
+  let fields;
+  try { fields = readItem(f); } catch (e) { return back("/content/new", (e as Error).message, "err"); }
+  const status = ["draft", "needs_approval", "scheduled"].includes(s(f, "status")) ? s(f, "status") : "draft";
+  const { data, error } = await db().from("content_items").insert({ ...fields, brand_id: brand, status }).select("id").single();
+  if (error) return back("/content/new", error.message, "err");
+  await audit(brand, "create", "content_item", data.id, { channel: fields.channel, status });
+  back(`/content/${data.id}`, "Post saved");
+}
+
+export async function updateContent(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/content", "Bad id", "err");
+  let fields;
+  try { fields = readItem(f); } catch (e) { return back(`/content/${id}`, (e as Error).message, "err"); }
+  const { data, error } = await db().from("content_items").update(fields).eq("id", id).eq("brand_id", brand)
+    .not("status", "in", "(publishing,published)").select("id, version").maybeSingle();
+  if (error) return back(`/content/${id}`, error.message, "err");
+  if (!data) return back(`/content/${id}`, "This post can no longer be edited (publishing or published).", "err");
+  await db().from("content_items").update({ version: data.version + 1 }).eq("id", id);
+  await audit(brand, "edit", "content_item", id, {});
+  back(`/content/${id}`, "Changes saved");
+}
+
+export async function setStatus(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  const to = s(f, "to");
+  if (!UUID.test(id)) return back("/content", "Bad id", "err");
+  const from: Record<string, string[]> = {
+    needs_approval: ["idea", "draft", "rejected"],
+    draft: ["idea", "needs_approval", "rejected", "scheduled", "approved"],
+  };
+  if (!from[to]) return back(`/content/${id}`, "Not allowed", "err");
+  const { data, error } = await db().from("content_items").update({ status: to }).eq("id", id).eq("brand_id", brand)
+    .in("status", from[to]).select("id").maybeSingle();
+  if (error || !data) return back(`/content/${id}`, error?.message || "Status could not change from its current state", "err");
+  await audit(brand, "status", "content_item", id, { to });
+  back(`/content/${id}`, to === "draft" ? "Moved back to draft" : "Sent for approval");
+}
+
+// Approve = ready to publish (status "scheduled"); reject keeps the post with a reason. US-03.
+export async function decide(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  const decision = s(f, "decision");
+  const reason = s(f, "reason").slice(0, 1000) || null;
+  if (!UUID.test(id) || !["approved", "rejected"].includes(decision)) return back("/content", "Bad request", "err");
+  if (decision === "rejected" && !reason) return back(`/content/${id}`, "Give a short reason for rejecting", "err");
+  const to = decision === "approved" ? "scheduled" : "rejected";
+  const { data, error } = await db().from("content_items").update({ status: to }).eq("id", id).eq("brand_id", brand)
+    .in("status", ["idea", "draft", "needs_approval", "approved"]).select("id").maybeSingle();
+  if (error || !data) return back(`/content/${id}`, error?.message || "This post is not waiting for a decision", "err");
+  await db().from("approvals").insert({ brand_id: brand, content_item_id: id, decision, reason, decided_via: "web" });
+  await audit(brand, decision === "approved" ? "approve" : "reject", "content_item", id, { reason });
+  back(`/content/${id}`, decision === "approved" ? "Approved: ready to publish" : "Rejected");
+}
+
+export async function publishNow(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/content", "Bad id", "err");
+  const { data: item, error } = await db().from("content_items").select("id, channel, status, published_url").eq("id", id).eq("brand_id", brand).maybeSingle();
+  if (error || !item) return back("/content", error?.message || "Post not found for this brand", "err");
+  if (!PUBLISHABLE.has(item.status) || item.published_url) return back(`/content/${id}`, "Only posts that are Ready to publish or Failed can be published", "err");
+  const pub = PUBLISHER[item.channel as Channel];
+  if (!pub?.live) return back(`/content/${id}`, `The ${item.channel} publisher is not built yet`, "err");
+  const r = await callAgent(pub.path, { brand_id: brand, content_item_id: id });
+  await audit(brand, "publish_requested", "content_item", id, { agent: pub.agent, ok: r.ok, note: r.note });
+  back(`/content/${id}`, r.note, r.ok ? "ok" : "err");
+}
+
+// Unsticks a failed or stuck post so it can be published again. Never touches a published post.
+export async function resetItem(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/content", "Bad id", "err");
+  const { data, error } = await db().from("content_items").update({ status: "scheduled", last_error: null })
+    .eq("id", id).eq("brand_id", brand).in("status", ["failed", "publishing"]).is("published_url", null).select("id").maybeSingle();
+  if (error || !data) return back(`/content/${id}`, error?.message || "Only failed or stuck posts can be reset", "err");
+  await audit(brand, "reset", "content_item", id, {});
+  back(`/content/${id}`, "Reset: ready to publish again");
+}
+
+export async function saveChannel(f: FormData) {
+  const brand = await guard();
+  const platform = s(f, "platform");
+  const status = s(f, "status");
+  const limit = s(f, "daily_limit");
+  if (!["not_connected", "pending_approval", "limited", "connected", "error", "disabled"].includes(status)) return back("/channels", "Bad status", "err");
+  const row = {
+    brand_id: brand, platform,
+    account_ref: s(f, "account_ref") || null,
+    credential_name: s(f, "credential_name") || null,
+    status,
+    daily_limit: limit === "" ? null : Math.max(0, Math.min(100, parseInt(limit, 10) || 0)),
+    auto_publish: f.get("auto_publish") === "on",
+    quota_note: s(f, "quota_note").slice(0, 500) || null,
+  };
+  const { error } = await db().from("channels").upsert(row, { onConflict: "brand_id,platform" });
+  if (error) return back("/channels", error.message, "err");
+  await audit(brand, "channel_update", "channel", platform, { status, account_ref: row.account_ref });
+  back("/channels", `${platform} saved`);
+}
+
+export async function toggleAgent(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  const enabled = s(f, "enabled") === "true";
+  const { error } = await db().from("agents").update({ enabled }).eq("id", id);
+  if (error) return back("/agents", error.message, "err");
+  await audit(brand, enabled ? "agent_on" : "agent_off", "agent", id, {});
+  back("/agents", `${id} ${enabled ? "switched on" : "switched off"}`);
+}
+
+// Called by the upload widget after the browser has sent the file straight to Supabase Storage.
+export async function registerMedia(input: { path: string; mime: string; bytes: number }) {
+  const brand = await guard();
+  if (!input.path.startsWith(`${brand}/`)) throw new Error("Path outside this brand");
+  const { cfg } = await import("@/lib/config");
+  const url = `${cfg.supabaseUrl}/storage/v1/object/public/${cfg.mediaBucket}/${input.path}`;
+  const kind = input.mime.startsWith("video/") ? "video" : "image";
+  await db().from("media_assets").insert({ brand_id: brand, kind, storage_path: input.path, url, mime: input.mime, bytes: input.bytes, ai_generated: false });
+  await audit(brand, "upload", "media_asset", input.path, { bytes: input.bytes });
+  revalidatePath("/media");
+  return { url, kind };
+}

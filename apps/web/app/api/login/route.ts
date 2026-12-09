@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { COOKIE, passwordToken } from "@/lib/auth";
 import { cfg } from "@/lib/config";
 
-const ALLOWED_NEXT = new Set(["health"]); // only internal pages, never an outside URL
+const ALLOWED_NEXT = new Set(["health", "content", "channels", "media", "agents", "activity"]); // only internal pages, never an outside URL
 
 export async function POST(req: Request) {
   const form = await req.formData();
