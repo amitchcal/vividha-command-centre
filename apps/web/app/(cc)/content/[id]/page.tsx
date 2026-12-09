@@ -93,6 +93,19 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             </section>
           )}
 
+          {item.meta && Object.keys(item.meta).length > 0 && (
+            <section className="card">
+              <div className="row between"><h2>Agent output details</h2>{item.agent_id && <span className="pill">{item.agent_id}</span>}</div>
+              {item.type === "landing_page" && item.slug && (
+                <p>{item.status === "published"
+                  ? <a href={`/p/${item.brand_id}/${item.slug}`} target="_blank">Open the live page</a>
+                  : <span className="muted">The page goes live at /p/{item.brand_id}/{item.slug} when approved.</span>}</p>
+              )}
+              {Array.isArray(item.meta.warnings) && item.meta.warnings.map((w: string) => <p key={w} className="flash flash-err">{w}</p>)}
+              <pre className="pre small">{JSON.stringify(item.meta, null, 2)}</pre>
+            </section>
+          )}
+
           <section className="card">
             <h2>History</h2>
             <table className="tbl"><tbody>

@@ -12,7 +12,7 @@ report; Supabase logs everything. Launch brand: AccelPro Academy. Affiqube is sw
 | `supabase/migrations` | Database schema, RLS, publish functions, seed data (applied to project `vividha-command-centre`, Mumbai) |
 | `n8n/workflows` | Agent workflows by folder (`00_Core`, `10_AccelPro`, …) and the webhook contract |
 | `infra/hostinger` | One-time server setup, n8n + HTTPS, nightly workflow backup |
-| `docs` | User stories, phase plans, secrets checklist |
+| `docs` | User stories, phase plans, secrets checklist, `agent-runner.md` (generic agent layer) |
 | `legacy/iya-demo` | The IYA demo (Missions 3–6), kept as a pattern library; not built or deployed |
 
 ## Run locally

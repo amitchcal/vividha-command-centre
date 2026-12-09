@@ -6,7 +6,7 @@ the repo, chat, Telegram or Google Sheets. Store each one in your password manag
 | # | Secret | Where it comes from | Where it goes | Phase | Done |
 | --- | --- | --- | --- | --- | --- |
 | S-01 | Supabase secret (service role) key | Supabase › vividha-command-centre › Project Settings › API Keys | Vercel `SUPABASE_SERVICE_ROLE_KEY`; n8n credential `Core · Supabase` | 0 | ☐ |
-| S-02 | Anthropic API key | console.anthropic.com › API keys (set a monthly spend limit) | Vercel `ANTHROPIC_API_KEY`; n8n credential `Core · Anthropic` | 0 | ☐ |
+| S-02 | Anthropic API key | console.anthropic.com › API keys (set a monthly spend limit) | Vercel `ANTHROPIC_API_KEY`; n8n Header Auth `Core · Anthropic` (header `x-api-key`) | 0 | ☐ |
 | S-03 | Command Centre shared secret | `openssl rand -hex 24` | Vercel `N8N_SHARED_SECRET`; n8n Header Auth `Core · Command Centre secret` (header `x-cc-secret`) | 0 | ☐ |
 | S-04 | CEO password (interim) | You choose, 16+ chars | Vercel `CC_ADMIN_PASSWORD` | 0 | ☐ |
 | S-05 | n8n encryption key | Written by setup.sh to `/opt/vividha-n8n/.env` | Password manager only | 0 | ☐ |
@@ -17,6 +17,7 @@ the repo, chat, Telegram or Google Sheets. Store each one in your password manag
 | S-10 | Google OAuth client (YouTube) | Google Cloud › APIs & Services › Credentials | n8n `AccelPro · YouTube` | 2 | ☐ |
 | S-11 | Meta app id/secret + Page token | developers.facebook.com › your app | n8n `AccelPro · Meta` | 2 | ☐ |
 | S-12 | LinkedIn client id/secret | linkedin.com/developers › your app | n8n `AccelPro · LinkedIn` | 2 | ☐ |
+| S-14 | Gmail OAuth (per brand) | Google Cloud › Credentials › OAuth client; enable the Gmail API | n8n `AccelPro · Gmail` (one per brand) | 1 | ☐ |
 | S-13 | Brevo API key | Brevo › SMTP & API › API keys | Vercel `BREVO_API_KEY`; n8n `AccelPro · Brevo` | 3 | ☐ |
 
 Rotation: rotate S-03 and S-04 every 90 days, and at once if a laptop or phone is lost.

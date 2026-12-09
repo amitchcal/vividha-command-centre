@@ -107,7 +107,8 @@ export async function setStatus(f: FormData) {
   back(`/content/${id}`, to === "draft" ? "Moved back to draft" : "Sent for approval");
 }
 
-// Approve = ready to publish (status "scheduled"); reject keeps the post with a reason. US-03.
+// Approve = ready to publish ("scheduled"); internal briefs and landing pages go live at once. US-03.
+// decide_item writes the status, the approval row and the audit row in one transaction.
 export async function decide(f: FormData) {
   const brand = await guard();
   const id = s(f, "id");
@@ -115,13 +116,12 @@ export async function decide(f: FormData) {
   const reason = s(f, "reason").slice(0, 1000) || null;
   if (!UUID.test(id) || !["approved", "rejected"].includes(decision)) return back("/content", "Bad request", "err");
   if (decision === "rejected" && !reason) return back(`/content/${id}`, "Give a short reason for rejecting", "err");
-  const to = decision === "approved" ? "scheduled" : "rejected";
-  const { data, error } = await db().from("content_items").update({ status: to }).eq("id", id).eq("brand_id", brand)
-    .in("status", ["idea", "draft", "needs_approval", "approved"]).select("id").maybeSingle();
+  const { data: own } = await db().from("content_items").select("id").eq("id", id).eq("brand_id", brand).maybeSingle();
+  if (!own) return back("/content", "Post not found for this brand", "err");
+  const { data, error } = await db().rpc("decide_item", { p_item: id, p_decision: decision, p_via: "web", p_reason: reason });
   if (error || !data) return back(`/content/${id}`, error?.message || "This post is not waiting for a decision", "err");
-  await db().from("approvals").insert({ brand_id: brand, content_item_id: id, decision, reason, decided_via: "web" });
-  await audit(brand, decision === "approved" ? "approve" : "reject", "content_item", id, { reason });
-  back(`/content/${id}`, decision === "approved" ? "Approved: ready to publish" : "Rejected");
+  const st = (data as { status: string }).status;
+  back(`/content/${id}`, decision === "rejected" ? "Rejected" : st === "published" ? "Approved: live now" : "Approved: ready to publish");
 }
 
 export async function publishNow(f: FormData) {
@@ -192,4 +192,21 @@ export async function registerMedia(input: { path: string; mime: string; bytes: 
   await audit(brand, "upload", "media_asset", input.path, { bytes: input.bytes });
   revalidatePath("/media");
   return { url, kind };
+}
+
+// Starts a writing agent through the Agent Runner (one n8n webhook for all writers). US-01, US-02.
+export async function runAgent(f: FormData) {
+  const brand = await guard();
+  const agent = s(f, "agent").toUpperCase();
+  const task = s(f, "task").slice(0, 4000);
+  let payload: Record<string, unknown> = {};
+  const raw = s(f, "payload");
+  if (raw) { try { payload = JSON.parse(raw); } catch { payload = { note: raw.slice(0, 4000) }; } }
+  if (!/^AG-\d{2}$/.test(agent) || task.length < 3) return back("/agents", "Pick an agent and describe the task", "err");
+  const { data: a } = await db().from("agents").select("id,enabled,webhook_path,kind").eq("id", agent).maybeSingle();
+  if (!a || !a.enabled) return back("/agents", `${agent} is missing or switched off`, "err");
+  if (a.webhook_path !== "ag-run") return back("/agents", `${agent} is a publisher; publish from a post instead`, "err");
+  const r = await callAgent("ag-run", { brand_id: brand, agent_id: agent, task, payload });
+  await audit(brand, "agent_run_requested", "agent", agent, { task: task.slice(0, 200), ok: r.ok, note: r.note });
+  back("/agents", r.ok ? `${agent} started. Drafts arrive in Content and on Telegram for approval.` : r.note, r.ok ? "ok" : "err");
 }

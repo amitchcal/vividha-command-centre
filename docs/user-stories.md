@@ -14,6 +14,12 @@ Source: build prompt section 8. Persona: CEO (Amit). MoSCoW priority. Every file
 | US-08 | Should | As CEO, leads from the website and lead magnets enter a Brevo nurture sequence automatically. | 1. Lead stored with consent and source. 2. Double opt-in. 3. Added to the Brevo list in ≤ 5 min. 4. `lead_events` trail. | 3 |
 | US-09 | Should | As CEO, I get drafted replies to comments and DMs for approval. | 1. AG-10 drafts replies as `content_items` of type `reply`. 2. Same approval flow as posts. | 4 |
 | US-10 | Could | As CEO, a channel can switch to auto-publish after 2 weeks with zero rejections. | 1. Switch is enabled only when the channel has 14 days and zero rejections. 2. Decision logged in `audit_log`. | 5 |
+| US-12 | Must | As CEO, I get a landing or bridge page for an offer written by AG-12, so that it goes live at /p/<brand>/<slug> the moment I approve it. | 1. Page uses only profile facts; unknown price or dates say "shared on enquiry". 2. Only approved (published) pages are served; others return 404. 3. Buttons accept only https links. | 3 |
+| US-13 | Should | As CEO, I get a competitor brief from AG-13 built only from the sources gathered, with a link for every claim. | 1. No claim without a cited URL. 2. Brief lands as an internal item for approval. | 2 |
+| US-14 | Should | As CEO, AG-14 writes personalised cold emails that become Gmail drafts only after I approve them. | 1. Under 120 words, personalised only from given facts. 2. Approval creates a Gmail draft with the brand's own credential; nothing is sent automatically. | 2 |
+| US-15 | Should | As CEO, AG-15 drafts replies to enquiry emails for my approval. | 1. Answers only from profile facts. 2. Approved replies become Gmail drafts. | 2 |
+| US-16 | Could | As CEO, AG-16 plans paid campaigns (audiences, angles, creatives, budget) without spending money. | 1. Plan lands as an internal item. 2. No ad platform is called. | 1 |
+| US-17 | Must | As CEO, every writing agent runs through one generic Agent Runner, so that a new business area needs only a brand profile and, if wanted, prompt overrides. | 1. Same workflow for every brand and writer. 2. Prompt chosen: brand override, else default. 3. Every output saved as "Needs approval" with an approval card on Telegram. 4. Every failure logged and sent to the CEO verbatim. | 5 |
 | US-11 | Won't (v1) | Paid ads, multi-user teams, client workspaces. | Out of scope; schema keeps `app_users.role` ready. | – |
 
 ## Non-functional requirements

@@ -13,24 +13,30 @@ const ITEM = '11111111-1111-4111-8111-111111111111';
 function prepare(dir, file) {
   const wf = JSON.parse(readFileSync(join(here, '..', 'workflows', '00_Core', `${file}.json`), 'utf8'));
   wf.id = 'agTestWf';
-  const ids = { supabaseApi: 'credSb', facebookGraphApi: 'credMeta', httpHeaderAuth: 'credHdr', youTubeOAuth2Api: 'credYt' };
+  const ids = { supabaseApi: 'credSb', facebookGraphApi: 'credMeta', httpHeaderAuth: 'credHdr', youTubeOAuth2Api: 'credYt', telegramApi: 'credTg' };
   for (const n of wf.nodes) {
     if (n.name === 'Config') {
       n.parameters.jsCode = n.parameters.jsCode
         .replace("'https://crxhjbilasvmemawgcsb.supabase.co'", `'${MOCK}'`)
         .replace('`https://graph.facebook.com/${GRAPH_VERSION}`', '`' + MOCK + '/${GRAPH_VERSION}`')
         .replace("'https://www.googleapis.com/youtube/v3'", `'${MOCK}/youtube/v3'`)
-        .replace("'https://www.googleapis.com/upload/youtube/v3'", `'${MOCK}/upload/youtube/v3'`);
+        .replace("'https://www.googleapis.com/upload/youtube/v3'", `'${MOCK}/upload/youtube/v3'`)
+        .replace("'https://api.anthropic.com/v1/messages'", `'${MOCK}/v1/messages'`);
     }
     if (n.name === 'Preflight') n.parameters.jsCode = n.parameters.jsCode.replace('/^https:\\/\\//i.test(video.url)', '/^https?:\\/\\//i.test(video.url)');
-    if (n.name === 'Test input') n.parameters.jsCode = n.parameters.jsCode.replace('PASTE-CONTENT-ITEM-ID', ITEM);
-    for (const [type, c] of Object.entries(n.credentials || {})) c.id = ids[type];
+    if (n.name === 'Test input') n.parameters.jsCode = n.parameters.jsCode.replace('PASTE-CONTENT-ITEM-ID', ITEM)
+      .replace("agent_id: 'AG-02'", file === 'wf_agent_runner' && process.env.RUN_AGENT ? `agent_id: '${process.env.RUN_AGENT}'` : "agent_id: 'AG-02'")
+      .replace("payload: { channels: ['linkedin'] },", "payload: { channels: ['linkedin'] }, work_order_id: '33333333-3333-4333-8333-333333333333',");
+    for (const [type, c] of Object.entries(n.credentials || {})) if (type === 'httpHeaderAuth' && c.name === 'Core · Anthropic') c.id = 'credAnth';
+    for (const [type, c] of Object.entries(n.credentials || {})) if (!c.id) c.id = ids[type];
   }
   writeFileSync(join(dir, 'wf.json'), JSON.stringify(wf));
   writeFileSync(join(dir, 'creds.json'), JSON.stringify([
     { id: 'credSb', name: 'Core · Supabase', type: 'supabaseApi', data: { host: MOCK, serviceRole: 'test-service-key' } },
     { id: 'credMeta', name: 'AccelPro · Meta', type: 'facebookGraphApi', data: { accessToken: 'SYSTEM_USER_TOKEN' } },
     { id: 'credHdr', name: 'Core · Command Centre secret', type: 'httpHeaderAuth', data: { name: 'x-cc-secret', value: 'test' } },
+    { id: 'credAnth', name: 'Core · Anthropic', type: 'httpHeaderAuth', data: { name: 'x-api-key', value: 'ANTHROPIC_KEY' } },
+    { id: 'credTg', name: 'Core · Telegram CEO bot', type: 'telegramApi', data: { accessToken: 'TGTOKEN', baseUrl: MOCK } },
     { id: 'credYt', name: 'AccelPro · YouTube', type: 'youTubeOAuth2Api',
       data: { clientId: 'cid', clientSecret: 'csecret', oauthTokenData: { access_token: 'YT_TOKEN', token_type: 'Bearer', refresh_token: 'r', expires_in: 3599 } } },
   ]));
@@ -40,7 +46,7 @@ function runScenario(scenario) {
   const dir = `/tmp/n8n-e2e-${scenario}`;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  prepare(dir, scenario.startsWith('yt') ? 'wf_pub_youtube' : 'wf_pub_meta');
+  prepare(dir, scenario.startsWith('yt') ? 'wf_pub_youtube' : scenario.startsWith('run') ? 'wf_agent_runner' : 'wf_pub_meta');
   const env = { ...process.env, N8N_USER_FOLDER: dir, N8N_ENCRYPTION_KEY: 'e2e-test-key-0123456789', N8N_DIAGNOSTICS_ENABLED: 'false',
     DB_SQLITE_POOL_SIZE: '1', N8N_RUNNERS_ENABLED: 'true', N8N_LOG_LEVEL: 'warn' };
   execFileSync(N8N, ['import:credentials', `--input=${dir}/creds.json`], { env, stdio: 'pipe' });
@@ -105,6 +111,39 @@ const checks = {
   yt_no_video: (c) => [
     ['No download and no YouTube call', c.every((x) => !x.key.includes('/files/') && !x.key.includes('youtube'))],
     ['finish_publish failed asking for a video', finish(c)?.p_ok === false && /needs one video/.test(finish(c)?.p_error || '')],
+  ],
+  run_ok: (c) => [
+    ['Context loaded for brand + agent', (() => { const b = has(c, 'POST /rest/v1/rpc/get_agent_context')[0]?.body; return b?.p_brand === 'accelpro' && b.p_agent === 'AG-02'; })()],
+    ['Claude called with key, version, brand profile and contract', (() => { const x = has(c, 'POST /v1/messages')[0]; const b = x?.body;
+      return x && x.xkey === 'ANTHROPIC_KEY' && x.aver === '2023-06-01' && b?.model === 'claude-sonnet-5-5' && b.system.includes('# Brand: AccelPro Academy') && b.system.includes('Output contract')
+        && b.messages[0].content.startsWith('Write: Three LinkedIn posts'); })()],
+    ['Two valid items saved for approval, bad channel dropped', (() => { const b = has(c, 'POST /rest/v1/content_items')[0]?.body;
+      return Array.isArray(b) && b.length === 2 && b.every((r) => r.status === 'needs_approval' && r.brand_id === 'accelpro' && r.agent_id === 'AG-02'); })()],
+    ['Hashtags cleaned, schedule kept, banned word flagged', (() => { const r = has(c, 'POST /rest/v1/content_items')[0]?.body?.[0];
+      return r?.hashtags.join(',') === 'AI,Leadership' && r.scheduled_at === '2026-12-10T04:00:00.000Z' && /game-changer/.test((r.meta.warnings || [])[0] || ''); })()],
+    ['One Telegram approval card per item, with buttons', (() => { const t = has(c, 'POST /botTGTOKEN/sendMessage');
+      return t.length === 2 && t.every((x) => JSON.stringify(x.body).includes('a:22222222')) && t[0].body.chat_id == '8697543681'; })()],
+    ['agent_runs success with the saved ids', (() => { const b = has(c, 'POST /rest/v1/agent_runs')[0]?.body; return b?.status === 'success' && b.output.content_item_ids.length === 2; })()],
+    ['Work order marked done', has(c, 'PATCH /rest/v1/work_orders')[0]?.body?.status === 'done'],
+  ],
+  run_landing: (c) => [
+    ['Landing page saved on channel web with a clean unique slug', (() => { const r = has(c, 'POST /rest/v1/content_items')[0]?.body?.[0];
+      return r?.channel === 'web' && r.type === 'landing_page' && /^ai-for-executives-[a-z0-9]{4}$/.test(r.slug || ''); })()],
+    ['Approval card sent', has(c, 'POST /botTGTOKEN/sendMessage').length === 1],
+  ],
+  run_bad_json: (c) => [
+    ['Nothing saved', has(c, 'POST /rest/v1/content_items').length === 0],
+    ['agent_runs error explains the JSON problem', /not the agreed JSON/.test(has(c, 'POST /rest/v1/agent_runs')[0]?.body?.error || '')],
+    ['CEO told it failed (no buttons)', (() => { const t = has(c, 'POST /botTGTOKEN/sendMessage'); return t.length === 1 && /failed/.test(t[0].body.text) && !JSON.stringify(t[0].body).includes('callback_data'); })()],
+    ['Work order marked failed', has(c, 'PATCH /rest/v1/work_orders')[0]?.body?.status === 'failed'],
+  ],
+  run_claude_error: (c) => [
+    ['Claude error reported verbatim', /HTTP 529.*overloaded_error: Overloaded/.test(has(c, 'POST /rest/v1/agent_runs')[0]?.body?.error || '')],
+    ['Nothing saved', has(c, 'POST /rest/v1/content_items').length === 0],
+  ],
+  run_agent_off: (c) => [
+    ['Claude not called', has(c, 'POST /v1/messages').length === 0],
+    ['agent_runs error says switched off', /switched off/.test(has(c, 'POST /rest/v1/agent_runs')[0]?.body?.error || '')],
   ],
   not_claimable: (c) => [
     ['No Meta call and no finish_publish', c.every((x) => !x.key.includes('/v26.0/')) && !finish(c)],

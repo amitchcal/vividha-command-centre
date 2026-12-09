@@ -1,5 +1,6 @@
 // Mock Supabase REST + Meta Graph API for end-to-end tests of wf_pub_meta (AG-06).
 // SCENARIO env: fb_photo | ig_image | ig_mismatch | daily_limit | not_claimable | yt_upload | yt_mismatch | yt_no_video
+//               run_ok | run_landing | run_bad_json | run_claude_error | run_agent_off (wf_agent_runner)
 import { createServer } from 'node:http';
 import { writeFileSync } from 'node:fs';
 
@@ -20,12 +21,43 @@ const item = {
     : [{ url: 'https://cdn.example.com/test.jpg', kind: 'image' }],
 };
 
+// ---------- Agent Runner (wf_agent_runner) ----------
+const RUN = SCENARIO.startsWith('run');
+const ctx = {
+  brand: { id: 'accelpro', name: 'AccelPro Academy', domain: 'accelpro.academy', theme: { gold: '#d4aa22' } },
+  profile: { brand_id: 'accelpro', tagline: 'Modern capability. Real momentum.', audience: 'Non-technical managers', voice: 'Clear and practical',
+    tone: 'professional', hinglish: false, locale: 'en-IN', currency: 'INR', timezone: 'Asia/Kolkata', spelling: 'en-GB',
+    pillars: ['AI for leaders'], offers: [{ name: 'AI for Non-Technical Executives and Managers' }], proof: ['25 years in IT'],
+    ctas: [{ label: 'Book a fit conversation', url: 'https://accelpro.academy' }], banned_words: ['game-changer'], posting_limits: { linkedin: 1 }, extras: {} },
+  agent: { id: SCENARIO === 'run_landing' ? 'AG-12' : 'AG-02', name: SCENARIO === 'run_landing' ? 'Landing Page Builder' : 'Content Writer', enabled: SCENARIO !== 'run_agent_off' },
+  prompt: { id: 'p1', version: 'v1', system_prompt: 'You are the writer.', task_template: 'Write: {{task}}\nInput: {{payload}}',
+    output_rules: 'One item per post.', model: 'claude-sonnet-5-5', max_tokens: 2000, temperature: 0.6 },
+};
+const claudeItems = SCENARIO === 'run_landing'
+  ? { summary: 'Landing page for the executive course', items: [{ channel: 'web', type: 'landing_page', title: 'AI for Executives', slug: 'AI for Executives!',
+      body: 'A page for busy managers.', meta: { sections: { hero: { headline: 'Lead with AI' } } } }] }
+  : { summary: 'Two LinkedIn posts', items: [
+      { channel: 'linkedin', type: 'post', title: null, body: 'AI is a game-changer for reviews. Here is how.', hashtags: ['#AI', 'Leadership'], scheduled_at: '2026-12-10T09:30:00+05:30' },
+      { channel: 'linkedin', type: 'post', title: null, body: 'Second post body.', hashtags: [] },
+      { channel: 'tiktok', type: 'post', body: 'unsupported channel' } ] };
+const claudeReply = () => {
+  if (SCENARIO === 'run_claude_error') return [529, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }];
+  const text = SCENARIO === 'run_bad_json' ? 'Sure! Here are some posts: hooks and ideas.' : '```json\n' + JSON.stringify(claudeItems) + '\n```';
+  return [200, { id: 'msg1', model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: { input_tokens: 900, output_tokens: 400 } }];
+};
+let seq = 0;
+
 const routes = {
+  'POST /rest/v1/rpc/get_agent_context': () => [200, ctx],
+  'POST /v1/messages': () => claudeReply(),
+  'POST /botTGTOKEN/sendMessage': () => [200, { ok: true, result: { message_id: ++seq } }],
+  'PATCH /rest/v1/work_orders': () => [204, null],
   'POST /rest/v1/rpc/claim_for_publish': () => [200, SCENARIO === 'not_claimable' ? [] : [item]],
   'GET /rest/v1/channels': () => YT ? [200, [{ platform: 'youtube', account_ref: YT_CHANNEL, status: 'pending_approval', daily_limit: 1 }]] : [200, [
     { platform: 'facebook', account_ref: '111', status: 'pending_approval', daily_limit: 2 },
     { platform: 'instagram', account_ref: SCENARIO === 'ig_mismatch' ? '999' : '222', status: 'pending_approval', daily_limit: 2 },
   ]],
+  'POST /rest/v1/content_items': (body) => [201, (Array.isArray(body) ? body : [body]).map((r, i) => ({ ...r, id: `22222222-2222-4222-8222-22222222222${i}` }))],
   'GET /rest/v1/content_items': () => [200, SCENARIO === 'daily_limit' ? [{ id: 'a' }, { id: 'b' }] : []],
   'POST /rest/v1/rpc/finish_publish': () => [204, null],
   'POST /rest/v1/agent_runs': () => [201, null],
@@ -53,10 +85,10 @@ createServer((req, res) => {
     let body = null;
     try { body = raw ? JSON.parse(raw) : null; } catch { body = { raw_length: raw.length, raw_head: raw.slice(0, 40) }; }
     calls.push({ key, query: Object.fromEntries(url.searchParams), body, apikey: req.headers.apikey || null,
-      auth: req.headers.authorization || null, ctype: req.headers['content-type'] || null, uptype: req.headers['x-upload-content-type'] || null });
+      auth: req.headers.authorization || null, ctype: req.headers['content-type'] || null, uptype: req.headers['x-upload-content-type'] || null, xkey: req.headers['x-api-key'] || null, aver: req.headers['anthropic-version'] || null });
     writeFileSync(LOG, JSON.stringify(calls, null, 2));
     const route = routes[key];
-    const [status, out, headers = {}] = route ? route() : [404, { error: { message: `mock: no route ${key}` } }];
+    const [status, out, headers = {}] = route ? route(body) : [404, { error: { message: `mock: no route ${key}` } }];
     res.writeHead(status, { 'content-type': 'application/json', ...headers });
     res.end(out == null ? '' : Buffer.isBuffer(out) ? out : JSON.stringify(out));
   });

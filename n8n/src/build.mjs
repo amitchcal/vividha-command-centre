@@ -247,3 +247,168 @@ emit('wf_pub_meta', 'wf_pub_meta · AG-06 Meta Publisher (00_Core)', metaNodes, 
   emit(Y, 'wf_pub_youtube · AG-05 YouTube Publisher (00_Core)', nodes, edges, ['Webhook (AG-05)', 'Run test'],
     'US-04 publish on schedule, US-05 visible errors, US-06 brand separation; NFR-Limits daily caps; AI disclosure via containsSyntheticMedia');
 }
+
+// ---------- shared helpers for the generic agent layer (0.5.0) ----------
+const TG = { telegramApi: { id: '', name: 'Core · Telegram CEO bot' } };
+const tgSend = (name, extra = {}) => ({
+  name, type: 'n8n-nodes-base.telegram', typeVersion: 1.2, credentials: TG, onError: 'continueRegularOutput',
+  parameters: { chatId: '={{ $json.chat_id }}', text: '={{ $json.text }}', ...extra,
+    additionalFields: { appendAttribution: false, disable_web_page_preview: true, ...(extra.additionalFields || {}) } },
+});
+const supa = (name, opts) => http(name, { credType: 'supabaseApi', cred: CRED.supabase, ...opts });
+
+// ---------- wf_agent_runner (AG-01…04, 08…16) ----------
+{
+  const R = 'wf_agent_runner';
+  const SBR = cfg('supabase_url');
+  const nodes = [
+    { name: 'Webhook (ag-run)', type: 'n8n-nodes-base.webhook', typeVersion: 2, webhookId: randomUUID(), credentials: CRED.secret,
+      parameters: { httpMethod: 'POST', path: 'ag-run', authentication: 'headerAuth', responseMode: 'responseNode', options: {} } },
+    { name: 'Accepted (202)', type: 'n8n-nodes-base.respondToWebhook', typeVersion: 1.1,
+      parameters: { respondWith: 'json', responseBody: "={{ { accepted: true, agent: $json.body.agent_id || null } }}", options: { responseCode: 202 } } },
+    { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, parameters: {} },
+    js('Test input', R, 'test_input'),
+    js('Config', R, 'config'),
+    ifNode('Valid request?', cond('={{ $json.ok }}', TRUE)),
+    supa('Get context', { method: 'POST', url: `={{ ${SBR} }}/rest/v1/rpc/get_agent_context`,
+      body: `{ p_brand: ${cfg('brand_id')}, p_agent: ${cfg('agent_id')} }` }),
+    js('Build request', R, 'build_request'),
+    ifNode('Request ok?', cond('={{ $json.ok }}', TRUE)),
+    http('Call Claude', { method: 'POST', url: `={{ ${cfg('anthropic_url')} }}`, credType: 'httpHeaderAuth',
+      cred: { httpHeaderAuth: { id: '', name: 'Core · Anthropic' } }, headers: [['anthropic-version', '2023-06-01']], body: '$json.request' }),
+    js('Parse output', R, 'parse_output'),
+    ifNode('Parsed ok?', cond('={{ $json.ok }}', TRUE)),
+    supa('Save items', { method: 'POST', url: `={{ ${SBR} }}/rest/v1/content_items`, headers: [['Prefer', 'return=representation']],
+      body: '$json.rows' }),
+    js('Saved', R, 'saved'),
+    ifNode('Saved ok?', cond("={{ $('Saved').first().json.ok }}", TRUE)),
+    ifNode('Notify CEO?', cond(`={{ ${cfg('notify')} }}`, TRUE)),
+    tgSend('Send for approval', {
+      replyMarkup: 'inlineKeyboard',
+      inlineKeyboard: { rows: [{ row: { buttons: [
+        { text: '✅ Approve', additionalFields: { callback_data: '=a:{{ $json.id }}' } },
+        { text: '❌ Reject', additionalFields: { callback_data: '=r:{{ $json.id }}' } },
+      ] } }] },
+      additionalFields: { parse_mode: 'HTML' },
+    }),
+    js('Approval sent', R, 'approval_sent'),
+    js('Run result', R, 'run_result'),
+    ifNode('Log it?', cond('={{ $json.log }}', TRUE)),
+    supa('Log agent run', { method: 'POST', url: `={{ ${SBR} }}/rest/v1/agent_runs`, headers: minimal, body: "$('Run result').first().json.run" }),
+    supa('Log event', { method: 'POST', url: `={{ ${SBR} }}/rest/v1/events`, headers: minimal, body: "$('Run result').first().json.event" }),
+    ifNode('Has work order?', cond("={{ !!$('Run result').first().json.work_order_id }}", TRUE)),
+    supa('Update work order', { method: 'PATCH', url: `={{ ${SBR} }}/rest/v1/work_orders`, headers: minimal,
+      query: [['id', "=eq.{{ $('Run result').first().json.work_order_id }}"]], body: "$('Run result').first().json.work_order_patch" }),
+    ifNode('Failed?', cond("={{ !$('Run result').first().json.ok }}", TRUE)),
+    { ...tgSend('Tell CEO it failed'), parameters: { chatId: "={{ $('Run result').first().json.chat_id }}",
+      text: "={{ $('Run result').first().json.notice }}", additionalFields: { appendAttribution: false } } },
+  ];
+  const edges = [
+    ['Webhook (ag-run)', 'Accepted (202)'], ['Accepted (202)', 'Config'], ['Run test', 'Test input'], ['Test input', 'Config'],
+    ['Config', 'Valid request?'], ['Valid request?', 'Get context', 0], ['Valid request?', 'Run result', 1],
+    ['Get context', 'Build request'], ['Build request', 'Request ok?'],
+    ['Request ok?', 'Call Claude', 0], ['Request ok?', 'Run result', 1],
+    ['Call Claude', 'Parse output'], ['Parse output', 'Parsed ok?'],
+    ['Parsed ok?', 'Save items', 0], ['Parsed ok?', 'Run result', 1],
+    ['Save items', 'Saved'], ['Saved', 'Saved ok?'],
+    ['Saved ok?', 'Notify CEO?', 0], ['Saved ok?', 'Run result', 1],
+    ['Notify CEO?', 'Send for approval', 0], ['Notify CEO?', 'Approval sent', 1],
+    ['Send for approval', 'Approval sent'], ['Approval sent', 'Run result'],
+    ['Run result', 'Log it?'], ['Log it?', 'Log agent run', 0], ['Log it?', 'Failed?', 1],
+    ['Log agent run', 'Log event'], ['Log event', 'Has work order?'], ['Log event', 'Failed?'],
+    ['Has work order?', 'Update work order', 0],
+    ['Failed?', 'Tell CEO it failed', 0],
+  ];
+  emit(R, 'wf_agent_runner · Agent Runner for AG-01…04, 08…16 (00_Core)', nodes, edges, ['Webhook (ag-run)', 'Run test'],
+    'US-01 goal to work orders, US-02 calendar, US-03 approval queue, US-05 visible errors, US-06 brand separation; one runner, brands differ only in data');
+}
+
+// ---------- wf_core_ceo_bot (approvals + /run from Telegram) ----------
+{
+  const C = 'wf_core_ceo_bot';
+  const SBC = "'https://crxhjbilasvmemawgcsb.supabase.co'";
+  const nodes = [
+    { name: 'Telegram (CEO bot)', type: 'n8n-nodes-base.telegramTrigger', typeVersion: 1.2, webhookId: randomUUID(), credentials: TG,
+      parameters: { updates: ['message', 'callback_query'], additionalFields: {} } },
+    js('Parse update', C, 'parse_update'),
+    switchNode('What to do', 'action', ['decide', 'run', 'reply'], 'ignore'),
+    supa('Decide item', { method: 'POST', url: `={{ ${SBC} }}/rest/v1/rpc/decide_item`,
+      body: "{ p_item: $json.content_item_id, p_decision: $json.decision, p_via: 'telegram', p_reason: $json.decision === 'rejected' ? 'Rejected from Telegram' : null }" }),
+    js('Decided', C, 'decided'),
+    { name: 'Answer button', type: 'n8n-nodes-base.telegram', typeVersion: 1.2, credentials: TG, onError: 'continueRegularOutput',
+      parameters: { resource: 'callback', operation: 'answerQuery', queryId: "={{ $('Decided').first().json.callback_id }}",
+        additionalFields: { text: "={{ $('Decided').first().json.toast }}" } } },
+    { name: 'Update card', type: 'n8n-nodes-base.telegram', typeVersion: 1.2, credentials: TG, onError: 'continueRegularOutput',
+      parameters: { resource: 'message', operation: 'editMessageText', messageType: 'message',
+        chatId: "={{ $('Decided').first().json.chat_id }}", messageId: "={{ $('Decided').first().json.message_id }}",
+        text: "={{ $('Decided').first().json.text }}", additionalFields: { disable_web_page_preview: true } } },
+    ifNode('Make Gmail draft?', cond("={{ $('Decided').first().json.needs_draft }}", TRUE)),
+    js('Draft request', C, 'draft_request'),
+    http('Start email draft', { method: 'POST', url: '={{ $json.url }}', credType: 'httpHeaderAuth', cred: CRED.secret, body: '$json.body' }),
+    js('Run request', C, 'run_request'),
+    http('Start agent', { method: 'POST', url: '={{ $json.url }}', credType: 'httpHeaderAuth', cred: CRED.secret, body: '$json.body' }),
+    js('Run reply', C, 'run_reply'),
+    tgSend('Send run reply'),
+    tgSend('Send help'),
+  ];
+  const edges = [
+    ['Telegram (CEO bot)', 'Parse update'], ['Parse update', 'What to do'],
+    ['What to do', 'Decide item', 0], ['What to do', 'Run request', 1], ['What to do', 'Send help', 2],
+    ['Decide item', 'Decided'], ['Decided', 'Answer button'], ['Answer button', 'Update card'], ['Update card', 'Make Gmail draft?'],
+    ['Make Gmail draft?', 'Draft request', 0], ['Draft request', 'Start email draft'],
+    ['Run request', 'Start agent'], ['Start agent', 'Run reply'], ['Run reply', 'Send run reply'],
+  ];
+  emit(C, 'wf_core_ceo_bot · CEO Telegram bot: approvals and /run (00_Core)', nodes, edges, ['Telegram (CEO bot)'],
+    'US-03 approve or reject on Telegram, US-01 start an agent from mobile; locked to the CEO chat id');
+}
+
+// ---------- wf_act_email_draft (approved emails → Gmail drafts) ----------
+{
+  const E = 'wf_act_email_draft';
+  const SBE = cfg('supabase_url');
+  const ITEME = "$('Check claim').first().json.item";
+  const gmail = (brand) => ({
+    name: `Create draft · ${brand}`, type: 'n8n-nodes-base.gmail', typeVersion: 2.1, onError: 'continueRegularOutput',
+    credentials: { gmailOAuth2: { id: '', name: `${brand} · Gmail` } },
+    parameters: { resource: 'draft', operation: 'create', subject: '={{ $json.subject }}', emailType: 'text', message: '={{ $json.body }}',
+      options: { sendTo: '={{ $json.to }}' } },
+  });
+  const nodes = [
+    { name: 'Webhook (act-email-draft)', type: 'n8n-nodes-base.webhook', typeVersion: 2, webhookId: randomUUID(), credentials: CRED.secret,
+      parameters: { httpMethod: 'POST', path: 'act-email-draft', authentication: 'headerAuth', responseMode: 'responseNode', options: {} } },
+    { name: 'Accepted (202)', type: 'n8n-nodes-base.respondToWebhook', typeVersion: 1.1,
+      parameters: { respondWith: 'json', responseBody: '={{ { accepted: true } }}', options: { responseCode: 202 } } },
+    { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, parameters: {} },
+    js('Test input', E, 'test_input'),
+    js('Config', E, 'config'),
+    supa('Claim item', { method: 'POST', url: `={{ ${SBE} }}/rest/v1/rpc/claim_for_publish`,
+      body: `{ p_item: ${cfg('content_item_id')}, p_brand: ${cfg('brand_id')} }` }),
+    js('Check claim', E, 'check_claim'),
+    ifNode('Claimed?', cond('={{ $json.claimed }}', TRUE)),
+    supa('Log skipped', { method: 'POST', url: `={{ ${SBE} }}/rest/v1/events`, headers: minimal,
+      body: `{ brand_id: ${cfg('brand_id')}, source: ${cfg('agent_id')}, type: 'draft_skipped', status: 'skipped', payload: { content_item_id: ${cfg('content_item_id')}, reason: $json.reason } }` }),
+    js('Preflight', E, 'preflight'),
+    ifNode('Preflight ok?', cond('={{ $json.ok }}', TRUE)),
+    switchNode('Pick brand credential', 'brand_id', ['accelpro'], 'no credential'),
+    gmail('AccelPro'),
+    js('No credential', E, 'no_credential'),
+    js('Draft result', E, 'draft_result'),
+    js('Result', E, 'result'),
+    supa('Finish publish', { method: 'POST', url: `={{ ${SBE} }}/rest/v1/rpc/finish_publish`,
+      body: `{ p_item: ${ITEME}.id, p_ok: $json.ok, p_url: $json.url, p_post_id: $json.post_id, p_error: $json.error }` }),
+    js('Run summary', E, 'summary'),
+    supa('Log agent run', { method: 'POST', url: `={{ ${SBE} }}/rest/v1/agent_runs`, headers: minimal, body: '$json.run' }),
+    supa('Log event', { method: 'POST', url: `={{ ${SBE} }}/rest/v1/events`, headers: minimal, body: "$('Run summary').first().json.event" }),
+  ];
+  const edges = [
+    ['Webhook (act-email-draft)', 'Accepted (202)'], ['Accepted (202)', 'Config'], ['Run test', 'Test input'], ['Test input', 'Config'],
+    ['Config', 'Claim item'], ['Claim item', 'Check claim'], ['Check claim', 'Claimed?'],
+    ['Claimed?', 'Preflight', 0], ['Claimed?', 'Log skipped', 1],
+    ['Preflight', 'Preflight ok?'], ['Preflight ok?', 'Pick brand credential', 0], ['Preflight ok?', 'Result', 1],
+    ['Pick brand credential', 'Create draft · AccelPro', 0], ['Pick brand credential', 'No credential', 1],
+    ['Create draft · AccelPro', 'Draft result'], ['Draft result', 'Result'], ['No credential', 'Result'],
+    ['Result', 'Finish publish'], ['Finish publish', 'Run summary'], ['Run summary', 'Log agent run'], ['Log agent run', 'Log event'],
+  ];
+  emit(E, 'wf_act_email_draft · Approved emails to Gmail drafts (00_Core)', nodes, edges, ['Webhook (act-email-draft)', 'Run test'],
+    'US-03 nothing sent without approval, US-14 outreach drafts, US-15 support drafts, US-06 per-brand Gmail credential');
+}

@@ -1,12 +1,13 @@
-// The 11 agents: what each does, its n8n webhook, build state, last run, on/off.
+// The agents: what each does, its n8n webhook, build state, last run, on/off; plus "Run an agent". US-01.
 import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { cfg } from "@/lib/config";
-import { toggleAgent } from "../actions";
+import { runAgent, toggleAgent } from "../actions";
 import { Flash, Title, ist } from "../ui";
 
-// Agents whose n8n workflow is built and tested. Others are planned (phases 1–4).
+// Built: publishers with their own workflow, and every writer served by the Agent Runner (wf_agent_runner).
 const BUILT = new Set(["AG-05", "AG-06"]);
+const built = (a: { id: string; webhook_path: string }) => BUILT.has(a.id) || a.webhook_path === "ag-run";
 
 export default async function AgentsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const sp = await searchParams;
@@ -21,6 +22,20 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
       <Title eyebrow="Agents" title="AI marketing" em="team" sub="Switching an agent off stops the Command Centre from sending it work." />
       <Flash ok={sp.ok} err={sp.err} />
       <section className="card">
+        <h2>Run an agent</h2>
+        <p className="muted small">Runs for the brand selected at the top. Drafts arrive in Content and on Telegram for your approval; nothing is published without it.</p>
+        <form action={runAgent} className="form">
+          <label>Agent
+            <select name="agent" required defaultValue="AG-02">
+              {(agents.data ?? []).filter((a) => a.webhook_path === "ag-run" && a.enabled).map((a) => <option key={a.id} value={a.id}>{a.id} · {a.name}</option>)}
+            </select>
+          </label>
+          <label>Task<textarea name="task" rows={3} required placeholder="e.g. Three LinkedIn posts on using AI to prepare for a management review" /></label>
+          <label>Extra input (optional, JSON or text)<textarea name="payload" rows={2} placeholder='{"channels":["linkedin","instagram"]}' /></label>
+          <div className="row"><button className="btn primary">Run</button></div>
+        </form>
+      </section>
+      <section className="card">
         <table className="tbl">
           <thead><tr><th>Agent</th><th>Does</th><th>Workflow</th><th>Build</th><th>Last run</th><th></th></tr></thead>
           <tbody>
@@ -31,7 +46,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                   <td><strong>{a.id}</strong><div>{a.name}</div></td>
                   <td className="muted small">{a.does}</td>
                   <td><code>{a.workflow}</code><div className="muted small">{cfg.n8nBaseUrl ? `/webhook/${a.webhook_path}` : "n8n not connected"}</div></td>
-                  <td>{BUILT.has(a.id) ? <span className="pill ok">Built</span> : <span className="pill">Planned</span>}</td>
+                  <td>{built(a) ? <span className="pill ok">Built</span> : <span className="pill">Planned</span>}</td>
                   <td className="small">{r ? <><span className={`dot s-${r.status === "success" ? "ok" : r.status === "error" ? "down" : "warn"}`} />{ist(r.started_at)}{r.error && <div className="err small">{r.error.slice(0, 80)}</div>}</> : <span className="muted">–</span>}</td>
                   <td>
                     <form action={toggleAgent}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="enabled" value={String(!a.enabled)} />

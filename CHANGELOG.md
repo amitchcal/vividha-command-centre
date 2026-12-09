@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.5.0 – Generic agent layer: one Runner for every writer (9 Dec 2026)
+
+### Added
+- `wf_agent_runner`: one n8n workflow serves AG-01…04 and AG-08…16 for every brand. Loads brand + profile + prompt with
+  `get_agent_context`, calls Claude with a shared JSON output contract, checks the output (allowed channels and types,
+  banned words, slugs), saves items as "Needs approval", sends one Telegram approval card per item, logs `agent_runs`,
+  `events` and the work order, and tells the CEO about any failure verbatim. US-01, US-02, US-03, US-05, US-06, US-17.
+- `wf_core_ceo_bot`: Approve/Reject buttons on Telegram (CEO chat only) via `decide_item`, and `/run <brand> <agent> <task>`
+  to start any writer from mobile. US-03.
+- `wf_act_email_draft`: approved outreach, support and lead replies become Gmail drafts with the brand's own credential;
+  nothing is sent automatically. US-14, US-15.
+- New agents AG-12 Landing Page Builder, AG-13 Competitive Intelligence, AG-14 Outreach Writer, AG-15 Support Desk,
+  AG-16 Ads Planner. Default prompts for all 13 writers in `agent_prompts` (per-brand overrides supported).
+- Public landing pages at `/p/<brand>/<slug>` (approved pages only). US-12.
+- Agents page: "Run an agent" form. Post page: agent output details, warnings and the live page link.
+- Brand profiles: offers, proof, competitors, extras, spelling. AccelPro profile for the course "AI for Non-Technical
+  Executives and Managers"; AccelSmith (consulting) and Affiqube as draft profiles for the brand switch.
+- Tests: 5 Runner scenarios in the local-n8n e2e (17 checks) and `n8n/test/units.mjs` for the CEO bot and email drafts
+  (12 checks). All 53 checks pass, including the 28 existing publisher checks.
+- Docs: docs/agent-runner.md; user stories US-12 to US-17; secret S-14 (Gmail).
+
+### Changed
+- Web approvals use `decide_item` (status, approval and audit row in one transaction); approved landing pages and
+  internal briefs go live at once.
+- Brand `consulting` renamed AccelSmith (accelsmith.com); AccelSmith and Affiqube set active for the brand switch.
+- `content_items` gains channels `web`, `internal`, new types, `agent_id`, `meta`, `slug`.
+
 ## 0.4.0 – Command Centre web app (9 Dec 2026)
 
 ### Added
