@@ -3,36 +3,54 @@
   "nodes": [
     {
       "name": "New email · AccelPro",
-      "type": "n8n-nodes-base.gmailTrigger",
-      "typeVersion": 1.2,
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
       "credentials": {
-        "gmailOAuth2": {
+        "imap": {
           "id": "",
-          "name": "AccelPro · Gmail"
+          "name": "AccelPro · Inbox"
         }
       },
       "parameters": {
-        "pollTimes": {
-          "item": [
-            {
-              "mode": "everyX",
-              "value": 5,
-              "unit": "minutes"
-            }
-          ]
-        },
-        "simple": false,
-        "filters": {
-          "includeSpamTrash": false,
-          "readStatus": "unread",
-          "q": "in:inbox -from:me -category:promotions -category:social -category:updates -category:forums"
-        },
-        "options": {}
+        "mailbox": "INBOX",
+        "postProcessAction": "nothing",
+        "format": "resolved",
+        "downloadAttachments": false,
+        "options": {
+          "customEmailConfig": "[\"UNSEEN\"]",
+          "trackLastMessageId": true
+        }
       },
-      "id": "4f55823a-683c-448e-8875-b6cae10cf616",
+      "id": "89d3a4b3-07f1-42e1-9c0b-4dd106e6bd9f",
       "position": [
         0,
         0
+      ]
+    },
+    {
+      "name": "New email · AccelSmith",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "credentials": {
+        "imap": {
+          "id": "",
+          "name": "AccelSmith · Inbox"
+        }
+      },
+      "parameters": {
+        "mailbox": "INBOX",
+        "postProcessAction": "nothing",
+        "format": "resolved",
+        "downloadAttachments": false,
+        "options": {
+          "customEmailConfig": "[\"UNSEEN\"]",
+          "trackLastMessageId": true
+        }
+      },
+      "id": "3326ccb8-b95a-474e-a3ba-3bab7e648cb1",
+      "position": [
+        0,
+        200
       ]
     },
     {
@@ -40,10 +58,10 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "66fb1f1c-239f-4c78-8d92-1d994a7f505d",
+      "id": "0d4c20bb-d6e0-4306-8d3c-b31b57ccea78",
       "position": [
         0,
-        200
+        400
       ]
     },
     {
@@ -53,7 +71,7 @@
       "parameters": {
         "jsCode": "// Support inbox · Test input — a sample enquiry in the Gmail trigger's shape, used only by \"Run test\".\nreturn [\n  { json: { id: 'test-msg-1', threadId: 'test-thread-1', subject: 'Question about the AI course for managers',\n    from: { value: [{ address: 'priya.manager@example.com', name: 'Priya Sharma' }], text: 'Priya Sharma <priya.manager@example.com>' },\n    headers: {}, labelIds: ['INBOX', 'UNREAD', 'CATEGORY_PERSONAL'],\n    text: 'Hello, I lead a team of 12 in operations. Is the AI for Non-Technical Executives course suitable if I have no coding background? When is the next batch, and what does it cost?\\n\\nThanks, Priya' } },\n  { json: { id: 'test-msg-2', threadId: 'test-thread-2', subject: 'Your weekly digest',\n    from: { value: [{ address: 'no-reply@example.com', name: 'Example' }] }, headers: { 'list-unsubscribe': '<mailto:x@example.com>' },\n    labelIds: ['INBOX', 'CATEGORY_UPDATES'], text: 'Digest…' } },\n];\n"
       },
-      "id": "0fb5b8d5-73dc-414d-8205-e6da1fba32a8",
+      "id": "68ac91d5-ec2d-439f-8269-0e0b95fd8dfa",
       "position": [
         240,
         0
@@ -64,12 +82,25 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "// Support inbox · Brand · AccelPro — settings for the AccelPro inbox (its Gmail trigger sits just before this node).\n// To add a brand: copy the trigger and this node, set the copy's Gmail credential and these values. Story: US-15.\nconst settings = {\n  brand_id: 'accelpro',\n  agent_id: 'AG-15',\n  own_addresses: [],              // the inbox's own address(es); mail from these is ignored. Empty = trust \"-from:me\" in the trigger.\n  runner_url: 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run',\n};\nreturn $input.all().map((i) => ({ json: { ...i.json, _brand: settings } }));\n"
+        "jsCode": "// Support inbox · Brand · AccelPro — settings for the AccelPro inbox (its IMAP trigger sits just before this node).\n// To add a brand: copy the trigger and this node, set the copy's \"<Brand> · Inbox\" credential and these values. Story: US-15.\nconst settings = {\n  brand_id: 'accelpro',\n  agent_id: 'AG-15',\n  own_addresses: ['info@accelpro.academy'],   // mail from the inbox itself (including our BCC copies) is ignored\n  runner_url: 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run',\n};\nreturn $input.all().map((i) => ({ json: { ...i.json, _brand: settings } }));\n"
       },
-      "id": "50c2f415-763d-412b-927b-9aeeb169b209",
+      "id": "6233054d-6876-4a83-8d40-9d1a192f4007",
       "position": [
         240,
         200
+      ]
+    },
+    {
+      "name": "Brand · AccelSmith",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Support inbox · Brand · AccelSmith — settings for the AccelSmith inbox (its IMAP trigger sits just before this node).\n// To add a brand: copy the trigger and this node, set the copy's \"<Brand> · Inbox\" credential and these values. Story: US-15.\nconst settings = {\n  brand_id: 'consulting',\n  agent_id: 'AG-15',\n  own_addresses: ['info@accelsmith.com'],   // mail from the inbox itself (including our BCC copies) is ignored\n  runner_url: 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run',\n};\nreturn $input.all().map((i) => ({ json: { ...i.json, _brand: settings } }));\n"
+      },
+      "id": "656b3ff3-ff4b-47fb-9d46-8b99246ece2d",
+      "position": [
+        240,
+        400
       ]
     },
     {
@@ -77,9 +108,9 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "// Support inbox · Build run — screen each new email; real enquiries → one AG-15 request each. Story: US-15.\n// Skips: automated senders, mailing lists, our own address, and mail with no readable text.\n// The reply comes back as a Gmail-draft item for approval; the recipient and thread are pinned (force_meta).\nconst AUTO = /(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@|bounce|newsletter@|news@|alerts?@)/i;\nconst pick = (v) => (v == null ? '' : typeof v === 'string' ? v : v.text || v.value || '');\nconst addr = (s) => ((String(s).match(/<([^>]+)>/) || [])[1] || String(s)).trim().toLowerCase();\nconst nameOf = (s) => String(s).replace(/<[^>]*>/, '').replace(/\"/g, '').trim();\n\nreturn $input.all().map((it) => {\n  const m = it.json;\n  const b = m._brand || {};\n  const h = m.headers || {};\n  const fromRaw = pick(m.from) || pick(h.from);\n  const from_email = (m.from && m.from.value && m.from.value[0] && m.from.value[0].address) ? m.from.value[0].address.toLowerCase() : addr(fromRaw);\n  const from_name = (m.from && m.from.value && m.from.value[0] && m.from.value[0].name) || nameOf(fromRaw) || from_email;\n  const subject = String(m.subject || pick(h.subject) || '(no subject)').slice(0, 200);\n  const text = String(m.text || m.textPlain || m.snippet || '').replace(/\\r/g, '').split(/\\n(?:On .+wrote:|-----Original Message-----)/)[0].trim().slice(0, 3000);\n  const listMail = Boolean(h['list-unsubscribe'] || h['list-id'] || (Array.isArray(m.labelIds) && m.labelIds.some((l) => /CATEGORY_(PROMOTIONS|SOCIAL|UPDATES|FORUMS)/.test(l))));\n  const own = (b.own_addresses || []).map((x) => x.toLowerCase()).includes(from_email);\n\n  let note = null;\n  if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(from_email)) note = 'no sender address';\n  else if (AUTO.test(from_email)) note = `automated sender ${from_email}`;\n  else if (listMail) note = `mailing list or promotion from ${from_email}`;\n  else if (own) note = 'sent by our own address';\n  else if (text.length < 5) note = `no readable text in \"${subject}\"`;\n  if (note) return { json: { skip: true, brand_id: b.brand_id, agent_id: b.agent_id, note: `Email skipped: ${note}` } };\n\n  const thread_id = m.threadId || m.thread_id || null;\n  return { json: { skip: false, brand_id: b.brand_id, agent_id: b.agent_id, url: b.runner_url, body: {\n    brand_id: b.brand_id,\n    agent_id: b.agent_id,\n    task: `Draft a reply to ${from_name}'s email \"${subject}\".`,\n    payload: {\n      emails: [{ thread_id, from_name, from_email, subject, text, received_at: m.date || null }],\n      force_meta: { to_email: from_email, to_name: from_name, thread_id, source_message_id: m.id || null },\n    },\n  } } };\n});\n"
+        "jsCode": "// Support inbox · Build run — screen each new email; real enquiries → one AG-15 request each. Story: US-15.\n// Skips: automated senders, mailing lists, our own address, and mail with no readable text.\n// The reply comes back for approval and is sent from the brand mailbox; recipient and subject are pinned (force_meta).\nconst AUTO = /(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@|bounce|newsletter@|news@|alerts?@)/i;\nconst pick = (v) => (v == null ? '' : typeof v === 'string' ? v : v.text || v.value || '');\nconst addr = (s) => ((String(s).match(/<([^>]+)>/) || [])[1] || String(s)).trim().toLowerCase();\nconst nameOf = (s) => String(s).replace(/<[^>]*>/, '').replace(/\"/g, '').trim();\n\nreturn $input.all().map((it) => {\n  const m = it.json;\n  const b = m._brand || {};\n  const h = m.headers || {};\n  const fromRaw = pick(m.from) || pick(h.from);\n  const from_email = (m.from && m.from.value && m.from.value[0] && m.from.value[0].address) ? m.from.value[0].address.toLowerCase() : addr(fromRaw);\n  const from_name = (m.from && m.from.value && m.from.value[0] && m.from.value[0].name) || nameOf(fromRaw) || from_email;\n  const subject = String(m.subject || pick(h.subject) || '(no subject)').slice(0, 200);\n  const text = String(m.text || m.textPlain || m.snippet || '').replace(/\\r/g, '').split(/\\n(?:On .+wrote:|-----Original Message-----)/)[0].trim().slice(0, 3000);\n  const listMail = Boolean(h['list-unsubscribe'] || h['list-id'] || (Array.isArray(m.labelIds) && m.labelIds.some((l) => /CATEGORY_(PROMOTIONS|SOCIAL|UPDATES|FORUMS)/.test(l))));\n  const own = (b.own_addresses || []).map((x) => x.toLowerCase()).includes(from_email);\n\n  let note = null;\n  if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(from_email)) note = 'no sender address';\n  else if (AUTO.test(from_email)) note = `automated sender ${from_email}`;\n  else if (listMail) note = `mailing list or promotion from ${from_email}`;\n  else if (own) note = 'sent by our own address';\n  else if (text.length < 5) note = `no readable text in \"${subject}\"`;\n  if (note) return { json: { skip: true, brand_id: b.brand_id, agent_id: b.agent_id, note: `Email skipped: ${note}` } };\n\n  const thread_id = m.threadId || m.thread_id || m.messageId || null;   // IMAP has no thread id: the Message-ID stands in\n  return { json: { skip: false, brand_id: b.brand_id, agent_id: b.agent_id, url: b.runner_url, body: {\n    brand_id: b.brand_id,\n    agent_id: b.agent_id,\n    task: `Draft a reply to ${from_name}'s email \"${subject}\".`,\n    payload: {\n      emails: [{ thread_id, from_name, from_email, subject, text, received_at: m.date || null }],\n      force_meta: { to_email: from_email, to_name: from_name, thread_id, original_subject: subject, source_message_id: m.messageId || m.id || null },\n    },\n  } } };\n});\n"
       },
-      "id": "85af14c1-402e-4fe5-adc3-e59f44170188",
+      "id": "6f2a0f6a-4ad7-48e5-a58d-bc6560695f1b",
       "position": [
         480,
         0
@@ -99,7 +130,7 @@
           },
           "conditions": [
             {
-              "id": "1af531b5-c35e-4fbd-8db2-e7b15f43b467",
+              "id": "7db64b45-fa9e-4d36-b9cb-53e21d97ad3a",
               "leftValue": "={{ $json.skip }}",
               "rightValue": "",
               "operator": {
@@ -114,7 +145,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "34324b36-e68c-4949-91d2-b14b957d835d",
+      "id": "42ba5dba-d725-42ad-8428-9fbce6c40f3e",
       "position": [
         720,
         0
@@ -147,7 +178,7 @@
           "name": "Core · Command Centre secret"
         }
       },
-      "id": "67df45e0-f45d-4581-b790-7bf38ce1dbe0",
+      "id": "f2272c6a-7911-4c1d-815e-0c9923c851b0",
       "position": [
         960,
         0
@@ -160,7 +191,7 @@
       "parameters": {
         "jsCode": "// Shared · Feed result — what each feeder asked the Agent Runner to do, as events rows (Agent Console, US-05).\n// Input: the \"Start agent\" responses, one per job; each is matched back to its request from \"Build run\".\nconst events = $input.all().map((res, i) => {\n  const p = $('Build run').itemMatching(i).json;\n  const a = res.json;\n  const ok = a.statusCode >= 200 && a.statusCode < 300;\n  return {\n    brand_id: p.brand_id, source: p.agent_id, type: 'feed_started', status: ok ? 'success' : 'error',\n    payload: { feeder: $workflow.name, task: String(p.body.task).slice(0, 300),\n      note: ok ? 'Agent Runner accepted the job' : `Agent Runner answered HTTP ${a.statusCode}` },\n  };\n});\nreturn [{ json: { events, started: events.filter((e) => e.status === 'success').length, failed: events.filter((e) => e.status !== 'success').length } }];\n"
       },
-      "id": "fe1dcae7-f59b-4568-9aad-bd38a50f5dcf",
+      "id": "fa777b03-ae86-4336-bd54-ca3fc9784285",
       "position": [
         1200,
         0
@@ -173,7 +204,7 @@
       "parameters": {
         "jsCode": "// Shared · Feed skipped — jobs a feeder could not start (no data, no sources), as events rows. US-05.\nconst events = $input.all().map((i) => ({\n  brand_id: i.json.brand_id, source: i.json.agent_id, type: 'feed_skipped', status: 'skipped',\n  payload: { feeder: $workflow.name, note: i.json.note },\n}));\nreturn [{ json: { events } }];\n"
       },
-      "id": "e53c849a-0347-4ef1-ac0e-7ef3120a2b3a",
+      "id": "ee9084ae-ee1d-43b6-ad9e-2cf58e8c5b96",
       "position": [
         960,
         200
@@ -215,7 +246,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "11e53721-2e75-495f-8dcd-c99cdc50a633",
+      "id": "3aa81693-80ff-4e77-bc07-6b61a3b8adc3",
       "position": [
         1440,
         0
@@ -257,7 +288,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "8e970cbd-5952-4cf7-b4de-06dbb16072f0",
+      "id": "b4fa38a0-216e-4c97-9064-34115d821b26",
       "position": [
         1200,
         200
@@ -270,6 +301,17 @@
         [
           {
             "node": "Brand · AccelPro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New email · AccelSmith": {
+      "main": [
+        [
+          {
+            "node": "Brand · AccelSmith",
             "type": "main",
             "index": 0
           }
@@ -299,6 +341,17 @@
       ]
     },
     "Brand · AccelPro": {
+      "main": [
+        [
+          {
+            "node": "Build run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brand · AccelSmith": {
       "main": [
         [
           {
@@ -380,6 +433,6 @@
     "timezone": "Asia/Kolkata"
   },
   "meta": {
-    "traceability": "US-15 support replies drafted for approval, sent only as Gmail drafts in the same thread; US-06 per-brand Gmail trigger"
+    "traceability": "US-15 support replies drafted for approval, then sent from the brand mailbox; US-06 one inbox per brand (Hostinger IMAP)"
   }
 }
