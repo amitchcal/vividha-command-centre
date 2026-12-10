@@ -1,0 +1,14 @@
+{
+  "_note": "n8n credential ids on the Vividha Hostinger instance (not secrets). Fill an id once the credential exists, then run: node src/link_credentials.mjs instances/vividha-hostinger.json",
+  "host": "radiant-snapdragon-793869.hostingersite.com",
+  "credentials": {
+    "Core · Supabase": "z1smCktwqxYTlGPA",
+    "Core · Anthropic": "Jjb55yRP6usJhqCx",
+    "Core · Command Centre secret": "zqjInjHeLCN3nIAz",
+    "Core · Telegram CEO bot": "",
+    "Core · Brevo": "",
+    "AccelPro · Gmail": "",
+    "AccelPro · YouTube": "",
+    "AccelPro · Meta": ""
+  }
+}

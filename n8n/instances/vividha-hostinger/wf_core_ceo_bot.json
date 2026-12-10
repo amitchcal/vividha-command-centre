@@ -1,0 +1,581 @@
+{
+  "name": "wf_core_ceo_bot · CEO Telegram bot: approvals and /run (00_Core)",
+  "nodes": [
+    {
+      "name": "Telegram (CEO bot)",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "webhookId": "453ce396-018b-4586-b854-29c57a25df89",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Core · Telegram CEO bot"
+        }
+      },
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "a86f96fd-66f0-4f42-a233-6e4a7a05ceb9",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Parse update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// CEO bot · Parse update — button taps (approve/reject) and text commands, locked to the CEO chat. Stories: US-03.\n// Commands:  /run <brand> <AG-xx> <task>   start an agent    ·   /help\nconst CEO_CHAT_ID = '8697543681';\nconst BRANDS = ['accelpro', 'consulting', 'affiqube'];\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst u = $input.first().json;\n\nconst cb = u.callback_query;\nconst msg = u.message;\nconst chat = String((cb && cb.message && cb.message.chat.id) || (msg && msg.chat.id) || '');\nif (chat !== CEO_CHAT_ID) return [{ json: { action: 'ignore', reason: `chat ${chat} is not the CEO chat` } }];\n\nif (cb) {\n  const m = String(cb.data || '').match(/^([ar]):(.+)$/);\n  if (!m || !UUID.test(m[2])) return [{ json: { action: 'ignore', reason: 'unknown button' } }];\n  return [{\n    json: {\n      action: 'decide',\n      decision: m[1] === 'a' ? 'approved' : 'rejected',\n      content_item_id: m[2],\n      callback_id: cb.id,\n      chat_id: chat,\n      message_id: cb.message.message_id,\n      original_text: cb.message.text || '',\n    },\n  }];\n}\n\nconst text = String((msg && msg.text) || '').trim();\nconst run = text.match(/^\\/run\\s+(\\S+)\\s+(AG-\\d{2})\\s+([\\s\\S]{3,})$/i);\nif (run) {\n  const brand = run[1].toLowerCase();\n  if (!BRANDS.includes(brand)) return [{ json: { action: 'reply', chat_id: chat, text: `Unknown brand \"${brand}\". Use: ${BRANDS.join(', ')}` } }];\n  return [{ json: { action: 'run', chat_id: chat, brand_id: brand, agent_id: run[2].toUpperCase(), task: run[3].trim() } }];\n}\nreturn [{\n  json: {\n    action: 'reply',\n    chat_id: chat,\n    text: 'Commands:\\n/run <brand> <agent> <task>\\nExample: /run accelpro AG-02 three LinkedIn posts on AI for meeting notes\\n\\n'\n      + `Brands: ${BRANDS.join(', ')}\\nAgents: AG-01 Strategist, AG-02 Writer, AG-03 Video, AG-04 Designer, AG-08 Email, AG-12 Landing page, `\n      + 'AG-13 Competitor brief, AG-14 Outreach, AG-15 Support, AG-16 Ads plan\\n\\nApprove or reject drafts with the buttons under each card.',\n  },\n}];\n"
+      },
+      "id": "4fed181e-06b8-46c9-b5c0-8ea839c08c6b",
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "name": "What to do",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2d9b1529-88bc-4766-853e-cce598d23d69",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "decide",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "decide"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b05b8249-e82c-49bc-825f-61842bef14c6",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "run",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "run"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "99ceecb6-5692-433c-8d0d-a41867688c3e",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "reply",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reply"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "ignore"
+        }
+      },
+      "id": "87a0b957-6ccd-4859-a653-13f0c63c4b0c",
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "name": "Decide item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://crxhjbilasvmemawgcsb.supabase.co' }}/rest/v1/rpc/decide_item",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_item: $json.content_item_id, p_decision: $json.decision, p_via: 'telegram', p_reason: $json.decision === 'rejected' ? 'Rejected from Telegram' : null }) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "36470ec5-af66-49a3-822e-3e72b840a103",
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "name": "Decided",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// CEO bot · Decided — read decide_item's result and prepare the button answer and the updated card text.\nconst p = $('Parse update').first().json;\nconst res = $input.first().json;\nconst ok = res.statusCode === 200 && res.body && res.body.id;\nconst item = ok ? res.body : null;\nconst why = !ok ? (res.body && (res.body.message || res.body.hint)) || `HTTP ${res.statusCode}` : null;\n\nconst stamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });\nlet line;\nif (!ok) line = `⚠️ Not changed: ${why}`;\nelse if (item.status === 'rejected') line = `❌ Rejected ${stamp}`;\nelse if (item.status === 'published') line = `✅ Approved and live ${stamp}`;\nelse line = `✅ Approved ${stamp}: ready to publish`;\n\nreturn [{\n  json: {\n    ok: Boolean(ok),\n    callback_id: p.callback_id,\n    chat_id: p.chat_id,\n    message_id: p.message_id,\n    toast: ok ? (item.status === 'rejected' ? 'Rejected' : 'Approved') : 'Not changed',\n    text: `${p.original_text}\\n\\n${line}`.slice(0, 4000),\n    item,\n    // Approved emails become drafts through an action workflow: Gmail for one-to-one mail, Brevo for newsletters.\n    needs_draft: Boolean(ok && item.status === 'scheduled' && item.channel === 'email' && ['outreach_email', 'reply', 'newsletter'].includes(item.type)),\n  },\n}];\n"
+      },
+      "id": "1f85c4a2-d16d-4f82-a108-51b8203ac35c",
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "name": "Answer button",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Core · Telegram CEO bot"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "resource": "callback",
+        "operation": "answerQuery",
+        "queryId": "={{ $('Decided').first().json.callback_id }}",
+        "additionalFields": {
+          "text": "={{ $('Decided').first().json.toast }}"
+        }
+      },
+      "id": "c1adea00-72e1-4fb7-ab4b-9de5c4803afc",
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "name": "Update card",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Core · Telegram CEO bot"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "resource": "message",
+        "operation": "editMessageText",
+        "messageType": "message",
+        "chatId": "={{ $('Decided').first().json.chat_id }}",
+        "messageId": "={{ $('Decided').first().json.message_id }}",
+        "text": "={{ $('Decided').first().json.text }}",
+        "additionalFields": {
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "76ee3d4d-413f-40db-a03f-fcc702c39766",
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "name": "Make Gmail draft?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a63b7e0c-8371-4d02-8417-cd878094f4b8",
+              "leftValue": "={{ $('Decided').first().json.needs_draft }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "46f29347-4dcb-4934-a214-1b018e70a47d",
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "name": "Draft request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// CEO bot · Draft request — approved email → its action workflow: newsletters to Brevo, other emails to Gmail.\nconst BASE = 'https://radiant-snapdragon-793869.hostingersite.com/webhook';\nconst d = $('Decided').first().json;\nconst path = d.item.type === 'newsletter' ? 'act-newsletter' : 'act-email-draft';\nreturn [{ json: { url: `${BASE}/${path}`, body: { brand_id: d.item.brand_id, content_item_id: d.item.id, agent_id: d.item.agent_id } } }];\n"
+      },
+      "id": "6f5e34aa-3cd8-48be-9a66-0ae53e6cb793",
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "name": "Start email draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "zqjInjHeLCN3nIAz",
+          "name": "Core · Command Centre secret"
+        }
+      },
+      "id": "7b9210ec-1794-4808-8e9c-6703d12dba61",
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "name": "Run request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// CEO bot · Run request — /run command → the Agent Runner's webhook body.\nconst RUNNER_URL = 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run';\nconst p = $input.first().json;\nreturn [{ json: { url: RUNNER_URL, body: { brand_id: p.brand_id, agent_id: p.agent_id, task: p.task, payload: { source: 'telegram' } }, chat_id: p.chat_id } }];\n"
+      },
+      "id": "c862fb49-3481-41f1-a3f6-13a584ea537d",
+      "position": [
+        720,
+        200
+      ]
+    },
+    {
+      "name": "Start agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "zqjInjHeLCN3nIAz",
+          "name": "Core · Command Centre secret"
+        }
+      },
+      "id": "5c7ac3ce-95c3-4bc4-9b97-a3100b7a960f",
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "name": "Run reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// CEO bot · Run reply — tell the CEO the agent has started (or why it did not).\nconst p = $('Run request').first().json;\nconst res = $input.first().json;\nconst ok = res.statusCode >= 200 && res.statusCode < 300;\nreturn [{ json: { chat_id: p.chat_id, text: ok\n  ? `⏳ ${p.body.agent_id} started for ${p.body.brand_id}. Drafts will arrive here for approval.`\n  : `⚠️ Could not start ${p.body.agent_id}: HTTP ${res.statusCode} ${JSON.stringify(res.body || '').slice(0, 200)}` } }];\n"
+      },
+      "id": "40969c10-9711-4e5d-91d4-65f358980bc6",
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "name": "Send run reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Core · Telegram CEO bot"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "71f8ce08-4e6b-40eb-8c81-aeb3e1071fad",
+      "position": [
+        1440,
+        200
+      ]
+    },
+    {
+      "name": "Send help",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Core · Telegram CEO bot"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "61f60559-8806-4708-8593-bd9d93ac55f9",
+      "position": [
+        720,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram (CEO bot)": {
+      "main": [
+        [
+          {
+            "node": "Parse update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse update": {
+      "main": [
+        [
+          {
+            "node": "What to do",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What to do": {
+      "main": [
+        [
+          {
+            "node": "Decide item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send help",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide item": {
+      "main": [
+        [
+          {
+            "node": "Decided",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decided": {
+      "main": [
+        [
+          {
+            "node": "Answer button",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer button": {
+      "main": [
+        [
+          {
+            "node": "Update card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update card": {
+      "main": [
+        [
+          {
+            "node": "Make Gmail draft?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Make Gmail draft?": {
+      "main": [
+        [
+          {
+            "node": "Draft request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft request": {
+      "main": [
+        [
+          {
+            "node": "Start email draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run request": {
+      "main": [
+        [
+          {
+            "node": "Start agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start agent": {
+      "main": [
+        [
+          {
+            "node": "Run reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run reply": {
+      "main": [
+        [
+          {
+            "node": "Send run reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "timezone": "Asia/Kolkata"
+  },
+  "meta": {
+    "traceability": "US-03 approve or reject on Telegram, US-01 start an agent from mobile; locked to the CEO chat id"
+  }
+}

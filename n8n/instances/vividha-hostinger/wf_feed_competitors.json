@@ -1,0 +1,532 @@
+{
+  "name": "wf_feed_competitors · Competitor pages to AG-13 Intelligence (00_Core)",
+  "nodes": [
+    {
+      "name": "Every Wednesday 08:20 IST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "20 8 * * 3"
+            }
+          ]
+        }
+      },
+      "id": "305b2c3d-46aa-4d96-85fe-4b8aa3b7e383",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Run test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "id": "07ec6bca-6035-4c67-9924-04553eddf42f",
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Competitors · Config — weekly competitor pages → AG-13 (Competitive Intelligence) brief. Story: US-19.\n// Competitors live in brand_profiles.competitors: [\"https://…\"] or [{ \"name\": \"…\", \"url\": \"https://…\" }].\nconst BRANDS = ['accelpro'];\nconst MAX_SOURCES = 6;          // pages fetched per brand per run\nconst MAX_CHARS = 3500;         // text kept per page (keeps the Claude request small)\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst RUNNER_URL = 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run';\n\nconst only = String(($input.first() && $input.first().json.brand_id) || '').trim();\nreturn (only ? [only] : BRANDS).map((brand_id) => ({\n  json: { brand_id, agent_id: 'AG-13', max_sources: MAX_SOURCES, max_chars: MAX_CHARS,\n    supabase_url: SUPABASE_URL, runner_url: RUNNER_URL, started_at: new Date().toISOString() },\n}));\n"
+      },
+      "id": "b369f4f2-de4f-41b4-be9e-1f138bb42f40",
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "name": "Get profile",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.supabase_url }}/rest/v1/brand_profiles",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "select",
+              "value": "brand_id,competitors"
+            },
+            {
+              "name": "brand_id",
+              "value": "=eq.{{ $json.brand_id }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "9601c1cb-797e-4cbe-9d6f-036b0c6c7384",
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "name": "Plan sources",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Competitors · Plan sources — one item per competitor page to fetch; brands without competitors are reported, not run.\nconst cfgs = $('Config').all().map((i) => i.json);\nconst out = [];\n$input.all().forEach((res, i) => {\n  const c = cfgs[i] || cfgs[0];\n  const row = res.json.statusCode === 200 && Array.isArray(res.json.body) ? res.json.body[0] : null;\n  const list = row && Array.isArray(row.competitors) ? row.competitors : [];\n  const sources = list\n    .map((x) => (typeof x === 'string' ? { name: x, url: x } : { name: x && (x.name || x.url), url: x && x.url }))\n    .filter((x) => x.url && /^https?:\\/\\/[^\\s]+$/i.test(x.url))\n    .slice(0, c.max_sources);\n  if (!sources.length) {\n    out.push({ json: { fetch: false, brand_id: c.brand_id, agent_id: c.agent_id,\n      note: row ? 'No competitor URLs in the brand profile. Add them to brand_profiles.competitors.' : `Could not read the brand profile (HTTP ${res.json.statusCode})` } });\n    return;\n  }\n  sources.forEach((s) => out.push({ json: { fetch: true, brand_id: c.brand_id, agent_id: c.agent_id, name: String(s.name).slice(0, 80), url: s.url } }));\n});\nreturn out;\n"
+      },
+      "id": "b28e1a46-9d52-42d9-977c-c9b19bbe40c5",
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "name": "Fetch?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5f6b0e23-0131-47dc-81c2-b658d636b856",
+              "leftValue": "={{ $json.fetch }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "88896e6a-8890-4ce7-9b6d-6c8f4252bcde",
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "name": "Fetch page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; VividhaResearch/1.0)"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "25ddb3c1-db44-4256-a7c4-b52e7ace5178",
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "name": "Build run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Competitors · Build run — fetched pages → plain text excerpts → one AG-13 request per brand, with citations. US-19.\nconst cfgs = Object.fromEntries($('Config').all().map((i) => [i.json.brand_id, i.json]));\nconst toText = (html) => String(html || '')\n  .replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>|<noscript[\\s\\S]*?<\\/noscript>|<svg[\\s\\S]*?<\\/svg>/gi, ' ')\n  .replace(/<\\/(p|div|li|h[1-6]|section|br|tr)>/gi, '\\n')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '\"').replace(/&#39;|&rsquo;/g, \"'\").replace(/&[a-z]+;/g, ' ')\n  .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\nconst titleOf = (html) => ((String(html || '').match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i) || [])[1] || '').trim().slice(0, 150);\n\nconst byBrand = {};\n$input.all().forEach((res, i) => {\n  const src = $('Plan sources').itemMatching(i).json;\n  const r = res.json;\n  const html = typeof r.body === 'string' ? r.body : typeof r.data === 'string' ? r.data : null;   // text responses land in body or data\n  const ok = r.statusCode >= 200 && r.statusCode < 300 && html !== null;\n  const b = (byBrand[src.brand_id] ??= { sources: [], failed: [] });\n  if (!ok) { b.failed.push(`${src.url} (HTTP ${r.statusCode || 'no answer'})`); return; }\n  const c = cfgs[src.brand_id];\n  const text = toText(html).slice(0, c ? c.max_chars : 3500);\n  if (text.length < 200) { b.failed.push(`${src.url} (page had almost no readable text)`); return; }\n  b.sources.push({ name: src.name, title: titleOf(html) || src.name, url: src.url, text });\n});\n\nconst today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);\nreturn Object.entries(byBrand).map(([brand_id, b]) => {\n  const c = cfgs[brand_id] || {};\n  if (!b.sources.length) {\n    return { json: { skip: true, brand_id, agent_id: c.agent_id || 'AG-13', note: `No competitor page could be read: ${b.failed.join('; ')}` } };\n  }\n  return { json: { skip: false, brand_id, agent_id: c.agent_id, url: c.runner_url, body: {\n    brand_id, agent_id: c.agent_id,\n    task: `Competitor brief for the week of ${today}, from ${b.sources.length} competitor pages.`,\n    payload: { sources: b.sources, unreadable: b.failed },\n  } } };\n});\n"
+      },
+      "id": "762e91e8-fff4-4ce8-9a5c-8eb22d1bb6f2",
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "name": "Skip?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "77f23713-465e-4dbe-b85a-e08aaafac4f3",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "9d054abc-170a-42cf-bc9b-d2c88dee32e2",
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "name": "Start agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "zqjInjHeLCN3nIAz",
+          "name": "Core · Command Centre secret"
+        }
+      },
+      "id": "b6283b0c-09e9-4f8e-8e61-6e4cd4528418",
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "name": "Feed result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Shared · Feed result — what each feeder asked the Agent Runner to do, as events rows (Agent Console, US-05).\n// Input: the \"Start agent\" responses, one per job; each is matched back to its request from \"Build run\".\nconst events = $input.all().map((res, i) => {\n  const p = $('Build run').itemMatching(i).json;\n  const a = res.json;\n  const ok = a.statusCode >= 200 && a.statusCode < 300;\n  return {\n    brand_id: p.brand_id, source: p.agent_id, type: 'feed_started', status: ok ? 'success' : 'error',\n    payload: { feeder: $workflow.name, task: String(p.body.task).slice(0, 300),\n      note: ok ? 'Agent Runner accepted the job' : `Agent Runner answered HTTP ${a.statusCode}` },\n  };\n});\nreturn [{ json: { events, started: events.filter((e) => e.status === 'success').length, failed: events.filter((e) => e.status !== 'success').length } }];\n"
+      },
+      "id": "642c6ba8-310b-463f-9b4e-d007a11cf0df",
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "name": "Feed skipped",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Shared · Feed skipped — jobs a feeder could not start (no data, no sources), as events rows. US-05.\nconst events = $input.all().map((i) => ({\n  brand_id: i.json.brand_id, source: i.json.agent_id, type: 'feed_skipped', status: 'skipped',\n  payload: { feeder: $workflow.name, note: i.json.note },\n}));\nreturn [{ json: { events } }];\n"
+      },
+      "id": "7a7c41b3-523c-42d9-9ef7-707ec45acbff",
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "name": "Log started",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://crxhjbilasvmemawgcsb.supabase.co' }}/rest/v1/events",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.events) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "69b032fc-b415-4c5f-84e1-a706f21c3145",
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "name": "Log skipped",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://crxhjbilasvmemawgcsb.supabase.co' }}/rest/v1/events",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.events) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "8cec9dd2-8f2f-4696-8f60-629a734d6f64",
+      "position": [
+        1440,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Every Wednesday 08:20 IST": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run test": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Get profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get profile": {
+      "main": [
+        [
+          {
+            "node": "Plan sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan sources": {
+      "main": [
+        [
+          {
+            "node": "Fetch?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch?": {
+      "main": [
+        [
+          {
+            "node": "Fetch page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Feed skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch page": {
+      "main": [
+        [
+          {
+            "node": "Build run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build run": {
+      "main": [
+        [
+          {
+            "node": "Skip?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip?": {
+      "main": [
+        [
+          {
+            "node": "Feed skipped",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Start agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start agent": {
+      "main": [
+        [
+          {
+            "node": "Feed result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Feed result": {
+      "main": [
+        [
+          {
+            "node": "Log started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Feed skipped": {
+      "main": [
+        [
+          {
+            "node": "Log skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "timezone": "Asia/Kolkata"
+  },
+  "meta": {
+    "traceability": "US-19 competitor brief with citations from fetched pages; US-05 events"
+  }
+}

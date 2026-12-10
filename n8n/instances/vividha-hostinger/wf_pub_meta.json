@@ -1,0 +1,1655 @@
+{
+  "name": "wf_pub_meta · AG-06 Meta Publisher (00_Core)",
+  "nodes": [
+    {
+      "name": "Webhook (AG-06)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "9727fb4d-f592-484a-810f-abd579686d6a",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "zqjInjHeLCN3nIAz",
+          "name": "Core · Command Centre secret"
+        }
+      },
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ag-06",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "0d4c4001-27a2-4740-8a18-d61b3073196f",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Accepted (202)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { accepted: true, agent: 'AG-06' } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "0c5e5de4-bee1-4090-a155-033c8fd3082f",
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "name": "Run test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "id": "f36ecb14-f962-4e31-93b2-f720dff71c63",
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "name": "Test input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · Test input — used only by \"Run test\" (manual). Paste the content item id to publish.\nreturn [{ json: { brand_id: 'accelpro', content_item_id: 'PASTE-CONTENT-ITEM-ID' } }];\n"
+      },
+      "id": "6c277a13-d914-40c9-8804-43706cd252e7",
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · Config — normalise the request and set run constants. Stories: US-04, US-06.\n// Edit GRAPH_VERSION here when Meta retires a version.\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst GRAPH_VERSION = 'v26.0';\n\nconst raw = $input.first().json;\nconst req = raw && typeof raw.body === 'object' && raw.body !== null ? raw.body : raw;\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\n\nconst brand = String(req.brand_id || '').trim();\nconst item = String(req.content_item_id || '').trim();\nconst errors = [];\nif (!/^[a-z0-9_]+$/.test(brand)) errors.push('brand_id is missing or invalid');\nif (!UUID.test(item)) errors.push('content_item_id is missing or not a UUID');\n\n// Start of \"today\" in IST, for the daily posting limit.\nconst now = new Date();\nconst ist = new Date(now.getTime() + 330 * 60000);\nconst todayStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60000);\n\nreturn [{\n  json: {\n    agent_id: 'AG-06',\n    ok: errors.length === 0,\n    error: errors.length ? errors.join('; ') : null,\n    brand_id: brand,\n    content_item_id: item,\n    work_order_id: UUID.test(String(req.work_order_id || '')) ? req.work_order_id : null,\n    supabase_url: SUPABASE_URL,\n    graph_url: `https://graph.facebook.com/${GRAPH_VERSION}`,\n    started_at: now.toISOString(),\n    today_start: todayStart.toISOString(),\n  },\n}];\n"
+      },
+      "id": "31a7a2b2-a253-4e8b-a1fc-16c6e9bd9023",
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "name": "Claim item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/rpc/claim_for_publish",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_item: $('Config').first().json.content_item_id, p_brand: $('Config').first().json.brand_id }) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "84ff06e4-3de0-45e1-a5ed-789e461f6955",
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "name": "Check claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Shared · Check claim — did claim_for_publish lock the item for us? (no double posts, brand check). US-04.\nconst cfg = $('Config').first().json;\nconst res = $input.first().json;\nconst short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 300);\n\nif (!cfg.ok) return [{ json: { claimed: false, reason: `Bad request: ${cfg.error}` } }];\nif (res.statusCode !== 200) {\n  return [{ json: { claimed: false, reason: `Claim failed: HTTP ${res.statusCode} ${short(res.body)}` } }];\n}\nconst rows = Array.isArray(res.body) ? res.body : [];\nif (!rows.length) {\n  return [{ json: { claimed: false, reason: 'Not claimable: item is not scheduled/failed, is already published, or belongs to another brand' } }];\n}\nreturn [{ json: { claimed: true, item: rows[0] } }];\n"
+      },
+      "id": "62d06a82-ef86-40ef-be37-a2d5eabc06d9",
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "name": "Claimed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d4a458a7-920d-48cc-8146-acfcab0b601a",
+              "leftValue": "={{ $json.claimed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "0b603635-9638-455f-a32d-98bccbe8cb99",
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "name": "Log skipped",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/events",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ brand_id: $('Config').first().json.brand_id, source: $('Config').first().json.agent_id, work_order_id: $('Config').first().json.work_order_id, type: 'publish_skipped', status: 'skipped', payload: { content_item_id: $('Config').first().json.content_item_id, reason: $json.reason } }) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "1011c10d-18dd-4610-b73c-ba3c650906e2",
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "name": "Get Meta channels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/channels",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "select",
+              "value": "platform,account_ref,status,daily_limit"
+            },
+            {
+              "name": "brand_id",
+              "value": "=eq.{{ $('Check claim').first().json.item.brand_id }}"
+            },
+            {
+              "name": "platform",
+              "value": "in.(facebook,instagram)"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "a4e975c2-fc89-4ca5-b477-ff900eebe7f9",
+      "position": [
+        1440,
+        200
+      ]
+    },
+    {
+      "name": "Published today",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/content_items",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "select",
+              "value": "id"
+            },
+            {
+              "name": "brand_id",
+              "value": "=eq.{{ $('Check claim').first().json.item.brand_id }}"
+            },
+            {
+              "name": "channel",
+              "value": "=eq.{{ $('Check claim').first().json.item.channel }}"
+            },
+            {
+              "name": "status",
+              "value": "eq.published"
+            },
+            {
+              "name": "published_at",
+              "value": "=gte.{{ $('Config').first().json.today_start }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "9749a5f4-0ab6-42df-b7a3-3c1d83c0f189",
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "name": "Preflight",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · Preflight — channel set-up, daily limit and content checks before calling Meta. US-04, NFR-Limits.\nconst { item } = $('Check claim').first().json;\nconst ch = $('Get Meta channels').first().json;\nconst today = $input.first().json;\nconst fail = (error) => [{ json: { ok: false, error } }];\n\nif (!['facebook', 'instagram'].includes(item.channel)) {\n  return fail(`AG-06 publishes Facebook and Instagram only; this item's channel is \"${item.channel}\"`);\n}\nif (ch.statusCode !== 200 || !Array.isArray(ch.body)) return fail(`Could not read channels: HTTP ${ch.statusCode}`);\n\nconst fb = ch.body.find((c) => c.platform === 'facebook');\nconst ig = ch.body.find((c) => c.platform === 'instagram');\nconst target = item.channel === 'facebook' ? fb : ig;\nif (!target) return fail(`No ${item.channel} channel is set up for brand \"${item.brand_id}\"`);\nif (target.status === 'disabled') return fail(`The ${item.channel} channel for \"${item.brand_id}\" is disabled`);\nif (!fb || !fb.account_ref) return fail('Facebook Page ID is missing: set channels.account_ref for platform \"facebook\"');\nif (item.channel === 'instagram' && !ig.account_ref) {\n  return fail('Instagram user ID is missing: set channels.account_ref for platform \"instagram\"');\n}\n\nconst used = today.statusCode === 200 && Array.isArray(today.body) ? today.body.length : 0;\nif (target.daily_limit != null && used >= target.daily_limit) {\n  return fail(`Daily limit reached for ${item.channel}: ${used} of ${target.daily_limit} posts already published today (IST)`);\n}\n\n// Content\nconst media = (Array.isArray(item.media_refs) ? item.media_refs : []).filter((m) => m && m.url);\nif (media.length > 1 || item.type === 'carousel') return fail('Carousels are not supported in v1: attach one image or one video');\nconst first = media[0] || null;\nif (first && !/^https:\\/\\//i.test(first.url)) return fail('Media URL must be a public https link');\nconst kind = first ? (first.kind || (/\\.(mp4|mov|m4v)(\\?|$)/i.test(first.url) ? 'video' : 'image')) : null;\n\nconst tagList = (Array.isArray(item.hashtags) ? item.hashtags : []).map((t) => (String(t).startsWith('#') ? t : `#${t}`));\nconst text = [item.body || '', tagList.join(' ')].filter(Boolean).join('\\n\\n').trim();\n\nlet plan;\nif (item.channel === 'facebook') {\n  if (!text && !first) return fail('Nothing to post: the item has no text and no media');\n  if (!first) plan = { edge: 'feed', body: { message: text } };\n  else if (kind === 'video') plan = { edge: 'videos', body: { file_url: first.url, description: text } };\n  else plan = { edge: 'photos', body: { url: first.url, caption: text } };\n} else {\n  if (!first) return fail('Instagram needs one image or one video');\n  if (text.length > 2200) return fail(`Instagram caption is ${text.length} characters; the limit is 2,200`);\n  if (tagList.length > 30) return fail(`Instagram allows 30 hashtags; this item has ${tagList.length}`);\n  plan = kind === 'video'\n    ? { edge: 'media', body: { media_type: 'REELS', video_url: first.url, caption: text } }\n    : { edge: 'media', body: { image_url: first.url, caption: text } };\n}\n\nreturn [{\n  json: {\n    ok: true,\n    brand_id: item.brand_id,\n    channel: item.channel,\n    page_id: String(fb.account_ref),\n    ig_user_id: ig && ig.account_ref ? String(ig.account_ref) : null,\n    plan,\n    used_today: used,\n  },\n}];\n"
+      },
+      "id": "2668923c-1df0-4c13-87e5-393a6c43e0fd",
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "name": "Preflight ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e986c1ea-cb10-4bee-9419-31b0c2cb7903",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "852c0ecb-7a19-4de3-8d58-cd6073d6e020",
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "name": "Pick brand credential",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2ad4ab0e-a492-46c9-b583-f8bb8e3d46e0",
+                    "leftValue": "={{ $json.brand_id }}",
+                    "rightValue": "accelpro",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "accelpro"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "no credential"
+        }
+      },
+      "id": "54fcee4e-783d-4e6b-a331-eff1a7e01366",
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "name": "Page token · AccelPro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.graph_url }}/{{ $json.page_id }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,access_token,instagram_business_account"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "facebookGraphApi": {
+          "id": "",
+          "name": "AccelPro · Meta"
+        }
+      },
+      "id": "9b472209-5c8e-45a8-b22b-9dc72c51c370",
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "name": "No credential",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · No credential — this brand has no Meta credential in the workflow yet. US-06.\nconst pre = $input.first().json;\nreturn [{\n  json: {\n    ok: false,\n    error: `No Meta credential is set up for brand \"${pre.brand_id}\". In n8n: duplicate \"Page token · AccelPro\", `\n      + `set its credential to \"<Brand> · Meta\", and add a rule for \"${pre.brand_id}\" in \"Pick brand credential\".`,\n  },\n}];\n"
+      },
+      "id": "562903a3-3338-48a0-849b-71fcc8e0b6b4",
+      "position": [
+        2640,
+        200
+      ]
+    },
+    {
+      "name": "Verify page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · Verify page — the credential must manage this exact Page (and its linked Instagram).\n// Blocks a wrong credential from posting to another brand (blast-radius check). US-04, US-06.\nconst cfg = $('Config').first().json;\nconst pre = $('Preflight').first().json;\nconst r = $input.first().json;\nconst fail = (error) => [{ json: { ok: false, error } }];\nconst graphError = (res) => {\n  const e = res.body && res.body.error;\n  return e ? `Meta error ${e.code || ''}${e.error_subcode ? '/' + e.error_subcode : ''}: ${e.message}` : `Meta HTTP ${res.statusCode}`;\n};\n\nif (r.statusCode !== 200) return fail(`Could not open Page ${pre.page_id} with this credential. ${graphError(r)}`);\nconst token = r.body && r.body.access_token;\nif (!token) {\n  return fail(`The Meta credential cannot manage Page ${pre.page_id} (no Page token returned). `\n    + 'Check the token has pages_manage_posts and the Page is assigned to it.');\n}\nif (r.body.id && String(r.body.id) !== pre.page_id) return fail(`Brand check failed: asked for Page ${pre.page_id}, got ${r.body.id}`);\n\nif (pre.channel === 'instagram') {\n  const linked = r.body.instagram_business_account && r.body.instagram_business_account.id;\n  if (!linked) return fail(`Page ${pre.page_id} has no linked Instagram business account`);\n  if (String(linked) !== pre.ig_user_id) {\n    return fail(`Brand check failed: Page ${pre.page_id} is linked to Instagram ${linked}, but the channel is set to ${pre.ig_user_id}`);\n  }\n}\n\nconst target = pre.channel === 'facebook' ? pre.page_id : pre.ig_user_id;\nreturn [{\n  json: {\n    ok: true,\n    channel: pre.channel,\n    request_url: `${cfg.graph_url}/${target}/${pre.plan.edge}`,\n    request_body: { ...pre.plan.body, access_token: token },\n    token,\n  },\n}];\n"
+      },
+      "id": "bfeefa2d-e215-40f8-9d2d-812219733144",
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "name": "Verified?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "da2a479e-72b4-43f1-9710-80ddf74f2f15",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "bdc40adf-dc16-458b-a083-62fea7abf246",
+      "position": [
+        3120,
+        0
+      ]
+    },
+    {
+      "name": "Facebook or Instagram?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eb87391c-af41-4193-aa29-9a612dda4887",
+              "leftValue": "={{ $json.channel }}",
+              "rightValue": "facebook",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "f367d4cb-aa6b-4e99-80f7-fbce3055e82f",
+      "position": [
+        3360,
+        0
+      ]
+    },
+    {
+      "name": "Publish to Facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.request_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request_body) }}"
+      },
+      "id": "aaca82c2-f48a-4a2f-8e1b-56ccce7436df",
+      "position": [
+        3600,
+        0
+      ]
+    },
+    {
+      "name": "Facebook result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · Facebook result — did the Page post succeed? Error text is kept verbatim (US-05).\nconst r = $input.first().json;\nconst e = r.body && r.body.error;\nif (r.statusCode !== 200 || e) {\n  return [{ json: { ok: false, error: e ? `Meta error ${e.code || ''}: ${e.message}` : `Meta HTTP ${r.statusCode}` } }];\n}\nconst id = r.body.post_id || r.body.id;\nif (!id) return [{ json: { ok: false, error: 'Facebook returned no post id' } }];\nreturn [{ json: { ok: true, post_id: String(id) } }];\n"
+      },
+      "id": "2fef1090-8a1d-4a8d-ae89-e0a2855effd8",
+      "position": [
+        3840,
+        0
+      ]
+    },
+    {
+      "name": "Facebook ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "942ead84-5038-4f1a-b484-060bf092cdc1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4153518f-b167-4fd5-b124-8890078d1b62",
+      "position": [
+        4080,
+        0
+      ]
+    },
+    {
+      "name": "Facebook permalink",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.graph_url }}/{{ $json.post_id }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "permalink_url"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('Verify page').first().json.token }}"
+            }
+          ]
+        }
+      },
+      "id": "4f0bbf02-3994-4541-b8ea-fd2df98a4c1a",
+      "position": [
+        4320,
+        0
+      ]
+    },
+    {
+      "name": "Facebook done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · Facebook done — add the public link. The post is already live, so a failed lookup is not a failure.\nconst prev = $('Facebook result').first().json;\nconst r = $input.first().json;\nlet url = r.statusCode === 200 && r.body ? r.body.permalink_url : null;\nif (url && url.startsWith('/')) url = `https://www.facebook.com${url}`;\nif (!url) url = `https://www.facebook.com/${prev.post_id}`;\nreturn [{ json: { ok: true, post_id: prev.post_id, url } }];\n"
+      },
+      "id": "456faffa-da89-406b-867c-36e6886d0a28",
+      "position": [
+        4560,
+        0
+      ]
+    },
+    {
+      "name": "Create Instagram container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.request_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request_body) }}"
+      },
+      "id": "598c7a31-5b85-4a7f-bb32-4f9759c3ff4a",
+      "position": [
+        3600,
+        200
+      ]
+    },
+    {
+      "name": "Instagram container",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · Instagram container — step 1 of 2: Meta has accepted the media for processing. US-04.\nconst r = $input.first().json;\nconst e = r.body && r.body.error;\nif (r.statusCode !== 200 || e || !r.body.id) {\n  return [{ json: { ok: false, error: e ? `Meta error ${e.code || ''}: ${e.message}` : `Meta HTTP ${r.statusCode}: no container id` } }];\n}\nreturn [{ json: { ok: true, container_id: String(r.body.id) } }];\n"
+      },
+      "id": "19260e80-f8f7-4ec9-a1ab-8c36f1b8db46",
+      "position": [
+        3840,
+        200
+      ]
+    },
+    {
+      "name": "Container ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eab48836-ba18-42ef-ba23-25d543beb368",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "bea92cd7-84b3-4b08-84a6-45084a5c70b4",
+      "position": [
+        4080,
+        200
+      ]
+    },
+    {
+      "name": "Wait 10 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "webhookId": "fe1e65b0-9d9b-4135-90db-dc3673687747",
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "id": "29a782cf-cdac-4d17-bf35-92ed63d228e4",
+      "position": [
+        4320,
+        200
+      ]
+    },
+    {
+      "name": "Container status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.graph_url }}/{{ $('Instagram container').first().json.container_id }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code,status"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('Verify page').first().json.token }}"
+            }
+          ]
+        }
+      },
+      "id": "c3a90872-0596-4726-83e6-53953267cea7",
+      "position": [
+        4560,
+        200
+      ]
+    },
+    {
+      "name": "Instagram status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · Instagram status — poll until the container is ready. Reels can take minutes.\n// next = publish | wait | fail. Max 30 checks x 10 s = 5 minutes.\nconst MAX_CHECKS = 30;\nconst c = $('Instagram container').first().json;\nconst r = $input.first().json;\nconst attempt = $runIndex + 1;\nconst e = r.body && r.body.error;\n\nif (r.statusCode !== 200 || e) {\n  return [{ json: { next: 'fail', ok: false, error: e ? `Meta error ${e.code || ''}: ${e.message}` : `Meta HTTP ${r.statusCode}` } }];\n}\nconst s = r.body.status_code;\nif (s === 'FINISHED') return [{ json: { next: 'publish', ok: true, container_id: c.container_id } }];\nif (s === 'ERROR' || s === 'EXPIRED') {\n  return [{ json: { next: 'fail', ok: false, error: `Instagram could not process the media (${s}): ${r.body.status || 'no detail'}` } }];\n}\nif (attempt >= MAX_CHECKS) {\n  return [{ json: { next: 'fail', ok: false, error: `Instagram was still processing after ${MAX_CHECKS} checks (last status ${s})` } }];\n}\nreturn [{ json: { next: 'wait', ok: true, attempt } }];\n"
+      },
+      "id": "2581dfd4-8ff5-423e-b082-1540a3aa6b96",
+      "position": [
+        4800,
+        0
+      ]
+    },
+    {
+      "name": "Next step",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c8929638-653d-4b8f-8d90-d5e60e6334f7",
+                    "leftValue": "={{ $json.next }}",
+                    "rightValue": "publish",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "publish"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "43afdfff-8639-486c-a997-55dd4ade1835",
+                    "leftValue": "={{ $json.next }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "wait"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "339c676a-04bf-4426-bb84-5325916acba1",
+                    "leftValue": "={{ $json.next }}",
+                    "rightValue": "fail",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "fail"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4b3a022e-8178-4849-86a4-acc54b496848",
+      "position": [
+        5040,
+        0
+      ]
+    },
+    {
+      "name": "Publish Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.graph_url }}/{{ $('Preflight').first().json.ig_user_id }}/media_publish",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ creation_id: $('Instagram container').first().json.container_id, access_token: $('Verify page').first().json.token }) }}"
+      },
+      "id": "cc393210-9886-4322-aa6c-78e5c2c0e8ae",
+      "position": [
+        5280,
+        0
+      ]
+    },
+    {
+      "name": "Instagram publish",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · Instagram publish — step 2 of 2: the post is live.\nconst r = $input.first().json;\nconst e = r.body && r.body.error;\nif (r.statusCode !== 200 || e || !r.body.id) {\n  return [{ json: { ok: false, error: e ? `Meta error ${e.code || ''}: ${e.message}` : `Meta HTTP ${r.statusCode}: no media id` } }];\n}\nreturn [{ json: { ok: true, post_id: String(r.body.id) } }];\n"
+      },
+      "id": "a30b370f-fbf7-4c4e-bbb7-4408ea80802a",
+      "position": [
+        5520,
+        0
+      ]
+    },
+    {
+      "name": "Published ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cf376073-56d1-4c82-bff8-3c045a9ec30b",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "6065c015-5c21-4e05-836a-407772dba933",
+      "position": [
+        5760,
+        0
+      ]
+    },
+    {
+      "name": "Instagram permalink",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.graph_url }}/{{ $json.post_id }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "permalink"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('Verify page').first().json.token }}"
+            }
+          ]
+        }
+      },
+      "id": "d5320430-6377-4c1f-b548-7046a0f1d144",
+      "position": [
+        6000,
+        0
+      ]
+    },
+    {
+      "name": "Instagram done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// AG-06 · Instagram done — add the public link. The post is already live, so a failed lookup is not a failure.\nconst prev = $('Instagram publish').first().json;\nconst r = $input.first().json;\nconst url = r.statusCode === 200 && r.body && r.body.permalink ? r.body.permalink : null;\nreturn [{ json: { ok: true, post_id: prev.post_id, url } }];\n"
+      },
+      "id": "2153c51a-4d96-4033-bd51-6b83fcc1c078",
+      "position": [
+        6240,
+        0
+      ]
+    },
+    {
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Shared · Result — every path (success or failure) ends here in one shape.\nconst j = $input.first().json;\nconst ok = j.ok === true;\nreturn [{\n  json: {\n    ok,\n    url: ok ? j.url || null : null,\n    post_id: ok ? j.post_id || null : null,\n    error: ok ? null : String(j.error || 'Unknown error').slice(0, 2000),\n  },\n}];\n"
+      },
+      "id": "e36aa44c-071c-430e-bf28-31b5916c875b",
+      "position": [
+        2400,
+        200
+      ]
+    },
+    {
+      "name": "Finish publish",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/rpc/finish_publish",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_item: $('Check claim').first().json.item.id, p_ok: $json.ok, p_url: $json.url, p_post_id: $json.post_id, p_error: $json.error }) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "9cd93d3d-f96a-4ce9-a068-c3927385889b",
+      "position": [
+        2640,
+        400
+      ]
+    },
+    {
+      "name": "Run summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Shared · Run summary — rows for agent_runs and events (Agent Console, US-05).\nconst cfg = $('Config').first().json;\nconst item = $('Check claim').first().json.item;\nconst res = $('Result').first().json;\nconst fin = $input.first().json;\nconst finishOk = fin.statusCode >= 200 && fin.statusCode < 300;\nconst error = res.error || (finishOk ? null\n  : `Posted, but finish_publish failed (HTTP ${fin.statusCode}); the item is stuck in \"publishing\" — fix it by hand`);\n\nreturn [{\n  json: {\n    run: {\n      brand_id: cfg.brand_id,\n      work_order_id: cfg.work_order_id,\n      agent_id: cfg.agent_id,\n      status: res.ok && finishOk ? 'success' : 'error',\n      input: { content_item_id: item.id, channel: item.channel },\n      output: { url: res.url, post_id: res.post_id },\n      error,\n      started_at: cfg.started_at,\n      finished_at: new Date().toISOString(),\n    },\n    event: {\n      brand_id: cfg.brand_id,\n      source: cfg.agent_id,\n      work_order_id: cfg.work_order_id,\n      type: 'publish',\n      status: res.ok && finishOk ? 'success' : 'error',\n      payload: { content_item_id: item.id, channel: item.channel, url: res.url, error },\n    },\n  },\n}];\n"
+      },
+      "id": "02f65abc-ff1b-49d7-bce3-53da4987cfcc",
+      "position": [
+        2880,
+        200
+      ]
+    },
+    {
+      "name": "Log agent run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/agent_runs",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.run) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "0df8fa75-586a-4f35-af65-c5796e051a4b",
+      "position": [
+        3120,
+        200
+      ]
+    },
+    {
+      "name": "Log event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.supabase_url }}/rest/v1/events",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Run summary').first().json.event) }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "z1smCktwqxYTlGPA",
+          "name": "Core · Supabase"
+        }
+      },
+      "id": "16b4862e-fabc-4305-b7e2-240c468fa604",
+      "position": [
+        3360,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (AG-06)": {
+      "main": [
+        [
+          {
+            "node": "Accepted (202)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted (202)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run test": {
+      "main": [
+        [
+          {
+            "node": "Test input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test input": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Claim item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim item": {
+      "main": [
+        [
+          {
+            "node": "Check claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check claim": {
+      "main": [
+        [
+          {
+            "node": "Claimed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claimed?": {
+      "main": [
+        [
+          {
+            "node": "Get Meta channels",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Meta channels": {
+      "main": [
+        [
+          {
+            "node": "Published today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Published today": {
+      "main": [
+        [
+          {
+            "node": "Preflight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preflight": {
+      "main": [
+        [
+          {
+            "node": "Preflight ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preflight ok?": {
+      "main": [
+        [
+          {
+            "node": "Pick brand credential",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick brand credential": {
+      "main": [
+        [
+          {
+            "node": "Page token · AccelPro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No credential",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No credential": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page token · AccelPro": {
+      "main": [
+        [
+          {
+            "node": "Verify page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify page": {
+      "main": [
+        [
+          {
+            "node": "Verified?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verified?": {
+      "main": [
+        [
+          {
+            "node": "Facebook or Instagram?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook or Instagram?": {
+      "main": [
+        [
+          {
+            "node": "Publish to Facebook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Instagram container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish to Facebook": {
+      "main": [
+        [
+          {
+            "node": "Facebook result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook result": {
+      "main": [
+        [
+          {
+            "node": "Facebook ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook ok?": {
+      "main": [
+        [
+          {
+            "node": "Facebook permalink",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook permalink": {
+      "main": [
+        [
+          {
+            "node": "Facebook done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook done": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Instagram container": {
+      "main": [
+        [
+          {
+            "node": "Instagram container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram container": {
+      "main": [
+        [
+          {
+            "node": "Container ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Container ok?": {
+      "main": [
+        [
+          {
+            "node": "Wait 10 s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 10 s": {
+      "main": [
+        [
+          {
+            "node": "Container status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Container status": {
+      "main": [
+        [
+          {
+            "node": "Instagram status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram status": {
+      "main": [
+        [
+          {
+            "node": "Next step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next step": {
+      "main": [
+        [
+          {
+            "node": "Publish Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 10 s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Instagram": {
+      "main": [
+        [
+          {
+            "node": "Instagram publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram publish": {
+      "main": [
+        [
+          {
+            "node": "Published ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Published ok?": {
+      "main": [
+        [
+          {
+            "node": "Instagram permalink",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram permalink": {
+      "main": [
+        [
+          {
+            "node": "Instagram done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram done": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Finish publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finish publish": {
+      "main": [
+        [
+          {
+            "node": "Run summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run summary": {
+      "main": [
+        [
+          {
+            "node": "Log agent run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log agent run": {
+      "main": [
+        [
+          {
+            "node": "Log event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "timezone": "Asia/Kolkata"
+  },
+  "meta": {
+    "traceability": "US-04 publish on schedule, US-05 visible errors, US-06 brand separation; NFR-Limits daily caps"
+  }
+}
