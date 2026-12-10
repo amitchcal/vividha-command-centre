@@ -15,7 +15,7 @@
           ]
         }
       },
-      "id": "1734e1f0-ca5d-4575-b0e1-c7719b480ae4",
+      "id": "1954029b-2bb1-4de6-952a-9d7c5de4eee3",
       "position": [
         0,
         0
@@ -26,7 +26,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "dfb4dc04-8646-47cc-9316-0da822fa5d11",
+      "id": "b7a7388a-8d1c-449d-81d5-aa77960089ba",
       "position": [
         0,
         200
@@ -39,7 +39,7 @@
       "parameters": {
         "jsCode": "// Weekly report · Config — which brands get a Monday report from AG-11 (Marketing Analyst). Story: US-18.\n// Add a brand id to BRANDS to include it; nothing else changes.\nconst BRANDS = ['accelpro'];\nconst DAYS = 7;\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst RUNNER_URL = 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run';\n\n// \"Run test\" may pass { brand_id } to report on one brand only.\nconst only = String(($input.first() && $input.first().json.brand_id) || '').trim();\nconst list = only ? [only] : BRANDS;\nreturn list.map((brand_id) => ({\n  json: { brand_id, days: DAYS, agent_id: 'AG-11', supabase_url: SUPABASE_URL, runner_url: RUNNER_URL, started_at: new Date().toISOString() },\n}));\n"
       },
-      "id": "5f801610-2b23-4a26-bd02-df139a31c63b",
+      "id": "cda7d7aa-1d7c-45aa-9cbd-c7f5525c02e3",
       "position": [
         240,
         0
@@ -72,7 +72,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "6643c7a9-c9c2-4ed4-b868-0a46101a7479",
+      "id": "c1cc533f-3e8b-4657-b6c0-ab4be4aab4d3",
       "position": [
         480,
         0
@@ -85,7 +85,7 @@
       "parameters": {
         "jsCode": "// Weekly report · Build run — numbers from get_weekly_metrics → one AG-11 request per brand. Story: US-18.\nconst cfgs = $('Config').all().map((i) => i.json);\nconst fmt = (d) => new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });\n\nreturn $input.all().map((res, i) => {\n  const c = cfgs[i] || cfgs[0];\n  const r = res.json;\n  if (r.statusCode !== 200 || !r.body || !r.body.periods) {\n    const why = r.body && (r.body.message || r.body.hint) ? (r.body.message || r.body.hint) : `HTTP ${r.statusCode}`;\n    return { json: { skip: true, brand_id: c.brand_id, agent_id: c.agent_id, note: `Could not read metrics: ${why}` } };\n  }\n  const cur = r.body.periods.current || {};\n  return {\n    json: {\n      skip: false,\n      brand_id: c.brand_id,\n      agent_id: c.agent_id,\n      url: c.runner_url,\n      body: {\n        brand_id: c.brand_id,\n        agent_id: c.agent_id,\n        task: `Weekly marketing report, ${fmt(cur.from)} to ${fmt(cur.to)}. Compare with the previous ${c.days} days.`,\n        payload: r.body,\n      },\n    },\n  };\n});\n"
       },
-      "id": "0569baa6-b831-45c5-984a-c456191ee154",
+      "id": "9b6bbff5-64dd-4680-945b-6bff3b49f75a",
       "position": [
         720,
         0
@@ -105,7 +105,7 @@
           },
           "conditions": [
             {
-              "id": "faebca35-171b-4d4d-8971-974ffa3e391d",
+              "id": "d359011b-b428-4211-a5f5-2665a713f4bb",
               "leftValue": "={{ $json.skip }}",
               "rightValue": "",
               "operator": {
@@ -120,7 +120,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "20fe8467-bdd5-41c8-9b52-b716fdb5aeda",
+      "id": "808bfa54-0565-4a16-9b67-af4283e14653",
       "position": [
         960,
         0
@@ -153,7 +153,7 @@
           "name": "Core · Command Centre secret"
         }
       },
-      "id": "a25f8e3e-547a-49d2-9a5c-ee286ebe1fbd",
+      "id": "7cc879e2-b7e3-4d5f-b2f1-28d49cd02db0",
       "position": [
         1200,
         0
@@ -166,7 +166,7 @@
       "parameters": {
         "jsCode": "// Shared · Feed result — what each feeder asked the Agent Runner to do, as events rows (Agent Console, US-05).\n// Input: the \"Start agent\" responses, one per job; each is matched back to its request from \"Build run\".\nconst events = $input.all().map((res, i) => {\n  const p = $('Build run').itemMatching(i).json;\n  const a = res.json;\n  const ok = a.statusCode >= 200 && a.statusCode < 300;\n  return {\n    brand_id: p.brand_id, source: p.agent_id, type: 'feed_started', status: ok ? 'success' : 'error',\n    payload: { feeder: $workflow.name, task: String(p.body.task).slice(0, 300),\n      note: ok ? 'Agent Runner accepted the job' : `Agent Runner answered HTTP ${a.statusCode}` },\n  };\n});\nreturn [{ json: { events, started: events.filter((e) => e.status === 'success').length, failed: events.filter((e) => e.status !== 'success').length } }];\n"
       },
-      "id": "a6c5a0eb-a337-412d-9018-d74fb16ca159",
+      "id": "a1665053-e293-40eb-800a-c071a537ef14",
       "position": [
         1440,
         0
@@ -179,7 +179,7 @@
       "parameters": {
         "jsCode": "// Shared · Feed skipped — jobs a feeder could not start (no data, no sources), as events rows. US-05.\nconst events = $input.all().map((i) => ({\n  brand_id: i.json.brand_id, source: i.json.agent_id, type: 'feed_skipped', status: 'skipped',\n  payload: { feeder: $workflow.name, note: i.json.note },\n}));\nreturn [{ json: { events } }];\n"
       },
-      "id": "559ef7b9-63aa-464b-9071-8ab4c3cadfb7",
+      "id": "4b8bc4a7-80f9-45f0-9aad-8982d6aa9126",
       "position": [
         1200,
         200
@@ -221,7 +221,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "f4847b28-0484-43b5-ac2b-cef6452dfc0d",
+      "id": "dffbffc5-7c6b-4535-8718-02a7db2fbd81",
       "position": [
         1680,
         0
@@ -263,7 +263,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "0c54c77a-7f7e-47a6-b39b-ea672f6dd337",
+      "id": "6b1d22bf-1f56-47fd-b4d7-1df6e1ec9a84",
       "position": [
         1440,
         200

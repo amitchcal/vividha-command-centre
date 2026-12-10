@@ -495,9 +495,11 @@ const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVer
   const INBOXES = [['AccelPro', 'brand_accelpro'], ['AccelSmith', 'brand_accelsmith']];
   const imap = (label) => ({ name: `New email · ${label}`, type: 'n8n-nodes-base.emailReadImap', typeVersion: 2.1,
     credentials: { imap: { id: '', name: `${label} · Inbox` } },
-    // "Nothing": the mailbox keeps its unread state; n8n remembers the last message it saw.
+    // "Nothing": the mailbox keeps its read/unread state; n8n remembers the last message it handled (trackLastMessageId),
+    // so every new email counts, even one already opened in webmail. Some mail hosts (Hostinger seen 10 Dec) send no
+    // new-mail notice, so the connection is renewed every 2 minutes and each renewal checks for new mail.
     parameters: { mailbox: 'INBOX', postProcessAction: 'nothing', format: 'resolved', downloadAttachments: false,
-      options: { customEmailConfig: '["UNSEEN"]', trackLastMessageId: true } } });
+      options: { customEmailConfig: '["ALL"]', trackLastMessageId: true, forceReconnect: 2 } } });
   const nodes = [
     ...INBOXES.map(([label]) => imap(label)),
     manual,
