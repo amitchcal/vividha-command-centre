@@ -14,7 +14,7 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [0, 0],
-      "webhookId": "core-health",
+      "webhookId": "5c0e7a52-3f4d-4b8e-9a61-2d7c1b9e4f03",
       "credentials": {
         "httpHeaderAuth": { "id": "", "name": "Core · Command Centre secret" }
       }
