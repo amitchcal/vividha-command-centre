@@ -5,7 +5,7 @@
       "name": "Webhook (act-email-draft)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "webhookId": "e2ad0a28-daf2-4329-94a7-00207953680e",
+      "webhookId": "f14ad66c-5538-4abd-9cbc-1043d85994ab",
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
@@ -19,7 +19,7 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "2904e3de-7909-463c-9f45-c6c88b00e133",
+      "id": "1451078c-e51f-4d3d-bd39-e7fcbd3b9a14",
       "position": [
         0,
         0
@@ -36,7 +36,7 @@
           "responseCode": 202
         }
       },
-      "id": "fab1fbcb-e009-4218-9812-78f7d7125332",
+      "id": "f6a557c9-cbf4-4174-8925-6642c59540ce",
       "position": [
         240,
         0
@@ -47,7 +47,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "54f2b94f-4d8b-44e5-872a-0a19b579346f",
+      "id": "86ea8f14-04c8-4455-8a82-3f401eda8d1a",
       "position": [
         0,
         200
@@ -60,7 +60,7 @@
       "parameters": {
         "jsCode": "// Email draft · Test input — used only by \"Run test\". Paste an approved email item id.\nreturn [{ json: { brand_id: 'accelpro', content_item_id: 'PASTE-CONTENT-ITEM-ID' } }];\n"
       },
-      "id": "f785d92a-ad8c-4a45-b82f-6d86e9174d52",
+      "id": "4c683ccf-3796-41d7-aa35-cbfa76fc3490",
       "position": [
         240,
         200
@@ -73,7 +73,7 @@
       "parameters": {
         "jsCode": "// Email draft · Config — approved outreach/support/lead replies become Gmail drafts (never sent automatically).\n// Request: { brand_id, content_item_id, agent_id? }. Stories: US-03, US-06, US-14, US-15.\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst raw = $input.first().json;\nconst req = raw && typeof raw.body === 'object' && raw.body !== null ? raw.body : raw;\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst brand = String(req.brand_id || '').trim();\nconst item = String(req.content_item_id || '').trim();\nconst errors = [];\nif (!/^[a-z0-9_]+$/.test(brand)) errors.push('brand_id is missing or invalid');\nif (!UUID.test(item)) errors.push('content_item_id is missing or not a UUID');\nreturn [{ json: {\n  agent_id: /^AG-\\d{2}$/.test(String(req.agent_id || '')) ? req.agent_id : 'AG-14',\n  ok: errors.length === 0, error: errors.length ? errors.join('; ') : null,\n  brand_id: brand, content_item_id: item, work_order_id: null,\n  supabase_url: SUPABASE_URL, started_at: new Date().toISOString(),\n} }];\n"
       },
-      "id": "82fa02f4-2063-4637-949d-e6d036c95cd1",
+      "id": "fa4fd0a9-5544-44eb-b0e1-dd2f84bab2d5",
       "position": [
         480,
         0
@@ -106,7 +106,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "f061f302-f9ea-45bc-b167-ea09cff2197c",
+      "id": "a6b3cd9c-450a-4f33-9893-aa3986134372",
       "position": [
         720,
         0
@@ -119,7 +119,7 @@
       "parameters": {
         "jsCode": "// Shared · Check claim — did claim_for_publish lock the item for us? (no double posts, brand check). US-04.\nconst cfg = $('Config').first().json;\nconst res = $input.first().json;\nconst short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 300);\n\nif (!cfg.ok) return [{ json: { claimed: false, reason: `Bad request: ${cfg.error}` } }];\nif (res.statusCode !== 200) {\n  return [{ json: { claimed: false, reason: `Claim failed: HTTP ${res.statusCode} ${short(res.body)}` } }];\n}\nconst rows = Array.isArray(res.body) ? res.body : [];\nif (!rows.length) {\n  return [{ json: { claimed: false, reason: 'Not claimable: item is not scheduled/failed, is already published, or belongs to another brand' } }];\n}\nreturn [{ json: { claimed: true, item: rows[0] } }];\n"
       },
-      "id": "a40a997b-5d39-4e97-8eba-e56a186b2fbe",
+      "id": "d8ad1c20-faa5-4dac-9d63-49c4099e9134",
       "position": [
         960,
         0
@@ -139,7 +139,7 @@
           },
           "conditions": [
             {
-              "id": "8e8e3be2-9228-42e2-8111-db996b8d25e9",
+              "id": "df2a5444-be1e-4b47-92e1-42e26820150c",
               "leftValue": "={{ $json.claimed }}",
               "rightValue": "",
               "operator": {
@@ -154,7 +154,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "4ad40c40-5e30-4315-96e0-1abebe740576",
+      "id": "bafb1345-ab6f-4380-9027-d21650715a35",
       "position": [
         1200,
         0
@@ -196,7 +196,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "b1938755-79d4-4d41-94b5-a525bb74b481",
+      "id": "93d3a55d-4b0c-42d2-9d85-178d48f1fd4e",
       "position": [
         1440,
         0
@@ -207,9 +207,9 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "// Email draft · Preflight — the claimed item must be an email with a recipient.\nconst item = $('Check claim').first().json.item;\nconst to = String((item.meta && item.meta.to_email) || '').trim();\nconst errors = [];\nif (item.channel !== 'email') errors.push(`channel is \"${item.channel}\", not email`);\nif (!['outreach_email', 'reply'].includes(item.type)) errors.push(`type \"${item.type}\" is not a draftable email`);\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(to)) errors.push('meta.to_email is missing or not an email address');\nreturn [{ json: { ok: errors.length === 0, error: errors.join('; ') || null, brand_id: item.brand_id,\n  to, subject: item.title || '(no subject)', body: item.body } }];\n"
+        "jsCode": "// Email draft · Preflight — the claimed item must be an email with a recipient.\nconst item = $('Check claim').first().json.item;\nconst to = String((item.meta && item.meta.to_email) || '').trim();\nconst errors = [];\nif (item.channel !== 'email') errors.push(`channel is \"${item.channel}\", not email`);\nif (!['outreach_email', 'reply'].includes(item.type)) errors.push(`type \"${item.type}\" is not a draftable email`);\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(to)) errors.push('meta.to_email is missing or not an email address');\nreturn [{ json: { ok: errors.length === 0, error: errors.join('; ') || null, brand_id: item.brand_id,\n  to, subject: item.title || '(no subject)', body: item.body,\n  thread_id: (item.meta && item.meta.thread_id) || '' } }];  // replies stay in the customer's thread\n"
       },
-      "id": "168c5a32-0a7b-4091-994b-e15dfbbddd84",
+      "id": "9f8a2105-08c9-41c8-9233-99ea6082ec04",
       "position": [
         1440,
         200
@@ -229,7 +229,7 @@
           },
           "conditions": [
             {
-              "id": "05dd22f4-d579-49ee-85b6-6a21543b083e",
+              "id": "b5a2505a-2fd1-4748-bd1b-db6d841a1d81",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -244,7 +244,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "dfcce62b-23be-4fdb-87df-7eb7cc521077",
+      "id": "92709493-05b2-4972-84dd-6e6af9f3028b",
       "position": [
         1680,
         0
@@ -267,7 +267,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "212ef8f4-c653-4646-a7bd-7d1644742e79",
+                    "id": "058ecd36-d811-42b3-820d-6eba072d9ed0",
                     "leftValue": "={{ $json.brand_id }}",
                     "rightValue": "accelpro",
                     "operator": {
@@ -288,7 +288,7 @@
           "renameFallbackOutput": "no credential"
         }
       },
-      "id": "454bbb90-db5d-44d9-abd2-f83174c85fae",
+      "id": "7093f373-19e9-4be0-82ab-0fa5952a33c6",
       "position": [
         1920,
         0
@@ -312,10 +312,11 @@
         "emailType": "text",
         "message": "={{ $json.body }}",
         "options": {
-          "sendTo": "={{ $json.to }}"
+          "sendTo": "={{ $json.to }}",
+          "threadId": "={{ $json.thread_id }}"
         }
       },
-      "id": "334b2087-24fa-4091-b116-bff5e7b67847",
+      "id": "9fa8e804-d081-42a1-a32e-f43983a65e6c",
       "position": [
         2160,
         0
@@ -328,7 +329,7 @@
       "parameters": {
         "jsCode": "// Email draft · No credential — this brand has no Gmail credential in the workflow yet. US-06.\nconst j = $input.first().json;\nreturn [{ json: { ok: false, error: `No Gmail credential is set up for brand \"${j.brand_id}\". In n8n: copy \"Create draft · AccelPro\", `\n  + `set its credential to \"<Brand> · Gmail\", rename it, and add a rule for \"${j.brand_id}\" in \"Pick brand credential\".` } }];\n"
       },
-      "id": "5fbbc3e5-78bd-4de5-b88c-fd90d410c397",
+      "id": "cc9e5390-98eb-47d1-b4fc-a3aff74402cc",
       "position": [
         2160,
         200
@@ -341,7 +342,7 @@
       "parameters": {
         "jsCode": "// Email draft · Draft result — Gmail returns the draft id; the \"url\" opens the Drafts folder.\nconst j = $input.first().json;\nif (j.error) return [{ json: { ok: false, error: `Gmail: ${typeof j.error === 'string' ? j.error : (j.error.message || JSON.stringify(j.error))}` } }];\nif (!j.id) return [{ json: { ok: false, error: `Gmail returned no draft id: ${JSON.stringify(j).slice(0, 300)}` } }];\nreturn [{ json: { ok: true, url: 'https://mail.google.com/mail/u/0/#drafts', post_id: j.id } }];\n"
       },
-      "id": "2a76b44f-e29c-4ec4-bcfe-b3da053761fe",
+      "id": "9f29c400-2d7b-45b3-b4c8-c9e90aaa4d55",
       "position": [
         2400,
         0
@@ -354,7 +355,7 @@
       "parameters": {
         "jsCode": "// Shared · Result — every path (success or failure) ends here in one shape.\nconst j = $input.first().json;\nconst ok = j.ok === true;\nreturn [{\n  json: {\n    ok,\n    url: ok ? j.url || null : null,\n    post_id: ok ? j.post_id || null : null,\n    error: ok ? null : String(j.error || 'Unknown error').slice(0, 2000),\n  },\n}];\n"
       },
-      "id": "96acf0fb-fe6d-4754-a46c-730cf1b71a72",
+      "id": "eeb363bf-dfae-46d8-aa16-c7eed0404ad6",
       "position": [
         1920,
         200
@@ -387,7 +388,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "9c6d7995-4f44-4f41-825f-028a0e35a971",
+      "id": "db161e31-25c7-4151-b903-01eb4314d998",
       "position": [
         2160,
         400
@@ -400,7 +401,7 @@
       "parameters": {
         "jsCode": "// Shared · Run summary — rows for agent_runs and events (Agent Console, US-05).\nconst cfg = $('Config').first().json;\nconst item = $('Check claim').first().json.item;\nconst res = $('Result').first().json;\nconst fin = $input.first().json;\nconst finishOk = fin.statusCode >= 200 && fin.statusCode < 300;\nconst error = res.error || (finishOk ? null\n  : `Posted, but finish_publish failed (HTTP ${fin.statusCode}); the item is stuck in \"publishing\" — fix it by hand`);\n\nreturn [{\n  json: {\n    run: {\n      brand_id: cfg.brand_id,\n      work_order_id: cfg.work_order_id,\n      agent_id: cfg.agent_id,\n      status: res.ok && finishOk ? 'success' : 'error',\n      input: { content_item_id: item.id, channel: item.channel },\n      output: { url: res.url, post_id: res.post_id },\n      error,\n      started_at: cfg.started_at,\n      finished_at: new Date().toISOString(),\n    },\n    event: {\n      brand_id: cfg.brand_id,\n      source: cfg.agent_id,\n      work_order_id: cfg.work_order_id,\n      type: 'publish',\n      status: res.ok && finishOk ? 'success' : 'error',\n      payload: { content_item_id: item.id, channel: item.channel, url: res.url, error },\n    },\n  },\n}];\n"
       },
-      "id": "1b065b18-99b4-4852-88f1-08e8f42180d6",
+      "id": "1241135c-3099-4af4-accb-22aa146781cf",
       "position": [
         2400,
         200
@@ -442,7 +443,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "ea848a3f-f159-48f4-a4b5-639824248edb",
+      "id": "8e037db8-e9ff-44ce-a46e-dfdcc2adc2dc",
       "position": [
         2640,
         0
@@ -484,7 +485,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "18fb4f39-9b22-4fc0-bd64-f72827f4eaa5",
+      "id": "82319e86-4507-4d52-ad5b-140c93a27eab",
       "position": [
         2880,
         0

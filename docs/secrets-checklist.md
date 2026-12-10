@@ -18,6 +18,6 @@ the repo, chat, Telegram or Google Sheets. Store each one in your password manag
 | S-11 | Meta app id/secret + Page token | developers.facebook.com › your app | n8n `AccelPro · Meta` | 2 | ☐ |
 | S-12 | LinkedIn client id/secret | linkedin.com/developers › your app | n8n `AccelPro · LinkedIn` | 2 | ☐ |
 | S-14 | Gmail OAuth (per brand) | Google Cloud › Credentials › OAuth client; enable the Gmail API | n8n `AccelPro · Gmail` (one per brand) | 1 | ☐ |
-| S-13 | Brevo API key | Brevo › SMTP & API › API keys | Vercel `BREVO_API_KEY`; n8n `AccelPro · Brevo` | 3 | ☐ |
+| S-13 | Brevo API key | Brevo › SMTP & API › API keys | Vercel `BREVO_API_KEY`; n8n `Core · Brevo` (Header Auth, name `api-key`). One Brevo account; each brand has its own lists in `brand_profiles.extras.brevo` | 3 | ☐ |
 
 Rotation: rotate S-03 and S-04 every 90 days, and at once if a laptop or phone is lost.

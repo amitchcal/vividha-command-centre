@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const code = (wf, f) => readFileSync(join(here, ['check_claim', 'result', 'summary'].includes(f) ? 'shared' : wf, `${f}.js`), 'utf8');
+const code = (wf, f) => readFileSync(join(here, ['check_claim', 'result', 'summary', 'feed_result', 'feed_skipped'].includes(f) ? 'shared' : wf, `${f}.js`), 'utf8');
 
 // ---------- node helpers ----------
 const CRED = {
@@ -371,7 +371,7 @@ const supa = (name, opts) => http(name, { credType: 'supabaseApi', cred: CRED.su
     name: `Create draft · ${brand}`, type: 'n8n-nodes-base.gmail', typeVersion: 2.1, onError: 'continueRegularOutput',
     credentials: { gmailOAuth2: { id: '', name: `${brand} · Gmail` } },
     parameters: { resource: 'draft', operation: 'create', subject: '={{ $json.subject }}', emailType: 'text', message: '={{ $json.body }}',
-      options: { sendTo: '={{ $json.to }}' } },
+      options: { sendTo: '={{ $json.to }}', threadId: '={{ $json.thread_id }}' } },
   });
   const nodes = [
     { name: 'Webhook (act-email-draft)', type: 'n8n-nodes-base.webhook', typeVersion: 2, webhookId: randomUUID(), credentials: CRED.secret,
@@ -411,4 +411,144 @@ const supa = (name, opts) => http(name, { credType: 'supabaseApi', cred: CRED.su
   ];
   emit(E, 'wf_act_email_draft · Approved emails to Gmail drafts (00_Core)', nodes, edges, ['Webhook (act-email-draft)', 'Run test'],
     'US-03 nothing sent without approval, US-14 outreach drafts, US-15 support drafts, US-06 per-brand Gmail credential');
+}
+
+// ---------- feeders (0.6.0): scheduled or inbox-triggered jobs that hand data to the Agent Runner ----------
+// Shape: trigger → Config → gather → Build run → [skip?] → Start agent (POST ag-run) → Feed result → Log events.
+const feedTail = (W) => ({
+  nodes: [
+    ifNode('Skip?', cond('={{ $json.skip }}', TRUE)),
+    http('Start agent', { method: 'POST', url: '={{ $json.url }}', credType: 'httpHeaderAuth', cred: CRED.secret, body: '$json.body' }),
+    js('Feed result', W, 'feed_result'),
+    js('Feed skipped', W, 'feed_skipped'),
+    supa('Log started', { method: 'POST', url: "={{ 'https://crxhjbilasvmemawgcsb.supabase.co' }}/rest/v1/events", headers: minimal, body: '$json.events' }),
+    supa('Log skipped', { method: 'POST', url: "={{ 'https://crxhjbilasvmemawgcsb.supabase.co' }}/rest/v1/events", headers: minimal, body: '$json.events' }),
+  ],
+  edges: [
+    ['Build run', 'Skip?'], ['Skip?', 'Feed skipped', 0], ['Skip?', 'Start agent', 1],
+    ['Start agent', 'Feed result'], ['Feed result', 'Log started'], ['Feed skipped', 'Log skipped'],
+  ],
+});
+const schedule = (name, cronExpression) => ({ name, type: 'n8n-nodes-base.scheduleTrigger', typeVersion: 1.2,
+  parameters: { rule: { interval: [{ field: 'cronExpression', expression: cronExpression }] } } });
+const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, parameters: {} };
+
+// wf_feed_weekly_report → AG-11
+{
+  const W = 'wf_feed_weekly_report';
+  const tail = feedTail(W);
+  const nodes = [
+    schedule('Every Monday 08:10 IST', '10 8 * * 1'),
+    manual,
+    js('Config', W, 'config'),
+    supa('Get metrics', { method: 'POST', url: "={{ $json.supabase_url }}/rest/v1/rpc/get_weekly_metrics",
+      body: '{ p_brand: $json.brand_id, p_days: $json.days }' }),
+    js('Build run', W, 'build_run'),
+    ...tail.nodes,
+  ];
+  const edges = [
+    ['Every Monday 08:10 IST', 'Config'], ['Run test', 'Config'], ['Config', 'Get metrics'], ['Get metrics', 'Build run'],
+    ...tail.edges,
+  ];
+  emit(W, 'wf_feed_weekly_report · Weekly numbers to AG-11 Analyst (00_Core)', nodes, edges, ['Every Monday 08:10 IST', 'Run test'],
+    'US-18 weekly report: numbers from get_weekly_metrics, AG-11 writes the report, CEO approves; US-05 events');
+}
+
+// wf_feed_competitors → AG-13
+{
+  const W = 'wf_feed_competitors';
+  const tail = feedTail(W);
+  const nodes = [
+    schedule('Every Wednesday 08:20 IST', '20 8 * * 3'),
+    manual,
+    js('Config', W, 'config'),
+    supa('Get profile', { url: "={{ $json.supabase_url }}/rest/v1/brand_profiles",
+      query: [['select', 'brand_id,competitors'], ['brand_id', '=eq.{{ $json.brand_id }}']] }),
+    js('Plan sources', W, 'plan_sources'),
+    ifNode('Fetch?', cond('={{ $json.fetch }}', TRUE)),
+    { name: 'Fetch page', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, onError: 'continueRegularOutput',
+      parameters: { method: 'GET', url: '={{ $json.url }}', sendHeaders: true,
+        headerParameters: { parameters: [{ name: 'User-Agent', value: 'Mozilla/5.0 (compatible; VividhaResearch/1.0)' }, { name: 'Accept', value: 'text/html' }] },
+        options: { timeout: 15000, redirect: { redirect: { maxRedirects: 5 } },
+          response: { response: { fullResponse: true, neverError: true, responseFormat: 'text' } } } } },
+    js('Build run', W, 'build_run'),
+    ...tail.nodes,
+  ];
+  const edges = [
+    ['Every Wednesday 08:20 IST', 'Config'], ['Run test', 'Config'], ['Config', 'Get profile'], ['Get profile', 'Plan sources'],
+    ['Plan sources', 'Fetch?'], ['Fetch?', 'Fetch page', 0], ['Fetch?', 'Feed skipped', 1], ['Fetch page', 'Build run'],
+    ...tail.edges,
+  ];
+  emit(W, 'wf_feed_competitors · Competitor pages to AG-13 Intelligence (00_Core)', nodes, edges, ['Every Wednesday 08:20 IST', 'Run test'],
+    'US-19 competitor brief with citations from fetched pages; US-05 events');
+}
+
+// wf_feed_support_inbox → AG-15
+{
+  const W = 'wf_feed_support_inbox';
+  const tail = feedTail(W);
+  const nodes = [
+    { name: 'New email · AccelPro', type: 'n8n-nodes-base.gmailTrigger', typeVersion: 1.2,
+      credentials: { gmailOAuth2: { id: '', name: 'AccelPro · Gmail' } },
+      parameters: { pollTimes: { item: [{ mode: 'everyX', value: 5, unit: 'minutes' }] }, simple: false,
+        filters: { includeSpamTrash: false, readStatus: 'unread', q: 'in:inbox -from:me -category:promotions -category:social -category:updates -category:forums' },
+        options: {} } },
+    manual,
+    js('Test input', W, 'test_input'),
+    js('Brand · AccelPro', W, 'brand_accelpro'),
+    js('Build run', W, 'build_run'),
+    ...tail.nodes,
+  ];
+  const edges = [
+    ['New email · AccelPro', 'Brand · AccelPro'], ['Run test', 'Test input'], ['Test input', 'Brand · AccelPro'], ['Brand · AccelPro', 'Build run'],
+    ...tail.edges,
+  ];
+  emit(W, 'wf_feed_support_inbox · Enquiry emails to AG-15 Support Desk (00_Core)', nodes, edges, ['New email · AccelPro', 'Run test'],
+    'US-15 support replies drafted for approval, sent only as Gmail drafts in the same thread; US-06 per-brand Gmail trigger');
+}
+
+// wf_act_newsletter: approved AG-08 newsletter → Brevo draft campaign (never sent from n8n)
+{
+  const N = 'wf_act_newsletter';
+  const SBN = cfg('supabase_url');
+  const ITEMN = "$('Check claim').first().json.item";
+  const nodes = [
+    { name: 'Webhook (act-newsletter)', type: 'n8n-nodes-base.webhook', typeVersion: 2, webhookId: randomUUID(), credentials: CRED.secret,
+      parameters: { httpMethod: 'POST', path: 'act-newsletter', authentication: 'headerAuth', responseMode: 'responseNode', options: {} } },
+    { name: 'Accepted (202)', type: 'n8n-nodes-base.respondToWebhook', typeVersion: 1.1,
+      parameters: { respondWith: 'json', responseBody: '={{ { accepted: true } }}', options: { responseCode: 202 } } },
+    manual,
+    js('Test input', N, 'test_input'),
+    js('Config', N, 'config'),
+    supa('Claim item', { method: 'POST', url: `={{ ${SBN} }}/rest/v1/rpc/claim_for_publish`,
+      body: `{ p_item: ${cfg('content_item_id')}, p_brand: ${cfg('brand_id')} }` }),
+    js('Check claim', N, 'check_claim'),
+    ifNode('Claimed?', cond('={{ $json.claimed }}', TRUE)),
+    supa('Log skipped', { method: 'POST', url: `={{ ${SBN} }}/rest/v1/events`, headers: minimal,
+      body: `{ brand_id: ${cfg('brand_id')}, source: 'AG-08', type: 'newsletter_skipped', status: 'skipped', payload: { content_item_id: ${cfg('content_item_id')}, reason: $json.reason } }` }),
+    supa('Get Brevo settings', { url: `={{ ${SBN} }}/rest/v1/brand_profiles`,
+      query: [['select', 'extras'], ['brand_id', `=eq.{{ ${ITEMN}.brand_id }}`]] }),
+    js('Preflight', N, 'preflight'),
+    ifNode('Preflight ok?', cond('={{ $json.ok }}', TRUE)),
+    http('Create Brevo draft', { method: 'POST', url: `={{ ${cfg('brevo_url')} }}/emailCampaigns`, credType: 'httpHeaderAuth',
+      cred: { httpHeaderAuth: { id: '', name: 'Core · Brevo' } }, headers: [['accept', 'application/json']], body: '$json.campaign' }),
+    js('Campaign result', N, 'campaign_result'),
+    js('Result', N, 'result'),
+    supa('Finish publish', { method: 'POST', url: `={{ ${SBN} }}/rest/v1/rpc/finish_publish`,
+      body: `{ p_item: ${ITEMN}.id, p_ok: $json.ok, p_url: $json.url, p_post_id: $json.post_id, p_error: $json.error }` }),
+    js('Run summary', N, 'summary'),
+    supa('Log agent run', { method: 'POST', url: `={{ ${SBN} }}/rest/v1/agent_runs`, headers: minimal, body: '$json.run' }),
+    supa('Log event', { method: 'POST', url: `={{ ${SBN} }}/rest/v1/events`, headers: minimal, body: "$('Run summary').first().json.event" }),
+  ];
+  const edges = [
+    ['Webhook (act-newsletter)', 'Accepted (202)'], ['Accepted (202)', 'Config'], ['Run test', 'Test input'], ['Test input', 'Config'],
+    ['Config', 'Claim item'], ['Claim item', 'Check claim'], ['Check claim', 'Claimed?'],
+    ['Claimed?', 'Get Brevo settings', 0], ['Claimed?', 'Log skipped', 1],
+    ['Get Brevo settings', 'Preflight'], ['Preflight', 'Preflight ok?'],
+    ['Preflight ok?', 'Create Brevo draft', 0], ['Preflight ok?', 'Result', 1],
+    ['Create Brevo draft', 'Campaign result'], ['Campaign result', 'Result'],
+    ['Result', 'Finish publish'], ['Finish publish', 'Run summary'], ['Run summary', 'Log agent run'], ['Log agent run', 'Log event'],
+  ];
+  emit(N, 'wf_act_newsletter · Approved newsletters to Brevo drafts (00_Core)', nodes, edges, ['Webhook (act-newsletter)', 'Run test'],
+    'US-20 newsletter as a Brevo draft campaign, sent only by the CEO in Brevo; US-03 nothing sent without approval');
 }

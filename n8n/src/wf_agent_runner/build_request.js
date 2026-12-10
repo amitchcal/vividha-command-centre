@@ -12,6 +12,8 @@ if (!ctx.prompt) return [{ json: { ok: false, error: `No active prompt for ${cfg
 
 const b = ctx.brand, p = ctx.profile, a = ctx.agent, pr = ctx.prompt;
 const list = (x) => (Array.isArray(x) && x.length ? x.map((v) => `- ${typeof v === 'string' ? v : JSON.stringify(v)}`).join('\n') : '- (none given)');
+// Delivery settings (e.g. extras.brevo sender and lists) are not writing rules: keep them out of the prompt.
+const rules = Object.fromEntries(Object.entries(p.extras || {}).filter(([k]) => k !== 'brevo'));
 const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 
 const brandBlock = [
@@ -26,7 +28,7 @@ const brandBlock = [
   `## Calls to action\n${list(p.ctas)}`,
   `## Never use these words\n${(p.banned_words || []).join(', ') || '(none)'}`,
   `## Posting limits per day\n${JSON.stringify(p.posting_limits || {})}`,
-  `## Brand-specific rules\n${JSON.stringify(p.extras || {})}`,
+  `## Brand-specific rules\n${JSON.stringify(rules)}`,
   `## Visual theme\n${JSON.stringify(b.theme || {})}`,
 ].join('\n\n');
 
@@ -39,7 +41,8 @@ Shape: {"summary":"one sentence for the CEO","items":[{"channel":"","type":"","t
 - Use only facts from the brand profile or the task input. If something is unknown, say so instead of inventing it.
 ${pr.output_rules}`;
 
-const fill = (t) => t.replace(/\{\{task\}\}/g, cfg.task).replace(/\{\{payload\}\}/g, JSON.stringify(cfg.payload));
+const promptPayload = Object.fromEntries(Object.entries(cfg.payload || {}).filter(([k]) => k !== 'force_meta'));
+const fill = (t) => t.replace(/\{\{task\}\}/g, cfg.task).replace(/\{\{payload\}\}/g, JSON.stringify(promptPayload));
 
 return [{
   json: {

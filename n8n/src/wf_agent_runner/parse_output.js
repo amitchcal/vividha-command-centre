@@ -34,7 +34,9 @@ out.items.slice(0, 20).forEach((it, i) => {
   if (!TYPES.includes(it.type)) { problems.push(`item ${n}: unknown type "${it.type}"`); return; }
   const body = String(it.body || '').trim();
   if (!body) { problems.push(`item ${n}: empty body`); return; }
-  const meta = it.meta && typeof it.meta === 'object' ? it.meta : {};
+  // Feeders may pin facts the model must not change (recipient, thread) via payload.force_meta.
+  const forced = cfg.payload && typeof cfg.payload.force_meta === 'object' && cfg.payload.force_meta ? cfg.payload.force_meta : {};
+  const meta = { ...(it.meta && typeof it.meta === 'object' ? it.meta : {}), ...forced };
   const all = `${it.title || ''} ${body} ${JSON.stringify(meta)}`.toLowerCase();
   const hits = br.banned.filter((w) => w && all.includes(w));
   if (hits.length) meta.warnings = [...(meta.warnings || []), `Uses banned words: ${hits.join(', ')}`];

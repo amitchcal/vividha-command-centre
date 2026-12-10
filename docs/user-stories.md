@@ -20,6 +20,9 @@ Source: build prompt section 8. Persona: CEO (Amit). MoSCoW priority. Every file
 | US-15 | Should | As CEO, AG-15 drafts replies to enquiry emails for my approval. | 1. Answers only from profile facts. 2. Approved replies become Gmail drafts. | 2 |
 | US-16 | Could | As CEO, AG-16 plans paid campaigns (audiences, angles, creatives, budget) without spending money. | 1. Plan lands as an internal item. 2. No ad platform is called. | 1 |
 | US-17 | Must | As CEO, every writing agent runs through one generic Agent Runner, so that a new business area needs only a brand profile and, if wanted, prompt overrides. | 1. Same workflow for every brand and writer. 2. Prompt chosen: brand override, else default. 3. Every output saved as "Needs approval" with an approval card on Telegram. 4. Every failure logged and sent to the CEO verbatim. | 5 |
+| US-18 | Must | As CEO, I get a weekly marketing report every Monday without asking. | 1. Numbers come from the database only (current vs previous 7 days). 2. AG-11 writes the report; it arrives for approval. 3. A failed or skipped run is logged as an event. | 2 |
+| US-19 | Should | As CEO, I get a weekly competitor brief built from the competitors' own pages. | 1. Competitors are listed in the brand profile. 2. Every claim cites its URL. 3. Unreadable pages are named, not guessed. | 2 |
+| US-20 | Should | As CEO, an approved newsletter waits in Brevo as a draft campaign for me to send. | 1. Subject, preheader, HTML and unsubscribe link filled. 2. Sent only by me in Brevo. 3. Missing sender or list is reported clearly. | 2 |
 | US-11 | Won't (v1) | Paid ads, multi-user teams, client workspaces. | Out of scope; schema keeps `app_users.role` ready. | – |
 
 ## Non-functional requirements

@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { isSignedIn } from "@/lib/auth";
 import { BRAND_COOKIE, currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
-import { callAgent, CHANNELS, PUBLISHABLE, PUBLISHER, TYPES, type Channel } from "@/lib/publish";
+import { callAgent, CHANNELS, PUBLISHABLE, publisherFor, TYPES, type Channel } from "@/lib/publish";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -128,10 +128,10 @@ export async function publishNow(f: FormData) {
   const brand = await guard();
   const id = s(f, "id");
   if (!UUID.test(id)) return back("/content", "Bad id", "err");
-  const { data: item, error } = await db().from("content_items").select("id, channel, status, published_url").eq("id", id).eq("brand_id", brand).maybeSingle();
+  const { data: item, error } = await db().from("content_items").select("id, channel, type, status, published_url").eq("id", id).eq("brand_id", brand).maybeSingle();
   if (error || !item) return back("/content", error?.message || "Post not found for this brand", "err");
   if (!PUBLISHABLE.has(item.status) || item.published_url) return back(`/content/${id}`, "Only posts that are Ready to publish or Failed can be published", "err");
-  const pub = PUBLISHER[item.channel as Channel];
+  const pub = publisherFor(item.channel, item.type);
   if (!pub?.live) return back(`/content/${id}`, `The ${item.channel} publisher is not built yet`, "err");
   const r = await callAgent(pub.path, { brand_id: brand, content_item_id: id });
   await audit(brand, "publish_requested", "content_item", id, { agent: pub.agent, ok: r.ok, note: r.note });

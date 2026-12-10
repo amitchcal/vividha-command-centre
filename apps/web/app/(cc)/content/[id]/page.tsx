@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
-import { PUBLISHABLE, PUBLISHER, type Channel } from "@/lib/content";
+import { PUBLISHABLE, publisherFor } from "@/lib/content";
 import ContentForm from "../../ContentForm";
 import { decide, publishNow, resetItem, setStatus, updateContent } from "../../actions";
 import { Flash, StatusPill, Title, ist, istInput, pillarNames } from "../../ui";
@@ -25,7 +25,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     db().from("brand_profiles").select("pillars").eq("brand_id", brand).maybeSingle(),
   ]);
 
-  const pub = PUBLISHER[item.channel as Channel];
+  const pub = publisherFor(item.channel, item.type);
   const editable = !["publishing", "published"].includes(item.status);
   const canDecide = ["idea", "draft", "needs_approval", "approved"].includes(item.status);
   const canPublish = PUBLISHABLE.has(item.status) && !item.published_url;

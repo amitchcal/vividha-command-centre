@@ -21,7 +21,7 @@ return [{
     toast: ok ? (item.status === 'rejected' ? 'Rejected' : 'Approved') : 'Not changed',
     text: `${p.original_text}\n\n${line}`.slice(0, 4000),
     item,
-    // Approved emails become Gmail drafts through the action workflow.
-    needs_draft: Boolean(ok && item.status === 'scheduled' && item.channel === 'email' && ['outreach_email', 'reply'].includes(item.type)),
+    // Approved emails become drafts through an action workflow: Gmail for one-to-one mail, Brevo for newsletters.
+    needs_draft: Boolean(ok && item.status === 'scheduled' && item.channel === 'email' && ['outreach_email', 'reply', 'newsletter'].includes(item.type)),
   },
 }];

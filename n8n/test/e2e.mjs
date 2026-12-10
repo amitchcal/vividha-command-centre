@@ -11,9 +11,13 @@ const MOCK = 'http://127.0.0.1:4010';
 const ITEM = '11111111-1111-4111-8111-111111111111';
 
 function prepare(dir, file) {
-  const wf = JSON.parse(readFileSync(join(here, '..', 'workflows', '00_Core', `${file}.json`), 'utf8'));
+  const text = readFileSync(join(here, '..', 'workflows', '00_Core', `${file}.json`), 'utf8')
+    .replaceAll('https://crxhjbilasvmemawgcsb.supabase.co', MOCK)
+    .replaceAll('https://radiant-snapdragon-793869.hostingersite.com/webhook', `${MOCK}/webhook`)
+    .replaceAll('https://api.brevo.com/v3', `${MOCK}/brevo/v3`);
+  const wf = JSON.parse(text);
   wf.id = 'agTestWf';
-  const ids = { supabaseApi: 'credSb', facebookGraphApi: 'credMeta', httpHeaderAuth: 'credHdr', youTubeOAuth2Api: 'credYt', telegramApi: 'credTg' };
+  const ids = { supabaseApi: 'credSb', facebookGraphApi: 'credMeta', httpHeaderAuth: 'credHdr', youTubeOAuth2Api: 'credYt', telegramApi: 'credTg', gmailOAuth2: 'credGmail' };
   for (const n of wf.nodes) {
     if (n.name === 'Config') {
       n.parameters.jsCode = n.parameters.jsCode
@@ -26,8 +30,11 @@ function prepare(dir, file) {
     if (n.name === 'Preflight') n.parameters.jsCode = n.parameters.jsCode.replace('/^https:\\/\\//i.test(video.url)', '/^https?:\\/\\//i.test(video.url)');
     if (n.name === 'Test input') n.parameters.jsCode = n.parameters.jsCode.replace('PASTE-CONTENT-ITEM-ID', ITEM)
       .replace("agent_id: 'AG-02'", file === 'wf_agent_runner' && process.env.RUN_AGENT ? `agent_id: '${process.env.RUN_AGENT}'` : "agent_id: 'AG-02'")
-      .replace("payload: { channels: ['linkedin'] },", "payload: { channels: ['linkedin'] }, work_order_id: '33333333-3333-4333-8333-333333333333',");
+      .replace("payload: { channels: ['linkedin'] },", process.env.SCENARIO_NOW === 'run_force'
+        ? "payload: { channels: ['linkedin'], force_meta: { to_email: 'pinned@example.com', thread_id: 't-9' } },"
+        : "payload: { channels: ['linkedin'] }, work_order_id: '33333333-3333-4333-8333-333333333333',");
     for (const [type, c] of Object.entries(n.credentials || {})) if (type === 'httpHeaderAuth' && c.name === 'Core · Anthropic') c.id = 'credAnth';
+    for (const [type, c] of Object.entries(n.credentials || {})) if (type === 'httpHeaderAuth' && c.name === 'Core · Brevo') c.id = 'credBrevo';
     for (const [type, c] of Object.entries(n.credentials || {})) if (!c.id) c.id = ids[type];
   }
   writeFileSync(join(dir, 'wf.json'), JSON.stringify(wf));
@@ -36,6 +43,9 @@ function prepare(dir, file) {
     { id: 'credMeta', name: 'AccelPro · Meta', type: 'facebookGraphApi', data: { accessToken: 'SYSTEM_USER_TOKEN' } },
     { id: 'credHdr', name: 'Core · Command Centre secret', type: 'httpHeaderAuth', data: { name: 'x-cc-secret', value: 'test' } },
     { id: 'credAnth', name: 'Core · Anthropic', type: 'httpHeaderAuth', data: { name: 'x-api-key', value: 'ANTHROPIC_KEY' } },
+    { id: 'credBrevo', name: 'Core · Brevo', type: 'httpHeaderAuth', data: { name: 'api-key', value: 'BREVO_KEY' } },
+    { id: 'credGmail', name: 'AccelPro · Gmail', type: 'gmailOAuth2',
+      data: { clientId: 'cid', clientSecret: 'csecret', oauthTokenData: { access_token: 'G_TOKEN', token_type: 'Bearer', refresh_token: 'r', expires_in: 3599 } } },
     { id: 'credTg', name: 'Core · Telegram CEO bot', type: 'telegramApi', data: { accessToken: 'TGTOKEN', baseUrl: MOCK } },
     { id: 'credYt', name: 'AccelPro · YouTube', type: 'youTubeOAuth2Api',
       data: { clientId: 'cid', clientSecret: 'csecret', oauthTokenData: { access_token: 'YT_TOKEN', token_type: 'Bearer', refresh_token: 'r', expires_in: 3599 } } },
@@ -46,7 +56,10 @@ function runScenario(scenario) {
   const dir = `/tmp/n8n-e2e-${scenario}`;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  prepare(dir, scenario.startsWith('yt') ? 'wf_pub_youtube' : scenario.startsWith('run') ? 'wf_agent_runner' : 'wf_pub_meta');
+  const WF = [['yt', 'wf_pub_youtube'], ['run', 'wf_agent_runner'], ['feed_weekly', 'wf_feed_weekly_report'], ['feed_comp', 'wf_feed_competitors'],
+    ['feed_inbox', 'wf_feed_support_inbox'], ['nl_', 'wf_act_newsletter']];
+  process.env.SCENARIO_NOW = scenario;
+  prepare(dir, (WF.find(([p]) => scenario.startsWith(p)) || [null, 'wf_pub_meta'])[1]);
   const env = { ...process.env, N8N_USER_FOLDER: dir, N8N_ENCRYPTION_KEY: 'e2e-test-key-0123456789', N8N_DIAGNOSTICS_ENABLED: 'false',
     DB_SQLITE_POOL_SIZE: '1', N8N_RUNNERS_ENABLED: 'true', N8N_LOG_LEVEL: 'warn' };
   execFileSync(N8N, ['import:credentials', `--input=${dir}/creds.json`], { env, stdio: 'pipe' });
@@ -144,6 +157,52 @@ const checks = {
   run_agent_off: (c) => [
     ['Claude not called', has(c, 'POST /v1/messages').length === 0],
     ['agent_runs error says switched off', /switched off/.test(has(c, 'POST /rest/v1/agent_runs')[0]?.body?.error || '')],
+  ],
+  run_force: (c) => [
+    ['Pinned meta overrides the model (to_email, thread)', (() => { const r = has(c, 'POST /rest/v1/content_items')[0]?.body?.[0];
+      return r?.meta?.to_email === 'pinned@example.com' && r.meta.thread_id === 't-9'; })()],
+    ['force_meta and Brevo settings kept out of the prompt', (() => { const b = has(c, 'POST /v1/messages')[0]?.body;
+      return b && !JSON.stringify(b).includes('pinned@example.com') && !b.system.includes('hidden@accelpro.academy') && b.system.includes('cta_style'); })()],
+  ],
+  feed_weekly: (c) => [
+    ['Metrics read for AccelPro, 7 days', (() => { const b = has(c, 'POST /rest/v1/rpc/get_weekly_metrics')[0]?.body; return b?.p_brand === 'accelpro' && b.p_days === 7; })()],
+    ['AG-11 started with the secret header and the numbers', (() => { const x = has(c, 'POST /webhook/ag-run')[0]; const b = x?.body;
+      return x?.xcc === 'test' && b?.agent_id === 'AG-11' && b.brand_id === 'accelpro' && /Weekly marketing report, 3 Dec 2026 to 10 Dec 2026/.test(b.task) && b.payload.periods.current.content_published === 6; })()],
+    ['Event logged: feed_started success', (() => { const b = has(c, 'POST /rest/v1/events')[0]?.body; return Array.isArray(b) && b[0]?.type === 'feed_started' && b[0].status === 'success' && b[0].source === 'AG-11'; })()],
+  ],
+  feed_comp: (c) => [
+    ['Fetched the three competitor URLs (invalid one ignored)', ['GET /site/a', 'GET /site/b', 'GET /site/dead'].every((k) => has(c, k).length === 1)],
+    ['AG-13 got 2 clean sources with URLs, dead page listed', (() => { const b = has(c, 'POST /webhook/ag-run')[0]?.body; const s = b?.payload?.sources || [];
+      return b?.agent_id === 'AG-13' && s.length === 2 && s[0].url.endsWith('/site/a') && s[0].title === 'Rival A · AI for leaders'
+        && /Rs 45,000/.test(s[0].text) && !/[<>]/.test(s[0].text) && !/do not read|color:red/.test(s[0].text)
+        && b.payload.unreadable.length === 1 && /site\/dead \(HTTP 404\)/.test(b.payload.unreadable[0]); })()],
+    ['Event logged: feed_started', has(c, 'POST /rest/v1/events')[0]?.body?.[0]?.type === 'feed_started'],
+  ],
+  feed_comp_none: (c) => [
+    ['No agent started and no page fetched', has(c, 'POST /webhook/ag-run').length === 0 && c.every((x) => !x.key.includes('/site/'))],
+    ['Skip logged with a clear note', (() => { const e = has(c, 'POST /rest/v1/events')[0]?.body?.[0]; return e?.type === 'feed_skipped' && /No competitor URLs/.test(e.payload.note); })()],
+  ],
+  feed_inbox: (c) => [
+    ['Only the real enquiry goes to AG-15', has(c, 'POST /webhook/ag-run').length === 1],
+    ['Recipient and thread pinned, email text passed', (() => { const b = has(c, 'POST /webhook/ag-run')[0]?.body;
+      return b?.agent_id === 'AG-15' && b.payload.force_meta.to_email === 'priya.manager@example.com' && b.payload.force_meta.thread_id === 'test-thread-1'
+        && /no coding background/.test(b.payload.emails[0].text) && /Priya Sharma/.test(b.task); })()],
+    ['Digest skipped and logged', (() => { const all = has(c, 'POST /rest/v1/events').flatMap((x) => x.body || []);
+      return all.some((e) => e.type === 'feed_skipped' && /automated sender|mailing list/.test(e.payload.note)) && all.some((e) => e.type === 'feed_started'); })()],
+  ],
+  nl_ok: (c) => [
+    ['Brevo draft created with the API key', has(c, 'POST /brevo/v3/emailCampaigns')[0]?.brevo === 'BREVO_KEY'],
+    ['Campaign: subject, sender, list, preheader', (() => { const b = has(c, 'POST /brevo/v3/emailCampaigns')[0]?.body;
+      return b?.subject === 'Three AI habits for busy managers' && b.sender.email === 'hello@accelpro.academy' && b.recipients.listIds[0] === 2 && b.previewText === 'Save two hours a week'; })()],
+    ['HTML: heading, bold, list, link, button, unsubscribe; no send', (() => { const h = has(c, 'POST /brevo/v3/emailCampaigns')[0]?.body?.htmlContent || '';
+      return h.includes('<h3>This week</h3>') && h.includes('<strong>two hours</strong>') && h.includes('<li>Draft the agenda with AI</li>')
+        && h.includes('<a href="https://accelpro.academy">our site</a>') && h.includes('accelpro.academy/fit') && h.includes('{{ unsubscribe }}')
+        && c.every((x) => !x.key.includes('sendNow')); })()],
+    ['finish_publish ok with the Brevo edit link', finish(c)?.p_ok === true && finish(c)?.p_url === 'https://app.brevo.com/marketing-campaign/edit/77'],
+  ],
+  nl_no_settings: (c) => [
+    ['No Brevo call', has(c, 'POST /brevo/v3/emailCampaigns').length === 0],
+    ['finish_publish failed naming the missing settings', finish(c)?.p_ok === false && /sender_email/.test(finish(c)?.p_error || '') && /list_ids/.test(finish(c)?.p_error || '')],
   ],
   not_claimable: (c) => [
     ['No Meta call and no finish_publish', c.every((x) => !x.key.includes('/v26.0/')) && !finish(c)],

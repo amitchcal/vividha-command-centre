@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0 – Feeders: the team works on its own schedule (10 Dec 2026)
+
+### Added
+- `wf_feed_weekly_report`: every Monday 08:10 IST, reads the week's numbers (`get_weekly_metrics`, current vs previous
+  7 days) and starts AG-11 Analyst. The report arrives as an approval card. US-18.
+- `wf_feed_competitors`: every Wednesday 08:20 IST, fetches the competitor pages listed in `brand_profiles.competitors`,
+  strips them to text and starts AG-13 with the sources, so every claim in the brief carries its URL. US-19.
+- `wf_feed_support_inbox`: polls the brand's Gmail inbox every 5 minutes, skips automated senders, mailing lists and
+  promotions, and starts AG-15 for each real enquiry. The reply becomes a Gmail draft in the same thread after approval. US-15.
+- `wf_act_newsletter`: an approved AG-08 newsletter becomes a Brevo **draft** campaign (subject, preheader, HTML,
+  button, unsubscribe link, brand lists). Nothing is sent from n8n; the CEO sends it in Brevo. US-20.
+- Runner: `payload.force_meta` pins facts the model must not change (recipient, thread id); it is kept out of the prompt.
+- Database: `get_weekly_metrics(p_brand, p_days)` (service role only).
+- Tests: 7 new e2e scenarios (19 checks) and 2 unit checks. All 74 checks pass (60 e2e, 14 unit).
+
+### Changed
+- Approved newsletters route to `act-newsletter` (CEO bot and web app); other emails still become Gmail drafts.
+- Gmail drafts for replies are attached to the customer's thread.
+- `brand_profiles.extras.brevo` holds Brevo delivery settings and is no longer shown to the model.
+- `wf_core_health` has a unique webhook id, so importing it keeps the `core-health` path.
+
 ## 0.5.0 – Generic agent layer: one Runner for every writer (9 Dec 2026)
 
 ### Added

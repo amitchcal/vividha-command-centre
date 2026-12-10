@@ -84,6 +84,31 @@ Then: import `wf_core_health.json`, `wf_agent_runner.json`, `wf_core_ceo_bot.jso
 change them in the Runner and CEO bot code nodes if either moves. Check `CEO_CHAT_ID`; publish all four.
 Use a **new** bot for the CEO bot: one Telegram trigger per bot.
 
+## Feeders and actions (0.6.0)
+
+Feeders gather data on a schedule or from an inbox and hand it to the Runner; they never call Claude themselves.
+Actions take an approved item somewhere; they never send or publish to an audience without the CEO.
+
+| Workflow | Trigger | Gathers | Starts | Needs |
+| --- | --- | --- | --- | --- |
+| `wf_feed_weekly_report` | Monday 08:10 IST | `get_weekly_metrics` (this week vs last) | AG-11 → report for approval | Core · Supabase, Core · Command Centre secret |
+| `wf_feed_competitors` | Wednesday 08:20 IST | Pages in `brand_profiles.competitors` | AG-13 → brief with citations | Same, plus competitor URLs in the profile |
+| `wf_feed_support_inbox` | New unread email, every 5 min | Sender, subject, text, thread | AG-15 → reply for approval | AccelPro · Gmail, plus the two above |
+| `wf_act_newsletter` | Approval of an AG-08 newsletter | Item + `extras.brevo` | Brevo draft campaign | Core · Brevo, `extras.brevo` |
+
+Brands: add the brand id to `BRANDS` in the feeder's Config node. The inbox feeder needs one Gmail trigger and one
+"Brand · <Name>" node per brand, because an n8n credential cannot be chosen from data.
+
+Brevo settings per brand (Supabase, `brand_profiles.extras`):
+
+```json
+{ "brevo": { "sender_name": "AccelPro Academy", "sender_email": "hello@accelpro.academy", "list_ids": [2], "reply_to": "" } }
+```
+
+The sender must be verified in Brevo. These settings are delivery data, so the Runner keeps them out of the prompt.
+
+Competitors (Supabase, `brand_profiles.competitors`): `["https://…"]` or `[{ "name": "…", "url": "https://…" }]`, up to 6 per run.
+
 ## Safety
 
 - Nothing is posted, sent or published without the CEO's tap (web or Telegram). Emails stop at Gmail drafts.

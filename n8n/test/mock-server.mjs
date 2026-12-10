@@ -1,6 +1,7 @@
 // Mock Supabase REST + Meta Graph API for end-to-end tests of wf_pub_meta (AG-06).
 // SCENARIO env: fb_photo | ig_image | ig_mismatch | daily_limit | not_claimable | yt_upload | yt_mismatch | yt_no_video
-//               run_ok | run_landing | run_bad_json | run_claude_error | run_agent_off (wf_agent_runner)
+//               run_ok | run_landing | run_bad_json | run_claude_error | run_agent_off | run_force (wf_agent_runner)
+//               feed_weekly | feed_comp | feed_comp_none | feed_inbox (feeders) | nl_ok | nl_no_settings (wf_act_newsletter)
 import { createServer } from 'node:http';
 import { writeFileSync } from 'node:fs';
 
@@ -11,7 +12,26 @@ let statusPolls = 0;
 
 const YT = SCENARIO.startsWith('yt');
 const YT_CHANNEL = 'UCtestchannel00000000000';
-const item = {
+const NL = SCENARIO.startsWith('nl');
+const nlItem = { id: '11111111-1111-4111-8111-111111111111', brand_id: 'accelpro', channel: 'email', type: 'newsletter', status: 'publishing',
+  title: 'Three AI habits for busy managers', ai_label: true,
+  body: '## This week\n\nMost managers lose **two hours** a day to status work.\n\n- Draft the agenda with AI\n- Summarise the thread\n\nRead more on [our site](https://accelpro.academy).',
+  meta: { preheader: 'Save two hours a week', cta_label: 'Book a fit conversation', cta_url: 'https://accelpro.academy/fit' } };
+const MOCK = 'http://127.0.0.1:4010';
+const page = (title, text) => `<html><head><title>${title}</title><style>.x{color:red}</style><script>var secret="do not read";</script></head>`
+  + `<body><nav>Home | Courses</nav><h1>${title}</h1><p>${text}</p><p>${'Our programme helps leaders adopt AI with confidence. '.repeat(12)}</p></body></html>`;
+const profileRow = () => {
+  if (SCENARIO === 'feed_comp') return [{ brand_id: 'accelpro', competitors: [{ name: 'Rival A', url: `${MOCK}/site/a` }, `${MOCK}/site/b`, 'not a url', { name: 'Dead', url: `${MOCK}/site/dead` }] }];
+  if (SCENARIO === 'feed_comp_none') return [{ brand_id: 'accelpro', competitors: [] }];
+  if (SCENARIO === 'nl_ok') return [{ extras: { tone_note: 'x', brevo: { sender_name: 'AccelPro Academy', sender_email: 'hello@accelpro.academy', list_ids: [2] } } }];
+  return [{ extras: {} }];
+};
+const metrics = { brand_id: 'accelpro', days: 7, periods: {
+  current: { from: '2026-12-03T00:00:00Z', to: '2026-12-10T00:00:00Z', content_created: 9, content_published: 6, approved: 7, rejected: 2, new_leads: 4 },
+  previous: { from: '2026-11-26T00:00:00Z', to: '2026-12-03T00:00:00Z', content_created: 5, content_published: 3, approved: 4, rejected: 1, new_leads: 1 } },
+  waiting_for_approval: 3, recent_published: [] };
+
+const item = NL ? nlItem : {
   id: '11111111-1111-4111-8111-111111111111', brand_id: 'accelpro', type: YT ? 'video' : 'post', status: 'publishing',
   channel: YT ? 'youtube' : SCENARIO.startsWith('ig') ? 'instagram' : 'facebook',
   title: 'Three AI habits for project managers',
@@ -28,7 +48,7 @@ const ctx = {
   profile: { brand_id: 'accelpro', tagline: 'Modern capability. Real momentum.', audience: 'Non-technical managers', voice: 'Clear and practical',
     tone: 'professional', hinglish: false, locale: 'en-IN', currency: 'INR', timezone: 'Asia/Kolkata', spelling: 'en-GB',
     pillars: ['AI for leaders'], offers: [{ name: 'AI for Non-Technical Executives and Managers' }], proof: ['25 years in IT'],
-    ctas: [{ label: 'Book a fit conversation', url: 'https://accelpro.academy' }], banned_words: ['game-changer'], posting_limits: { linkedin: 1 }, extras: {} },
+    ctas: [{ label: 'Book a fit conversation', url: 'https://accelpro.academy' }], banned_words: ['game-changer'], posting_limits: { linkedin: 1 }, extras: SCENARIO === 'run_force' ? { cta_style: 'soft', brevo: { sender_email: 'hidden@accelpro.academy' } } : {} },
   agent: { id: SCENARIO === 'run_landing' ? 'AG-12' : 'AG-02', name: SCENARIO === 'run_landing' ? 'Landing Page Builder' : 'Content Writer', enabled: SCENARIO !== 'run_agent_off' },
   prompt: { id: 'p1', version: 'v1', system_prompt: 'You are the writer.', task_template: 'Write: {{task}}\nInput: {{payload}}',
     output_rules: 'One item per post.', model: 'claude-sonnet-5-5', max_tokens: 2000, temperature: 0.6 },
@@ -48,6 +68,13 @@ const claudeReply = () => {
 let seq = 0;
 
 const routes = {
+  'POST /rest/v1/rpc/get_weekly_metrics': () => [200, metrics],
+  'POST /webhook/ag-run': () => [202, { accepted: true }],
+  'GET /rest/v1/brand_profiles': () => [200, profileRow()],
+  'GET /site/a': () => [200, page('Rival A · AI for leaders', 'Six-week cohort for directors, Rs 45,000. Live sessions on weekends.'), { 'content-type': 'text/html' }],
+  'GET /site/b': () => [200, page('Rival B Academy', 'Self-paced AI course for managers at Rs 9,999 with a certificate.'), { 'content-type': 'text/html' }],
+  'GET /site/dead': () => [404, { error: 'gone' }],
+  'POST /brevo/v3/emailCampaigns': () => [201, { id: 77 }],
   'POST /rest/v1/rpc/get_agent_context': () => [200, ctx],
   'POST /v1/messages': () => claudeReply(),
   'POST /botTGTOKEN/sendMessage': () => [200, { ok: true, result: { message_id: ++seq } }],
@@ -85,7 +112,8 @@ createServer((req, res) => {
     let body = null;
     try { body = raw ? JSON.parse(raw) : null; } catch { body = { raw_length: raw.length, raw_head: raw.slice(0, 40) }; }
     calls.push({ key, query: Object.fromEntries(url.searchParams), body, apikey: req.headers.apikey || null,
-      auth: req.headers.authorization || null, ctype: req.headers['content-type'] || null, uptype: req.headers['x-upload-content-type'] || null, xkey: req.headers['x-api-key'] || null, aver: req.headers['anthropic-version'] || null });
+      auth: req.headers.authorization || null, ctype: req.headers['content-type'] || null, uptype: req.headers['x-upload-content-type'] || null, xkey: req.headers['x-api-key'] || null, aver: req.headers['anthropic-version'] || null,
+      xcc: req.headers['x-cc-secret'] || null, brevo: req.headers['api-key'] || null });
     writeFileSync(LOG, JSON.stringify(calls, null, 2));
     const route = routes[key];
     const [status, out, headers = {}] = route ? route(body) : [404, { error: { message: `mock: no route ${key}` } }];

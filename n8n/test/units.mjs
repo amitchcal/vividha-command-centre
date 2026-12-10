@@ -66,4 +66,15 @@ t('Email draft: Gmail error surfaced', () => {
   const [{ json }] = run('wf_act_email_draft', 'draft_result', { error: { message: 'Insufficient Permission' } });
   assert.equal(json.ok, false); assert.match(json.error, /Gmail: Insufficient Permission/);
 });
+t('CEO bot: approved newsletter goes to Brevo, reply to Gmail', () => {
+  const dec = (type) => run('wf_core_ceo_bot', 'decided', { statusCode: 200, body: { id: ID, status: 'scheduled', channel: 'email', type, brand_id: 'accelpro' } },
+    { 'Parse update': { callback_id: 'c', chat_id: 1, message_id: 2, original_text: 'card' } })[0].json;
+  assert.equal(dec('newsletter').needs_draft, true);
+  const url = (type) => run('wf_core_ceo_bot', 'draft_request', {}, { Decided: { item: { id: ID, brand_id: 'accelpro', type, agent_id: 'AG-08' } } })[0].json.url;
+  assert.match(url('newsletter'), /\/webhook\/act-newsletter$/); assert.match(url('reply'), /\/webhook\/act-email-draft$/);
+});
+t('Email draft: reply keeps its Gmail thread', () => {
+  const [{ json }] = run('wf_act_email_draft', 'preflight', {}, { 'Check claim': { item: { channel: 'email', type: 'reply', meta: { to_email: 'a@b.co', thread_id: 'th1' }, title: 'Re: x', body: 'b', brand_id: 'accelpro' } } });
+  assert.equal(json.thread_id, 'th1');
+});
 console.log(`\n${n} unit checks passed`);
