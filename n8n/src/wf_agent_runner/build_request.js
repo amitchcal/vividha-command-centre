@@ -55,7 +55,8 @@ return [{
     request: {
       model: pr.model || cfg.fallback_model,
       max_tokens: pr.max_tokens,
-      temperature: Number(pr.temperature),
+      // No temperature: current Claude models (5.x) reject it. agent_prompts.temperature is kept for older models only.
+      ...(/^claude-(3|4)/.test(pr.model || '') && pr.temperature != null ? { temperature: Number(pr.temperature) } : {}),
       system: `${pr.system_prompt}\n\n${brandBlock}\n\n${contract}`,
       messages: [{ role: 'user', content: fill(pr.task_template) }],
     },

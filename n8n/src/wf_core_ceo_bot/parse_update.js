@@ -1,7 +1,10 @@
 // CEO bot · Parse update — button taps (approve/reject) and text commands, locked to the CEO chat. Stories: US-03.
 // Commands:  /run <brand> <AG-xx> <task>   start an agent    ·   /help
 const CEO_CHAT_ID = '8697543681';
-const BRANDS = ['accelpro', 'consulting', 'affiqube'];
+// Brand codes as stored in the database, with the names the CEO may type. AccelSmith's code is still "consulting".
+const BRANDS = { accelpro: 'AccelPro Academy', consulting: 'AccelSmith', affiqube: 'Affiqube' };
+const ALIAS = { accelsmith: 'consulting', smith: 'consulting', academy: 'accelpro' };
+const brandList = 'accelpro (AccelPro Academy), accelsmith (AccelSmith), affiqube (Affiqube)';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const u = $input.first().json;
 
@@ -29,8 +32,9 @@ if (cb) {
 const text = String((msg && msg.text) || '').trim();
 const run = text.match(/^\/run\s+(\S+)\s+(AG-\d{2})\s+([\s\S]{3,})$/i);
 if (run) {
-  const brand = run[1].toLowerCase();
-  if (!BRANDS.includes(brand)) return [{ json: { action: 'reply', chat_id: chat, text: `Unknown brand "${brand}". Use: ${BRANDS.join(', ')}` } }];
+  const typed = run[1].toLowerCase();
+  const brand = ALIAS[typed] || typed;
+  if (!BRANDS[brand]) return [{ json: { action: 'reply', chat_id: chat, text: `Unknown brand "${typed}". Use: ${brandList}` } }];
   return [{ json: { action: 'run', chat_id: chat, brand_id: brand, agent_id: run[2].toUpperCase(), task: run[3].trim() } }];
 }
 return [{
@@ -38,7 +42,7 @@ return [{
     action: 'reply',
     chat_id: chat,
     text: 'Commands:\n/run <brand> <agent> <task>\nExample: /run accelpro AG-02 three LinkedIn posts on AI for meeting notes\n\n'
-      + `Brands: ${BRANDS.join(', ')}\nAgents: AG-01 Strategist, AG-02 Writer, AG-03 Video, AG-04 Designer, AG-08 Email, AG-12 Landing page, `
-      + 'AG-13 Competitor brief, AG-14 Outreach, AG-15 Support, AG-16 Ads plan\n\nApprove or reject drafts with the buttons under each card.',
+      + `Brands: ${brandList}\n\nAgents: AG-01 Strategist, AG-02 Writer, AG-03 Video, AG-04 Designer, AG-08 Email, AG-09 Leads, AG-10 Community, `
+      + 'AG-11 Analyst, AG-12 Landing page, AG-13 Competitor brief, AG-14 Outreach, AG-15 Support, AG-16 Ads plan\n\nApprove or reject drafts with the buttons under each card.',
   },
 }];

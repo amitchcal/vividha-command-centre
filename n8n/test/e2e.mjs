@@ -129,7 +129,7 @@ const checks = {
     ['Context loaded for brand + agent', (() => { const b = has(c, 'POST /rest/v1/rpc/get_agent_context')[0]?.body; return b?.p_brand === 'accelpro' && b.p_agent === 'AG-02'; })()],
     ['Claude called with key, version, brand profile and contract', (() => { const x = has(c, 'POST /v1/messages')[0]; const b = x?.body;
       return x && x.xkey === 'ANTHROPIC_KEY' && x.aver === '2023-06-01' && b?.model === 'claude-sonnet-5-5' && b.system.includes('# Brand: AccelPro Academy') && b.system.includes('Output contract')
-        && b.messages[0].content.startsWith('Write: Three LinkedIn posts'); })()],
+        && b.messages[0].content.startsWith('Write: Three LinkedIn posts') && !('temperature' in b); })()],
     ['Two valid items saved for approval, bad channel dropped', (() => { const b = has(c, 'POST /rest/v1/content_items')[0]?.body;
       return Array.isArray(b) && b.length === 2 && b.every((r) => r.status === 'needs_approval' && r.brand_id === 'accelpro' && r.agent_id === 'AG-02'); })()],
     ['Hashtags cleaned, schedule kept, banned word flagged', (() => { const r = has(c, 'POST /rest/v1/content_items')[0]?.body?.[0];

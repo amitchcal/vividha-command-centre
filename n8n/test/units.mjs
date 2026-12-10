@@ -73,6 +73,10 @@ t('CEO bot: approved newsletter goes to Brevo, reply to Gmail', () => {
   const url = (type) => run('wf_core_ceo_bot', 'draft_request', {}, { Decided: { item: { id: ID, brand_id: 'accelpro', type, agent_id: 'AG-08' } } })[0].json.url;
   assert.match(url('newsletter'), /\/webhook\/act-newsletter$/); assert.match(url('reply'), /\/webhook\/act-email-draft$/);
 });
+t('CEO bot: accelsmith alias runs the consulting brand', () => {
+  const [{ json }] = run('wf_core_ceo_bot', 'parse_update', { message: { chat: { id: 8697543681 }, text: '/run AccelSmith AG-02 one post on process automation' } });
+  assert.equal(json.action, 'run'); assert.equal(json.brand_id, 'consulting');
+});
 t('Email draft: reply keeps its Gmail thread', () => {
   const [{ json }] = run('wf_act_email_draft', 'preflight', {}, { 'Check claim': { item: { channel: 'email', type: 'reply', meta: { to_email: 'a@b.co', thread_id: 'th1' }, title: 'Re: x', body: 'b', brand_id: 'accelpro' } } });
   assert.equal(json.thread_id, 'th1');
