@@ -349,7 +349,7 @@
       "onError": "continueRegularOutput",
       "credentials": {
         "smtp": {
-          "id": "",
+          "id": "7V5VQhf8UWuP0l6F",
           "name": "AccelPro · Send"
         }
       },
@@ -381,7 +381,7 @@
       "onError": "continueRegularOutput",
       "credentials": {
         "smtp": {
-          "id": "",
+          "id": "wm9oUeoqATFnIVLU",
           "name": "AccelSmith · Send"
         }
       },
@@ -413,7 +413,7 @@
       "onError": "continueRegularOutput",
       "credentials": {
         "smtp": {
-          "id": "",
+          "id": "2mRl9efL8Kd5vlOV",
           "name": "Vividha · Send"
         }
       },
