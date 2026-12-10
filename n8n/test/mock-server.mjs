@@ -31,7 +31,12 @@ const metrics = { brand_id: 'accelpro', days: 7, periods: {
   previous: { from: '2026-11-26T00:00:00Z', to: '2026-12-03T00:00:00Z', content_created: 5, content_published: 3, approved: 4, rejected: 1, new_leads: 1 } },
   waiting_for_approval: 3, recent_published: [] };
 
-const item = NL ? nlItem : {
+const MAIL = SCENARIO.startsWith('mail');
+const mailItem = { id: '22222222-2222-4222-8222-222222222222', brand_id: 'accelpro', channel: 'email', type: 'reply', status: 'publishing',
+  title: 'Your question about the course', ai_label: true,
+  body: 'Hello Priya,\n\nThanks for writing. **No coding background is needed.**\n\n- Live sessions on weekends\n- Hands-on labs\n\nWarm regards,\nAccelPro Academy',
+  meta: SCENARIO === 'mail_no_to' ? { original_subject: 'Course fees' } : { to_email: 'priya.manager@example.com', original_subject: 'Course fees' } };
+const item = MAIL ? mailItem : NL ? nlItem : {
   id: '11111111-1111-4111-8111-111111111111', brand_id: 'accelpro', type: YT ? 'video' : 'post', status: 'publishing',
   channel: YT ? 'youtube' : SCENARIO.startsWith('ig') ? 'instagram' : 'facebook',
   title: 'Three AI habits for project managers',

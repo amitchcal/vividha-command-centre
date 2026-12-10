@@ -1,4 +1,5 @@
-// Email draft · Config — approved outreach/support/lead replies become Gmail drafts (never sent automatically).
+// Email send · Config — an approved outreach email or support reply is sent from the brand's mailbox.
+// The CEO's approval is the human check: nothing reaches this workflow without it.
 // Request: { brand_id, content_item_id, agent_id? }. Stories: US-03, US-06, US-14, US-15.
 const SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';
 const raw = $input.first().json;

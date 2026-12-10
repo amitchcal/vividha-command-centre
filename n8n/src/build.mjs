@@ -286,7 +286,7 @@ const supa = (name, opts) => http(name, { credType: 'supabaseApi', cred: CRED.su
     tgSend('Send for approval', {
       replyMarkup: 'inlineKeyboard',
       inlineKeyboard: { rows: [{ row: { buttons: [
-        { text: '✅ Approve', additionalFields: { callback_data: '=a:{{ $json.id }}' } },
+        { text: '={{ $json.approve_label }}', additionalFields: { callback_data: '=a:{{ $json.id }}' } },
         { text: '❌ Reject', additionalFields: { callback_data: '=r:{{ $json.id }}' } },
       ] } }] },
       additionalFields: { parse_mode: 'HTML' },
@@ -362,20 +362,23 @@ const supa = (name, opts) => http(name, { credType: 'supabaseApi', cred: CRED.su
     'US-03 approve or reject on Telegram, US-01 start an agent from mobile; locked to the CEO chat id');
 }
 
-// ---------- wf_act_email_draft (approved emails → Gmail drafts) ----------
+// ---------- wf_act_email_send (approved one-to-one emails → sent from the brand's Hostinger mailbox) ----------
+// Approval is the human check (US-03): the CEO's "Approve & send" sends at once; a BCC copy lands in the brand mailbox.
 {
-  const E = 'wf_act_email_draft';
+  const E = 'wf_act_email_send';
   const SBE = cfg('supabase_url');
   const ITEME = "$('Check claim').first().json.item";
-  const gmail = (brand) => ({
-    name: `Create draft · ${brand}`, type: 'n8n-nodes-base.gmail', typeVersion: 2.1, onError: 'continueRegularOutput',
-    credentials: { gmailOAuth2: { id: '', name: `${brand} · Gmail` } },
-    parameters: { resource: 'draft', operation: 'create', subject: '={{ $json.subject }}', emailType: 'text', message: '={{ $json.body }}',
-      options: { sendTo: '={{ $json.to }}', threadId: '={{ $json.thread_id }}' } },
+  const MAILBOXES = [['accelpro', 'AccelPro'], ['consulting', 'AccelSmith'], ['affiqube', 'Vividha']];
+  const smtp = (label) => ({
+    name: `Send · ${label}`, type: 'n8n-nodes-base.emailSend', typeVersion: 2.1, onError: 'continueRegularOutput',
+    credentials: { smtp: { id: '', name: `${label} · Send` } },
+    parameters: { resource: 'email', operation: 'send', fromEmail: '={{ $json.from }}', toEmail: '={{ $json.to }}',
+      subject: '={{ $json.subject }}', emailFormat: 'both', text: '={{ $json.text }}', html: '={{ $json.html }}',
+      options: { appendAttribution: false, bccEmail: '={{ $json.bcc }}', replyTo: '={{ $json.reply_to }}' } },
   });
   const nodes = [
-    { name: 'Webhook (act-email-draft)', type: 'n8n-nodes-base.webhook', typeVersion: 2, webhookId: randomUUID(), credentials: CRED.secret,
-      parameters: { httpMethod: 'POST', path: 'act-email-draft', authentication: 'headerAuth', responseMode: 'responseNode', options: {} } },
+    { name: 'Webhook (act-email-send)', type: 'n8n-nodes-base.webhook', typeVersion: 2, webhookId: randomUUID(), credentials: CRED.secret,
+      parameters: { httpMethod: 'POST', path: 'act-email-send', authentication: 'headerAuth', responseMode: 'responseNode', options: {} } },
     { name: 'Accepted (202)', type: 'n8n-nodes-base.respondToWebhook', typeVersion: 1.1,
       parameters: { respondWith: 'json', responseBody: '={{ { accepted: true } }}', options: { responseCode: 202 } } },
     { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, parameters: {} },
@@ -386,13 +389,13 @@ const supa = (name, opts) => http(name, { credType: 'supabaseApi', cred: CRED.su
     js('Check claim', E, 'check_claim'),
     ifNode('Claimed?', cond('={{ $json.claimed }}', TRUE)),
     supa('Log skipped', { method: 'POST', url: `={{ ${SBE} }}/rest/v1/events`, headers: minimal,
-      body: `{ brand_id: ${cfg('brand_id')}, source: ${cfg('agent_id')}, type: 'draft_skipped', status: 'skipped', payload: { content_item_id: ${cfg('content_item_id')}, reason: $json.reason } }` }),
+      body: `{ brand_id: ${cfg('brand_id')}, source: ${cfg('agent_id')}, type: 'send_skipped', status: 'skipped', payload: { content_item_id: ${cfg('content_item_id')}, reason: $json.reason } }` }),
     js('Preflight', E, 'preflight'),
     ifNode('Preflight ok?', cond('={{ $json.ok }}', TRUE)),
-    switchNode('Pick brand credential', 'brand_id', ['accelpro'], 'no credential'),
-    gmail('AccelPro'),
-    js('No credential', E, 'no_credential'),
-    js('Draft result', E, 'draft_result'),
+    switchNode('Pick brand mailbox', 'brand_id', MAILBOXES.map(([b]) => b), 'no mailbox'),
+    ...MAILBOXES.map(([, label]) => smtp(label)),
+    js('No mailbox', E, 'no_mailbox'),
+    js('Send result', E, 'send_result'),
     js('Result', E, 'result'),
     supa('Finish publish', { method: 'POST', url: `={{ ${SBE} }}/rest/v1/rpc/finish_publish`,
       body: `{ p_item: ${ITEME}.id, p_ok: $json.ok, p_url: $json.url, p_post_id: $json.post_id, p_error: $json.error }` }),
@@ -401,16 +404,18 @@ const supa = (name, opts) => http(name, { credType: 'supabaseApi', cred: CRED.su
     supa('Log event', { method: 'POST', url: `={{ ${SBE} }}/rest/v1/events`, headers: minimal, body: "$('Run summary').first().json.event" }),
   ];
   const edges = [
-    ['Webhook (act-email-draft)', 'Accepted (202)'], ['Accepted (202)', 'Config'], ['Run test', 'Test input'], ['Test input', 'Config'],
+    ['Webhook (act-email-send)', 'Accepted (202)'], ['Accepted (202)', 'Config'], ['Run test', 'Test input'], ['Test input', 'Config'],
     ['Config', 'Claim item'], ['Claim item', 'Check claim'], ['Check claim', 'Claimed?'],
     ['Claimed?', 'Preflight', 0], ['Claimed?', 'Log skipped', 1],
-    ['Preflight', 'Preflight ok?'], ['Preflight ok?', 'Pick brand credential', 0], ['Preflight ok?', 'Result', 1],
-    ['Pick brand credential', 'Create draft · AccelPro', 0], ['Pick brand credential', 'No credential', 1],
-    ['Create draft · AccelPro', 'Draft result'], ['Draft result', 'Result'], ['No credential', 'Result'],
+    ['Preflight', 'Preflight ok?'], ['Preflight ok?', 'Pick brand mailbox', 0], ['Preflight ok?', 'Result', 1],
+    ...MAILBOXES.map(([, label], i) => ['Pick brand mailbox', `Send · ${label}`, i]),
+    ['Pick brand mailbox', 'No mailbox', MAILBOXES.length],
+    ...MAILBOXES.map(([, label]) => [`Send · ${label}`, 'Send result']),
+    ['Send result', 'Result'], ['No mailbox', 'Result'],
     ['Result', 'Finish publish'], ['Finish publish', 'Run summary'], ['Run summary', 'Log agent run'], ['Log agent run', 'Log event'],
   ];
-  emit(E, 'wf_act_email_draft · Approved emails to Gmail drafts (00_Core)', nodes, edges, ['Webhook (act-email-draft)', 'Run test'],
-    'US-03 nothing sent without approval, US-14 outreach drafts, US-15 support drafts, US-06 per-brand Gmail credential');
+  emit(E, 'wf_act_email_send · Approved emails sent from the brand mailbox (00_Core)', nodes, edges, ['Webhook (act-email-send)', 'Run test'],
+    'US-03 sent only after the CEO approves, US-14 outreach, US-15 support replies, US-06 per-brand mailbox (Hostinger SMTP)');
 }
 
 // ---------- feeders (0.6.0): scheduled or inbox-triggered jobs that hand data to the Agent Runner ----------
@@ -483,28 +488,32 @@ const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVer
     'US-19 competitor brief with citations from fetched pages; US-05 events');
 }
 
-// wf_feed_support_inbox → AG-15
+// wf_feed_support_inbox → AG-15 (one IMAP trigger + one "Brand · …" node per brand mailbox)
 {
   const W = 'wf_feed_support_inbox';
   const tail = feedTail(W);
+  const INBOXES = [['AccelPro', 'brand_accelpro'], ['AccelSmith', 'brand_accelsmith']];
+  const imap = (label) => ({ name: `New email · ${label}`, type: 'n8n-nodes-base.emailReadImap', typeVersion: 2.1,
+    credentials: { imap: { id: '', name: `${label} · Inbox` } },
+    // "Nothing": the mailbox keeps its unread state; n8n remembers the last message it saw.
+    parameters: { mailbox: 'INBOX', postProcessAction: 'nothing', format: 'resolved', downloadAttachments: false,
+      options: { customEmailConfig: '["UNSEEN"]', trackLastMessageId: true } } });
   const nodes = [
-    { name: 'New email · AccelPro', type: 'n8n-nodes-base.gmailTrigger', typeVersion: 1.2,
-      credentials: { gmailOAuth2: { id: '', name: 'AccelPro · Gmail' } },
-      parameters: { pollTimes: { item: [{ mode: 'everyX', value: 5, unit: 'minutes' }] }, simple: false,
-        filters: { includeSpamTrash: false, readStatus: 'unread', q: 'in:inbox -from:me -category:promotions -category:social -category:updates -category:forums' },
-        options: {} } },
+    ...INBOXES.map(([label]) => imap(label)),
     manual,
     js('Test input', W, 'test_input'),
-    js('Brand · AccelPro', W, 'brand_accelpro'),
+    ...INBOXES.map(([label, file]) => js(`Brand · ${label}`, W, file)),
     js('Build run', W, 'build_run'),
     ...tail.nodes,
   ];
   const edges = [
-    ['New email · AccelPro', 'Brand · AccelPro'], ['Run test', 'Test input'], ['Test input', 'Brand · AccelPro'], ['Brand · AccelPro', 'Build run'],
+    ...INBOXES.map(([label]) => [`New email · ${label}`, `Brand · ${label}`]),
+    ['Run test', 'Test input'], ['Test input', 'Brand · AccelPro'],
+    ...INBOXES.map(([label]) => [`Brand · ${label}`, 'Build run']),
     ...tail.edges,
   ];
-  emit(W, 'wf_feed_support_inbox · Enquiry emails to AG-15 Support Desk (00_Core)', nodes, edges, ['New email · AccelPro', 'Run test'],
-    'US-15 support replies drafted for approval, sent only as Gmail drafts in the same thread; US-06 per-brand Gmail trigger');
+  emit(W, 'wf_feed_support_inbox · Enquiry emails to AG-15 Support Desk (00_Core)', nodes, edges, [...INBOXES.map(([l]) => `New email · ${l}`), 'Run test'],
+    'US-15 support replies drafted for approval, then sent from the brand mailbox; US-06 one inbox per brand (Hostinger IMAP)');
 }
 
 // wf_act_newsletter: approved AG-08 newsletter → Brevo draft campaign (never sent from n8n)

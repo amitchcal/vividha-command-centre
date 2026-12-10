@@ -54,31 +54,37 @@ t('CEO bot: second tap on a decided item explains why nothing changed', () => {
   const [{ json }] = run('wf_core_ceo_bot', 'decided', { statusCode: 400, body: { message: `Item ${ID} is not waiting for a decision` } }, { 'Parse update': parsed });
   assert.equal(json.ok, false); assert.match(json.text, /Not changed: Item .* not waiting/);
 });
-t('Email draft: preflight needs a recipient', () => {
-  const [{ json }] = run('wf_act_email_draft', 'preflight', {}, { 'Check claim': { item: { channel: 'email', type: 'reply', meta: {}, title: 'Re: x', body: 'b', brand_id: 'accelpro' } } });
+t('Email send: preflight needs a recipient', () => {
+  const [{ json }] = run('wf_act_email_send', 'preflight', {}, { 'Check claim': { item: { channel: 'email', type: 'reply', meta: {}, title: 'Re: x', body: 'b', brand_id: 'accelpro' } } });
   assert.equal(json.ok, false); assert.match(json.error, /to_email/);
 });
-t('Email draft: preflight passes a good item', () => {
-  const [{ json }] = run('wf_act_email_draft', 'preflight', {}, { 'Check claim': { item: { channel: 'email', type: 'outreach_email', meta: { to_email: 'a@b.co' }, title: 'Hi', body: 'b', brand_id: 'accelpro' } } });
+t('Email send: preflight passes a good item', () => {
+  const [{ json }] = run('wf_act_email_send', 'preflight', {}, { 'Check claim': { item: { channel: 'email', type: 'outreach_email', meta: { to_email: 'a@b.co' }, title: 'Hi', body: 'b', brand_id: 'accelpro' } } });
   assert.equal(json.ok, true); assert.equal(json.to, 'a@b.co');
 });
-t('Email draft: Gmail error surfaced', () => {
-  const [{ json }] = run('wf_act_email_draft', 'draft_result', { error: { message: 'Insufficient Permission' } });
-  assert.equal(json.ok, false); assert.match(json.error, /Gmail: Insufficient Permission/);
+t('Email send: mail server error surfaced', () => {
+  const [{ json }] = run('wf_act_email_send', 'send_result', { error: { message: 'Invalid login: 535 Authentication failed' } });
+  assert.equal(json.ok, false); assert.match(json.error, /Mail server: Invalid login/);
 });
-t('CEO bot: approved newsletter goes to Brevo, reply to Gmail', () => {
+t('Email send: accepted message gives its id', () => {
+  const [{ json }] = run('wf_act_email_send', 'send_result', { messageId: '<abc@accelpro.academy>', accepted: ['a@b.co'], rejected: [] });
+  assert.equal(json.ok, true); assert.equal(json.post_id, '<abc@accelpro.academy>');
+});
+t('CEO bot: approved newsletter goes to Brevo, reply to the mailbox', () => {
   const dec = (type) => run('wf_core_ceo_bot', 'decided', { statusCode: 200, body: { id: ID, status: 'scheduled', channel: 'email', type, brand_id: 'accelpro' } },
     { 'Parse update': { callback_id: 'c', chat_id: 1, message_id: 2, original_text: 'card' } })[0].json;
   assert.equal(dec('newsletter').needs_draft, true);
   const url = (type) => run('wf_core_ceo_bot', 'draft_request', {}, { Decided: { item: { id: ID, brand_id: 'accelpro', type, agent_id: 'AG-08' } } })[0].json.url;
-  assert.match(url('newsletter'), /\/webhook\/act-newsletter$/); assert.match(url('reply'), /\/webhook\/act-email-draft$/);
+  assert.match(url('newsletter'), /\/webhook\/act-newsletter$/); assert.match(url('reply'), /\/webhook\/act-email-send$/);
 });
 t('CEO bot: accelsmith alias runs the consulting brand', () => {
   const [{ json }] = run('wf_core_ceo_bot', 'parse_update', { message: { chat: { id: 8697543681 }, text: '/run AccelSmith AG-02 one post on process automation' } });
   assert.equal(json.action, 'run'); assert.equal(json.brand_id, 'consulting');
 });
-t('Email draft: reply keeps its Gmail thread', () => {
-  const [{ json }] = run('wf_act_email_draft', 'preflight', {}, { 'Check claim': { item: { channel: 'email', type: 'reply', meta: { to_email: 'a@b.co', thread_id: 'th1' }, title: 'Re: x', body: 'b', brand_id: 'accelpro' } } });
-  assert.equal(json.thread_id, 'th1');
+t('Email send: brand mailbox, BCC copy, Re: subject, HTML', () => {
+  const [{ json }] = run('wf_act_email_send', 'preflight', {}, { 'Check claim': { item: { channel: 'email', type: 'reply',
+    meta: { to_email: 'a@b.co', original_subject: 'Course fees' }, title: 'Your question', body: 'Hi **Priya**,\n\n- one\n- two', brand_id: 'consulting' } } });
+  assert.equal(json.ok, true); assert.equal(json.from, '"AccelSmith" <info@accelsmith.com>'); assert.equal(json.bcc, 'info@accelsmith.com');
+  assert.equal(json.subject, 'Re: Course fees'); assert.match(json.html, /<strong>Priya<\/strong>/); assert.match(json.html, /<li>one<\/li>/);
 });
 console.log(`\n${n} unit checks passed`);

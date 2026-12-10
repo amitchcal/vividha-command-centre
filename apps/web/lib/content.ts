@@ -12,14 +12,14 @@ export const PUBLISHER: Record<Channel, { agent: string; path: string; live: boo
   instagram: { agent: "AG-06", path: "ag-06", live: true },
   linkedin: { agent: "AG-07", path: "ag-07", live: false },
   linkedin_personal: { agent: "AG-07", path: "ag-07", live: false },
-  // Outreach, support and lead replies become Gmail drafts (never sent automatically); newsletters: see publisherFor.
-  email: { agent: "Email drafts", path: "act-email-draft", live: true },
+  // Outreach emails and support replies are sent from the brand mailbox once approved; newsletters: see publisherFor.
+  email: { agent: "Brand mailbox (sends on approval)", path: "act-email-send", live: true },
   // Live as soon as they are approved: no platform to publish to.
   web: { agent: "Landing page (live on approval)", path: "", live: false },
   internal: { agent: "CEO only (no publishing)", path: "", live: false },
 };
 
-// Newsletters go to Brevo as a draft campaign (never sent automatically); other emails become Gmail drafts.
+// Newsletters go to Brevo as a draft campaign (never sent automatically); other emails are sent from the brand mailbox.
 export const NEWSLETTER_PUBLISHER = { agent: "Brevo newsletter (draft campaign)", path: "act-newsletter", live: true };
 export function publisherFor(channel: string, type?: string | null) {
   if (channel === "email" && type === "newsletter") return NEWSLETTER_PUBLISHER;

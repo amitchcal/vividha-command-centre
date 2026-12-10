@@ -17,7 +17,7 @@ function prepare(dir, file) {
     .replaceAll('https://api.brevo.com/v3', `${MOCK}/brevo/v3`);
   const wf = JSON.parse(text);
   wf.id = 'agTestWf';
-  const ids = { supabaseApi: 'credSb', facebookGraphApi: 'credMeta', httpHeaderAuth: 'credHdr', youTubeOAuth2Api: 'credYt', telegramApi: 'credTg', gmailOAuth2: 'credGmail' };
+  const ids = { supabaseApi: 'credSb', facebookGraphApi: 'credMeta', httpHeaderAuth: 'credHdr', youTubeOAuth2Api: 'credYt', telegramApi: 'credTg', imap: 'credImap', smtp: 'credSmtp' };
   for (const n of wf.nodes) {
     if (n.name === 'Config') {
       n.parameters.jsCode = n.parameters.jsCode
@@ -44,8 +44,8 @@ function prepare(dir, file) {
     { id: 'credHdr', name: 'Core · Command Centre secret', type: 'httpHeaderAuth', data: { name: 'x-cc-secret', value: 'test' } },
     { id: 'credAnth', name: 'Core · Anthropic', type: 'httpHeaderAuth', data: { name: 'x-api-key', value: 'ANTHROPIC_KEY' } },
     { id: 'credBrevo', name: 'Core · Brevo', type: 'httpHeaderAuth', data: { name: 'api-key', value: 'BREVO_KEY' } },
-    { id: 'credGmail', name: 'AccelPro · Gmail', type: 'gmailOAuth2',
-      data: { clientId: 'cid', clientSecret: 'csecret', oauthTokenData: { access_token: 'G_TOKEN', token_type: 'Bearer', refresh_token: 'r', expires_in: 3599 } } },
+    { id: 'credImap', name: 'AccelPro · Inbox', type: 'imap', data: { user: 'u', password: 'p', host: '127.0.0.1', port: 9993, secure: true } },
+    { id: 'credSmtp', name: 'AccelPro · Send', type: 'smtp', data: { user: 'u', password: 'p', host: '127.0.0.1', port: 2525, secure: false } },
     { id: 'credTg', name: 'Core · Telegram CEO bot', type: 'telegramApi', data: { accessToken: 'TGTOKEN', baseUrl: MOCK } },
     { id: 'credYt', name: 'AccelPro · YouTube', type: 'youTubeOAuth2Api',
       data: { clientId: 'cid', clientSecret: 'csecret', oauthTokenData: { access_token: 'YT_TOKEN', token_type: 'Bearer', refresh_token: 'r', expires_in: 3599 } } },
@@ -57,8 +57,9 @@ function runScenario(scenario) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const WF = [['yt', 'wf_pub_youtube'], ['run', 'wf_agent_runner'], ['feed_weekly', 'wf_feed_weekly_report'], ['feed_comp', 'wf_feed_competitors'],
-    ['feed_inbox', 'wf_feed_support_inbox'], ['nl_', 'wf_act_newsletter']];
+    ['feed_inbox', 'wf_feed_support_inbox'], ['nl_', 'wf_act_newsletter'], ['mail', 'wf_act_email_send']];
   process.env.SCENARIO_NOW = scenario;
+  if (scenario.startsWith('mail')) writeFileSync('/tmp/smtp-sink.jsonl', '');   // the SMTP sink (test/README) appends here
   prepare(dir, (WF.find(([p]) => scenario.startsWith(p)) || [null, 'wf_pub_meta'])[1]);
   const env = { ...process.env, N8N_USER_FOLDER: dir, N8N_ENCRYPTION_KEY: 'e2e-test-key-0123456789', N8N_DIAGNOSTICS_ENABLED: 'false',
     DB_SQLITE_POOL_SIZE: '1', N8N_RUNNERS_ENABLED: 'true', N8N_LOG_LEVEL: 'warn' };
@@ -203,6 +204,20 @@ const checks = {
   nl_no_settings: (c) => [
     ['No Brevo call', has(c, 'POST /brevo/v3/emailCampaigns').length === 0],
     ['finish_publish failed naming the missing settings', finish(c)?.p_ok === false && /sender_email/.test(finish(c)?.p_error || '') && /list_ids/.test(finish(c)?.p_error || '')],
+  ],
+  mail_ok: (c) => {
+    const sent = (() => { try { return readFileSync('/tmp/smtp-sink.jsonl', 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } })();
+    const m = sent[sent.length - 1] || {};
+    return [
+      ['One email sent from the AccelPro mailbox', sent.length === 1 && /info@accelpro\.academy/.test(m.from) && /AccelPro Academy/.test(m.from)],
+      ['To the customer, BCC copy to the mailbox, Re: subject', m.to === 'priya.manager@example.com' && m.bcc?.includes('info@accelpro.academy') && m.subject === 'Re: Course fees'],
+      ['HTML and text parts, no n8n attribution', /<strong>No coding background is needed\.<\/strong>/.test(m.html || '') && /No coding background/.test(m.text || '') && !/n8n/.test((m.html || '') + (m.text || ''))],
+      ['finish_publish ok with the message id', finish(c)?.p_ok === true && /@/.test(finish(c)?.p_post_id || '')],
+    ];
+  },
+  mail_no_to: (c) => [
+    ['Nothing sent without a recipient', (() => { try { return readFileSync('/tmp/smtp-sink.jsonl', 'utf8').trim() === ''; } catch { return true; } })()],
+    ['finish_publish failed naming to_email', finish(c)?.p_ok === false && /to_email/.test(finish(c)?.p_error || '')],
   ],
   not_claimable: (c) => [
     ['No Meta call and no finish_publish', c.every((x) => !x.key.includes('/v26.0/')) && !finish(c)],

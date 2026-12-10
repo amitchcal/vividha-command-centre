@@ -21,6 +21,9 @@ const cards = items.map((it) => {
     warn ? `\n${warn}` : '',
     `\n<a href="${cfg.cc_url}/content/${it.id}">Open in Command Centre</a>`,
   ].filter(Boolean).join('\n');
-  return { json: { ok: true, id: it.id, chat_id: cfg.ceo_chat_id, text: cut(text, 4000) } };
+  // The Approve button says what will happen next.
+  const approve_label = it.channel === 'email' && ['outreach_email', 'reply'].includes(it.type) ? '✅ Approve & send'
+    : it.channel === 'email' && it.type === 'newsletter' ? '✅ Approve → Brevo draft' : '✅ Approve';
+  return { json: { ok: true, id: it.id, chat_id: cfg.ceo_chat_id, text: cut(text, 4000), approve_label } };
 });
 return cards.length ? cards : [{ json: { ok: false, error: 'Insert returned no rows' } }];
