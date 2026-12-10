@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.7.0 – Divisions and one pending-actions inbox (10 Dec 2026)
+
+### Added
+- Divisions: Sales, Marketing, Support, Operations, HR, Admin, Finance (`divisions` table; `agents.division_id`).
+  Marketing is live; Sales (AG-09, AG-14) and Support (AG-15) are starting; the rest are placeholders with their planned capabilities. US-21.
+- Sidebar grouped by division; division overview pages at `/d/<division>`; division cards on Home.
+- Pending actions (`/pending` and on Home): every brand and division, oldest first, with division, brand, agent, requested time (IST) and age.
+  Approve or Reject in place, with a 10-second undo and an optional reject reason. Failed publishes link to retry. US-22.
+- Approving an email in the web app now follows through like Telegram: one-to-one emails are sent from the brand mailbox, newsletters become Brevo drafts.
+
+### Changed
+- The app is now "Vividha Command Centre"; the Agents page groups the team by division.
+- AccelPro competitors (5 programmes) saved to the brand profile for the weekly competitor brief.
+
+## 0.6.1 – Hostinger mail (10 Dec 2026)
+
+### Changed
+- `wf_act_email_send` replaces the Gmail draft workflow: approved emails are sent from the brand's Hostinger mailbox (SMTP) with a BCC copy.
+- `wf_feed_support_inbox` reads the AccelPro and AccelSmith inboxes over IMAP and leaves their unread state untouched.
+- Runner: no `temperature` for current Claude models; CEO bot accepts `accelsmith`; Approve buttons say what will happen.
+
 ## 0.6.0 – Feeders: the team works on its own schedule (10 Dec 2026)
 
 ### Added

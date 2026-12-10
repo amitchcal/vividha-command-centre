@@ -2,7 +2,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Vividha · Marketing Command Centre",
+  title: "Vividha · Command Centre",
   description: "CEO Command Centre for Vividha's AI marketing department",
   icons: { icon: "/favicon.svg" },
   robots: { index: false, follow: false },

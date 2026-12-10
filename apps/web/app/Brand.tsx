@@ -4,7 +4,7 @@ const BRANDS = {
   affiqube: { logo: "/brands/affiqube/logo-mark.svg", first: "Affi", second: "qube" },
 } as const;
 
-export default function Brand({ brand = "accelpro", sub = "Marketing Command Centre" }: { brand?: keyof typeof BRANDS; sub?: string }) {
+export default function Brand({ brand = "accelpro", sub = "Command Centre" }: { brand?: keyof typeof BRANDS; sub?: string }) {
   const b = BRANDS[brand];
   return (
     <a className="brand" href="/" aria-label="Command Centre home">

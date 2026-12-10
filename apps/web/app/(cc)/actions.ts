@@ -109,6 +109,35 @@ export async function setStatus(f: FormData) {
 
 // Approve = ready to publish ("scheduled"); internal briefs and landing pages go live at once. US-03.
 // decide_item writes the status, the approval row and the audit row in one transaction.
+// After an approval: emails go straight to their action (send from the brand mailbox, or a Brevo draft),
+// the same as approving on Telegram. Other channels wait for "Publish now" or their schedule.
+async function followThrough(item: { id: string; brand_id: string; channel: string; type: string; agent_id?: string | null }) {
+  if (item.channel !== "email" || !["outreach_email", "reply", "newsletter"].includes(item.type)) return null;
+  const pub = publisherFor(item.channel, item.type);
+  if (!pub?.live) return null;
+  const r = await callAgent(pub.path, { brand_id: item.brand_id, content_item_id: item.id, agent_id: item.agent_id ?? undefined });
+  await audit(item.brand_id, "publish_requested", "content_item", item.id, { agent: pub.agent, ok: r.ok, note: r.note, via: "approval" });
+  return r;
+}
+
+// Pending-actions panel (US-22): approve or reject any brand's item without opening it. Called from the client after the undo window.
+export async function quickDecide(id: string, decision: "approved" | "rejected", reason?: string): Promise<{ ok: boolean; msg: string }> {
+  if (!(await isSignedIn())) return { ok: false, msg: "Signed out. Sign in again." };
+  if (!UUID.test(id) || !["approved", "rejected"].includes(decision)) return { ok: false, msg: "Bad request" };
+  const { data: item } = await db().from("content_items").select("id,brand_id,channel,type,agent_id").eq("id", id).maybeSingle();
+  if (!item) return { ok: false, msg: "Item not found" };
+  const why = (reason ?? "").trim().slice(0, 1000) || (decision === "rejected" ? "Rejected from the dashboard" : null);
+  const { data, error } = await db().rpc("decide_item", { p_item: id, p_decision: decision, p_via: "web", p_reason: why });
+  if (error || !data) return { ok: false, msg: error?.message || "Already decided" };
+  let msg = decision === "rejected" ? "Rejected" : (data as { status: string }).status === "published" ? "Approved: live now" : "Approved";
+  if (decision === "approved") {
+    const r = await followThrough(item);
+    if (r) msg = r.ok ? (item.type === "newsletter" ? "Approved: Brevo draft on its way" : "Approved: sending now") : `Approved, but: ${r.note}`;
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, msg };
+}
+
 export async function decide(f: FormData) {
   const brand = await guard();
   const id = s(f, "id");
@@ -121,6 +150,11 @@ export async function decide(f: FormData) {
   const { data, error } = await db().rpc("decide_item", { p_item: id, p_decision: decision, p_via: "web", p_reason: reason });
   if (error || !data) return back(`/content/${id}`, error?.message || "This post is not waiting for a decision", "err");
   const st = (data as { status: string }).status;
+  if (decision === "approved") {
+    const { data: item } = await db().from("content_items").select("id,brand_id,channel,type,agent_id").eq("id", id).maybeSingle();
+    const r = item ? await followThrough(item) : null;
+    if (r) return back(`/content/${id}`, r.ok ? (item!.type === "newsletter" ? "Approved: Brevo draft on its way" : "Approved: sending now") : `Approved, but: ${r.note}`, r.ok ? "ok" : "err");
+  }
   back(`/content/${id}`, decision === "rejected" ? "Rejected" : st === "published" ? "Approved: live now" : "Approved: ready to publish");
 }
 

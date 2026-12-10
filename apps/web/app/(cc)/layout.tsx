@@ -1,9 +1,11 @@
-// Command Centre shell: sign-in gate, sidebar, brand switcher. Every page under (cc) renders inside it.
+// Command Centre shell: sign-in gate, sidebar (divisions), brand switcher. Every page under (cc) renders inside it.
 import { redirect } from "next/navigation";
 import { isSignedIn } from "@/lib/auth";
 import { currentBrand, listBrands, type BrandRow } from "@/lib/brand";
 import Brand from "../Brand";
-import Nav from "./Nav";
+import Nav, { type NavDivision } from "./Nav";
+import { db } from "@/lib/db";
+import { listDivisions } from "@/lib/divisions";
 import { switchBrand } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +15,14 @@ export default async function CcLayout({ children }: { children: React.ReactNode
   const brand = await currentBrand();
   let brands: BrandRow[] = [];
   let dbError = "";
-  try { brands = await listBrands(); } catch (e) { dbError = e instanceof Error ? e.message : String(e); }
+  let divisions: NavDivision[] = [];
+  let pending = 0;
+  try {
+    [brands, divisions] = await Promise.all([listBrands(), listDivisions()]);
+    // Pending actions across every brand and division: approvals waiting + failed publishes (US-22).
+    const { count } = await db().from("content_items").select("id", { count: "exact", head: true }).in("status", ["needs_approval", "failed"]);
+    pending = count ?? 0;
+  } catch (e) { dbError = e instanceof Error ? e.message : String(e); }
 
   return (
     <div className="cc">
@@ -27,7 +36,7 @@ export default async function CcLayout({ children }: { children: React.ReactNode
           </label>
           <button className="btn small-btn" type="submit">Switch</button>
         </form>
-        <Nav />
+        <Nav divisions={divisions} pending={pending} />
         <form action="/api/logout" method="POST" className="side-foot"><button className="btn ghost">Sign out</button></form>
       </aside>
       <main className="main">

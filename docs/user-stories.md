@@ -23,6 +23,8 @@ Source: build prompt section 8. Persona: CEO (Amit). MoSCoW priority. Every file
 | US-18 | Must | As CEO, I get a weekly marketing report every Monday without asking. | 1. Numbers come from the database only (current vs previous 7 days). 2. AG-11 writes the report; it arrives for approval. 3. A failed or skipped run is logged as an event. | 2 |
 | US-19 | Should | As CEO, I get a weekly competitor brief built from the competitors' own pages. | 1. Competitors are listed in the brand profile. 2. Every claim cites its URL. 3. Unreadable pages are named, not guessed. | 2 |
 | US-20 | Should | As CEO, an approved newsletter waits in Brevo as a draft campaign for me to send. | 1. Subject, preheader, HTML and unsubscribe link filled. 2. Sent only by me in Brevo. 3. Missing sender or list is reported clearly. | 2 |
+| US-21 | Must | As CEO, I see the company by division (Sales, Marketing, Support, Operations, HR, Admin, Finance) so I know what each covers and what is coming. | 1. Sidebar groups pages by division. 2. Each division has an overview with its agents, latest work and planned capabilities. 3. Planned divisions are clearly marked. | 2 |
+| US-22 | Must | As CEO, I act on everything waiting for me from one inbox, without opening each item. | 1. All brands and divisions, oldest first, with division, brand, agent, requested time and age. 2. Approve and Reject in the row, with a 10-second undo and an optional reason. 3. Approving an email sends it (or makes the Brevo draft) exactly as on Telegram. | 3 |
 | US-11 | Won't (v1) | Paid ads, multi-user teams, client workspaces. | Out of scope; schema keeps `app_users.role` ready. | – |
 
 ## Non-functional requirements
