@@ -2,7 +2,7 @@
 // Request: { brand_id, agent_id, work_order_id?, command|task, payload? }. Stories: US-01, US-02, US-06.
 const SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
-const COMMAND_CENTRE_URL = 'https://PASTE-COMMAND-CENTRE-DOMAIN';   // used for "open in Command Centre" links
+const COMMAND_CENTRE_URL = 'https://vividha-command-centre.vercel.app';   // used for "open in Command Centre" links
 const CEO_CHAT_ID = '8697543681';                                    // Telegram chat that approves items
 const FALLBACK_MODEL = 'claude-sonnet-5-5';
 

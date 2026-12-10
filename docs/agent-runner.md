@@ -78,8 +78,10 @@ Insert a new row with a new `version` and set the old row's `active` to false. E
 | `Core · Telegram CEO bot` | Telegram API | token of the CEO bot from @BotFather |
 | `AccelPro · Gmail` | Gmail OAuth2 | the brand's Gmail account |
 
-Then: import `wf_agent_runner.json`, `wf_core_ceo_bot.json`, `wf_act_email_draft.json`; replace the placeholders
-`PASTE-N8N-DOMAIN` (CEO bot) and `PASTE-COMMAND-CENTRE-DOMAIN` (Runner Config); check `CEO_CHAT_ID`; publish all three.
+Then: import `wf_core_health.json`, `wf_agent_runner.json`, `wf_core_ceo_bot.json`, `wf_act_email_draft.json` into 00_Core
+(Import from URL with the raw GitHub link works). Addresses are set for n8n at
+`radiant-snapdragon-793869.hostingersite.com` and the Command Centre at `vividha-command-centre.vercel.app`;
+change them in the Runner and CEO bot code nodes if either moves. Check `CEO_CHAT_ID`; publish all four.
 Use a **new** bot for the CEO bot: one Telegram trigger per bot.
 
 ## Safety
