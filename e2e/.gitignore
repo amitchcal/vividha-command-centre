@@ -1,0 +1,5 @@
+node_modules/
+report/
+screens/
+test-results/
+state.json

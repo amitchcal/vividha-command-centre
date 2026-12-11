@@ -1,0 +1,32 @@
+# End-to-end tests of the live Command Centre (US-26). Start from Actions › E2E › Run workflow, or by `gh workflow run e2e.yml`.
+name: E2E
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Command Centre URL"
+        default: "https://vividha-command-centre.vercel.app"
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: e2e } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: mkdir -p screens && npx playwright test
+        env:
+          CC_URL: ${{ inputs.url }}
+          CC_PASSWORD: ${{ secrets.CC_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-results
+          path: |
+            e2e/report
+            e2e/screens
+            e2e/test-results
+          retention-days: 14

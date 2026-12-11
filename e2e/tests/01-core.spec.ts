@@ -1,0 +1,46 @@
+// Core unit: every page opens cleanly, every module is on, and a full-page screenshot is kept for the UX review.
+import { expect, test } from "@playwright/test";
+import { openClean, shot, switchUnit } from "./helpers";
+
+const PAGES: [string, string][] = [
+  ["/", "home"], ["/pending", "pending"], ["/content", "content"], ["/content/new", "new-post"],
+  ["/media", "media"], ["/channels", "channels"], ["/competitors", "competitors"], ["/agents", "agents"],
+  ["/activity", "activity"], ["/health", "health"],
+  ["/d/marketing", "division-marketing"], ["/d/sales", "division-sales"], ["/d/support", "division-support"], ["/d/finance", "division-finance"],
+];
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await switchUnit(page, /Core/);
+  await page.close();
+});
+
+test("unit switcher lists the core first, then the child units", async ({ page }) => {
+  await page.goto("/");
+  const options = page.locator('form.brand-switch select[name="brand"] option');
+  await expect(options.first()).toContainText("Vividha Enterprise · Core");
+  const texts = await options.allTextContents();
+  for (const t of ["AccelSmith", "Affiqube"]) expect(texts.some((x) => x.includes(t)), `${t} in the switcher`).toBe(true);
+  await expect(page.locator(".unit-kind")).toContainText("Core");
+});
+
+test("core: no module is marked Next phase", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("nav.nav .t-next")).toHaveCount(0);
+  for (const m of ["Content", "New post", "Media", "Channels", "Competitors", "Agents", "Activity", "Health"]) {
+    await expect(page.locator("nav.nav a", { hasText: new RegExp(`^${m}`) }).first()).toBeVisible();
+  }
+});
+
+for (const [path, name] of PAGES) {
+  test(`core page opens cleanly: ${path}`, async ({ page }) => {
+    await openClean(page, path);
+    await shot(page, `core-${name}`);
+  });
+}
+
+test("competitors page shows the tracked list", async ({ page }) => {
+  await openClean(page, "/competitors");
+  await expect(page.locator(".comp-row input[name^='url_']").first()).toHaveValue(/^https?:\/\//);
+  await expect(page.getByText(/tracked/)).toBeVisible();
+});
