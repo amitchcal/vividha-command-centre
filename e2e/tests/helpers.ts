@@ -16,7 +16,11 @@ export async function switchUnit(page: Page, label: RegExp) {
   await page.goto("/");
   const select = page.locator('form.brand-switch select[name="brand"]');
   const value = await select.locator("option", { hasText: label }).first().getAttribute("value");
-  await select.selectOption(value!);          // switches on change, no button
+  // Switches on change (server action POST); wait for it before checking, or a reload can beat the cookie.
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && r.status() < 400, { timeout: 20_000 }),
+    select.selectOption(value!),
+  ]);
   await expect(page.locator('form.brand-switch select[name="brand"]')).toHaveValue(value!);
   await page.reload();                         // the choice must survive a reload (cookie)
   await expect(page.locator('form.brand-switch select[name="brand"]')).toHaveValue(value!);
