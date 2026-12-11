@@ -1,9 +1,12 @@
 // Everything that happened for the active brand: CEO actions (audit log) and agent events.
+import { gate } from "@/lib/gate";
 import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { Title, ist } from "../ui";
 
 export default async function ActivityPage() {
+  const off = await gate("activity");
+  if (off) return off;
   const brand = await currentBrand();
   const [audit, events] = await Promise.all([
     db().from("audit_log").select("id,actor,action,entity,entity_id,details,created_at").eq("brand_id", brand).order("created_at", { ascending: false }).limit(100),

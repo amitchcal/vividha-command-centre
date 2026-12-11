@@ -1,9 +1,10 @@
 // Pending actions across every brand and division (US-22): drafts waiting for approval, and failed publishes.
 import { db } from "./db";
 import { agentDivisions, listDivisions } from "./divisions";
+import { canSeeBrand, canSeeDivision, currentUser } from "./session";
 
 export type PendingRow = {
-  id: string; kind: "approval" | "failed";
+  id: string; division_id: string; kind: "approval" | "failed";
   division: string; brand: string; agent: string;
   what: string; preview: string; channel: string; type: string;
   requested_at: string; error: string | null;
@@ -23,8 +24,9 @@ export async function loadPending(limit = 50): Promise<PendingRow[]> {
   const agentName = Object.fromEntries((agents ?? []).map((a) => [a.id, a.name]));
   const firstLine = (s: string | null) => (s || "").split("\n").map((l) => l.trim()).find(Boolean)?.slice(0, 140) ?? "";
 
-  return (items ?? []).map((i) => ({
-    id: i.id,
+  const user = await currentUser();
+  return (items ?? []).filter((i) => canSeeBrand(user, i.brand_id) && canSeeDivision(user, agentDiv[i.agent_id ?? ""] ?? "marketing")).map((i) => ({
+    id: i.id, division_id: agentDiv[i.agent_id ?? ""] ?? "marketing",
     kind: i.status === "failed" ? "failed" : "approval",
     division: divName[agentDiv[i.agent_id ?? ""] ?? "marketing"] ?? "Marketing",   // manual posts belong to Marketing
     brand: brandName[i.brand_id] ?? i.brand_id,

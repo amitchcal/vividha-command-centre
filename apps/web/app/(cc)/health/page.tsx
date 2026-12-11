@@ -1,4 +1,5 @@
 // Phase 0 demo page: every dependency green, plus channel status per brand (US-05, US-06).
+import { gate } from "@/lib/gate";
 import { db } from "@/lib/db";
 import HealthBoard from "./HealthBoard";
 
@@ -20,6 +21,8 @@ async function loadChannels(): Promise<{ channels: Channel[]; brands: { id: stri
 }
 
 export default async function HealthPage() {
+  const off = await gate("health");
+  if (off) return off;
   const { brands, channels, error } = await loadChannels();
   return (
     <>

@@ -1,4 +1,5 @@
 // Competitor list per brand, read by the AG-13 competitor brief (US-23). Edit, pause, add or remove rows; save writes the whole list.
+import { gate } from "@/lib/gate";
 import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { saveCompetitors } from "../actions";
@@ -15,6 +16,8 @@ function normalise(raw: unknown): Competitor[] {
 }
 
 export default async function CompetitorsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+  const off = await gate("competitors");
+  if (off) return off;
   const sp = await searchParams;
   const brand = await currentBrand();
   const { data, error } = await db().from("brand_profiles").select("competitors,updated_at").eq("brand_id", brand).maybeSingle();

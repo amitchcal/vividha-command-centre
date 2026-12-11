@@ -1,4 +1,5 @@
 // Channel set-up per brand: account IDs, n8n credential, status, daily limit, auto-publish (US-05, US-10).
+import { gate } from "@/lib/gate";
 import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { saveChannel } from "../actions";
@@ -24,6 +25,8 @@ const DEFAULT_CRED: Record<string, string> = {
 };
 
 export default async function ChannelsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+  const off = await gate("channels");
+  if (off) return off;
   const sp = await searchParams;
   const brand = await currentBrand();
   const { data, error } = await db().from("channels").select("*").eq("brand_id", brand);

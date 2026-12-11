@@ -1,4 +1,5 @@
 // The agents: what each does, its n8n webhook, build state, last run, on/off; plus "Run an agent". US-01.
+import { gate } from "@/lib/gate";
 import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { cfg } from "@/lib/config";
@@ -11,6 +12,8 @@ const BUILT = new Set(["AG-05", "AG-06"]);
 const built = (a: { id: string; webhook_path: string }) => BUILT.has(a.id) || a.webhook_path === "ag-run";
 
 export default async function AgentsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; agent?: string }> }) {
+  const off = await gate("agents");
+  if (off) return off;
   const sp = await searchParams;
   const brand = await currentBrand();
   const [agents, runs, divisions] = await Promise.all([

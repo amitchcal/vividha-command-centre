@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 · in progress
+- **Core unit (US-24):** "Vividha Enterprise · Core (all modules)" runs on AccelPro's live setup; AccelSmith and Affiqube are child units. Switched-off modules show as "Next phase" in the sidebar and on the page.
+- **Role model (US-25):** CEO sees and approves everything; department heads (logins later) only their department. Checks wired into the sidebar, Pending actions and approvals.
+- Vividha wordmark in the sidebar; "Business unit" switcher.
+
 ## 0.7.1 · 11 Dec 2026
 - **Competitors page (US-23):** Marketing › Competitors lets you add, pause, edit and remove each brand's tracked competitors (name, public link, tier, note). Saves are audited.
 - **Competitor feeder:** skips paused rows, tracks up to 8, passes tier and note to AG-13. Re-import `wf_feed_competitors`.

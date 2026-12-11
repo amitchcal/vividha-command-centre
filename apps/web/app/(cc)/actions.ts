@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { isSignedIn } from "@/lib/auth";
 import { BRAND_COOKIE, currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
+import { agentDivisions } from "@/lib/divisions";
+import { canApproveDivision, currentUser } from "@/lib/session";
 import { callAgent, CHANNELS, PUBLISHABLE, publisherFor, TYPES, type Channel } from "@/lib/publish";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,6 +20,12 @@ async function guard() {
 
 async function audit(brand: string, action: string, entity: string, entityId: string | null, details: Record<string, unknown> = {}) {
   await db().from("audit_log").insert({ brand_id: brand, actor: "ceo", action, entity, entity_id: entityId, details });
+}
+
+// Role check (US-25): the CEO approves everything; a department head only their own department. Manual posts belong to Marketing.
+async function mayApprove(agentId: string | null) {
+  const div = agentId ? (await agentDivisions())[agentId] ?? "marketing" : "marketing";
+  return canApproveDivision(await currentUser(), div);
 }
 
 const back = (path: string, msg: string, kind: "ok" | "err" = "ok"): never =>
@@ -126,6 +134,7 @@ export async function quickDecide(id: string, decision: "approved" | "rejected",
   if (!UUID.test(id) || !["approved", "rejected"].includes(decision)) return { ok: false, msg: "Bad request" };
   const { data: item } = await db().from("content_items").select("id,brand_id,channel,type,agent_id").eq("id", id).maybeSingle();
   if (!item) return { ok: false, msg: "Item not found" };
+  if (!(await mayApprove(item.agent_id))) return { ok: false, msg: "Only the head of this department or the CEO can decide this" };
   const why = (reason ?? "").trim().slice(0, 1000) || (decision === "rejected" ? "Rejected from the dashboard" : null);
   const { data, error } = await db().rpc("decide_item", { p_item: id, p_decision: decision, p_via: "web", p_reason: why });
   if (error || !data) return { ok: false, msg: error?.message || "Already decided" };
@@ -145,8 +154,9 @@ export async function decide(f: FormData) {
   const reason = s(f, "reason").slice(0, 1000) || null;
   if (!UUID.test(id) || !["approved", "rejected"].includes(decision)) return back("/content", "Bad request", "err");
   if (decision === "rejected" && !reason) return back(`/content/${id}`, "Give a short reason for rejecting", "err");
-  const { data: own } = await db().from("content_items").select("id").eq("id", id).eq("brand_id", brand).maybeSingle();
+  const { data: own } = await db().from("content_items").select("id,agent_id").eq("id", id).eq("brand_id", brand).maybeSingle();
   if (!own) return back("/content", "Post not found for this brand", "err");
+  if (!(await mayApprove(own.agent_id))) return back(`/content/${id}`, "Only the head of this department or the CEO can decide this", "err");
   const { data, error } = await db().rpc("decide_item", { p_item: id, p_decision: decision, p_via: "web", p_reason: reason });
   if (error || !data) return back(`/content/${id}`, error?.message || "This post is not waiting for a decision", "err");
   const st = (data as { status: string }).status;

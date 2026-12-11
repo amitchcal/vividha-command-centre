@@ -1,4 +1,5 @@
 // Media library for the active brand. Uploads go straight to Supabase Storage (public bucket "media").
+import { gate } from "@/lib/gate";
 import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
 import Uploader from "../Uploader";
@@ -6,6 +7,8 @@ import { Title, ist } from "../ui";
 import CopyButton from "./CopyButton";
 
 export default async function MediaPage() {
+  const off = await gate("media");
+  if (off) return off;
   const brand = await currentBrand();
   const { data, error } = await db().from("media_assets").select("id,kind,url,mime,bytes,storage_path,created_at")
     .eq("brand_id", brand).order("created_at", { ascending: false }).limit(120);

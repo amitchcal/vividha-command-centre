@@ -1,4 +1,5 @@
 // Content queue with filters (US-03, US-04).
+import { gate } from "@/lib/gate";
 import Link from "next/link";
 import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
@@ -8,6 +9,8 @@ import { Flash, StatusPill, Title, ist } from "../ui";
 type SP = Promise<{ status?: string; channel?: string; ok?: string; err?: string }>;
 
 export default async function ContentPage({ searchParams }: { searchParams: SP }) {
+  const off = await gate("content");
+  if (off) return off;
   const sp = await searchParams;
   const brand = await currentBrand();
   let q = db().from("content_items").select("id,channel,type,title,body,status,scheduled_at,published_at,published_url,updated_at")

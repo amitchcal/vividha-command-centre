@@ -43,3 +43,15 @@ As the CEO, I want to add, pause, edit and remove the competitors each brand tra
 - **AC2** Saving replaces the list; empty rows are ignored; links must start with http(s); removed rows are deleted.
 - **AC3** The competitor feeder skips paused rows and reads up to 8 tracked rows, top to bottom; tier and note are passed to AG-13.
 - **AC4** Every save writes an audit row.
+
+## US-24 · Core unit and module switches per business unit
+As the CEO, I want one core unit with every module and child units that switch modules on per business line, so that I can demo the full product and roll it out unit by unit.
+- **AC1** The unit dropdown lists "Vividha Enterprise · Core (all modules)" first, then the child units by label.
+- **AC2** In a child unit, switched-off modules stay in the sidebar, greyed with a "Next phase" tag; opening one shows a Next-phase panel with what it does and the plan for that unit.
+- **AC3** The core never shows a switched-off module. Switches live in `brand_modules` (no row = on).
+
+## US-25 · Role model (provision)
+As the CEO, I want department heads to see and approve only their own department while I see and approve everything, so that larger clients can run the product per department.
+- **AC1** Roles: `ceo` (all divisions, all units, approve all) and `division_head` (own division only).
+- **AC2** The sidebar divisions, Pending actions and every approve/reject action check the role.
+- **AC3** Until real logins exist, the password gate signs in as the CEO; the sidebar shows the signed-in role.
