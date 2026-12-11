@@ -19,7 +19,7 @@ $input.all().forEach((res, i) => {
   const c = cfgs[src.brand_id];
   const text = toText(html).slice(0, c ? c.max_chars : 3500);
   if (text.length < 200) { b.failed.push(`${src.url} (page had almost no readable text)`); return; }
-  b.sources.push({ name: src.name, title: titleOf(html) || src.name, url: src.url, text });
+  b.sources.push({ name: src.name, title: titleOf(html) || src.name, url: src.url, ...(src.tier ? { tier: src.tier } : {}), ...(src.note ? { note: src.note } : {}), text });
 });
 
 const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);

@@ -1,7 +1,7 @@
 // Competitors · Config — weekly competitor pages → AG-13 (Competitive Intelligence) brief. Story: US-19.
-// Competitors live in brand_profiles.competitors: ["https://…"] or [{ "name": "…", "url": "https://…" }].
+// Competitors live in brand_profiles.competitors: ["https://…"] or [{ "name", "url", "tier", "note", "active" }], edited at /competitors.
 const BRANDS = ['accelpro'];
-const MAX_SOURCES = 6;          // pages fetched per brand per run
+const MAX_SOURCES = 8;          // pages fetched per brand per run (keep in step with MAX_TRACKED in the web app)
 const MAX_CHARS = 3500;         // text kept per page (keeps the Claude request small)
 const SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';
 const RUNNER_URL = 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run';

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 · 11 Dec 2026
+- **Competitors page (US-23):** Marketing › Competitors lets you add, pause, edit and remove each brand's tracked competitors (name, public link, tier, note). Saves are audited.
+- **Competitor feeder:** skips paused rows, tracks up to 8, passes tier and note to AG-13. Re-import `wf_feed_competitors`.
+- **AccelPro competitors** reset to mid-range players: NovelVista, Outskill, Skill Nation, Hardik Raja, Freedom with AI, Digital Scholar, Cloud Train.
+- **AG-13** output limit 16000 tokens. **AccelSmith** Brevo sender and list 3. Weekly report and competitor brief schedules published.
+
 ## 0.7.0 – Divisions and one pending-actions inbox (10 Dec 2026)
 
 ### Added

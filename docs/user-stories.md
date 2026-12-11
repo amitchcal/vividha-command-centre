@@ -36,3 +36,10 @@ Source: build prompt section 8. Persona: CEO (Amit). MoSCoW priority. Every file
 | NFR-Limits | Respect platform rate limits and daily caps; queue and spread posts; AI labels where supported. |
 | NFR-Cost | Free or low-cost tools first; INR running-cost estimate at the end of each phase. |
 | NFR-Trace | Every file and workflow cites story IDs; CHANGELOG per phase. |
+
+## US-23 · Editable competitor list
+As the CEO, I want to add, pause, edit and remove the competitors each brand tracks from the Command Centre, so that the AG-13 brief follows my current market view without database edits.
+- **AC1** The Competitors page (Marketing) lists name, public link, tier, note and a Track switch per competitor for the active brand.
+- **AC2** Saving replaces the list; empty rows are ignored; links must start with http(s); removed rows are deleted.
+- **AC3** The competitor feeder skips paused rows and reads up to 8 tracked rows, top to bottom; tier and note are passed to AG-13.
+- **AC4** Every save writes an audit row.

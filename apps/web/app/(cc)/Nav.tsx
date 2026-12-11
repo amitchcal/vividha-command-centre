@@ -7,7 +7,7 @@ export type NavDivision = { id: string; name: string; status: "live" | "starting
 
 // Pages that belong to a live division. Divisions without pages yet link to their overview.
 const DIVISION_PAGES: Record<string, [string, string][]> = {
-  marketing: [["/content", "Content"], ["/content/new", "New post"], ["/media", "Media"], ["/channels", "Channels"]],
+  marketing: [["/content", "Content"], ["/content/new", "New post"], ["/media", "Media"], ["/channels", "Channels"], ["/competitors", "Competitors"]],
 };
 
 export default function Nav({ divisions, pending }: { divisions: NavDivision[]; pending: number }) {

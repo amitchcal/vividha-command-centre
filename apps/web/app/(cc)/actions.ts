@@ -205,6 +205,30 @@ export async function saveChannel(f: FormData) {
   back("/channels", `${platform} saved`);
 }
 
+// Replaces the brand's competitor list (US-23). Rows with no link are dropped; links must be public http(s) pages.
+export async function saveCompetitors(f: FormData) {
+  const brand = await guard();
+  const n = Math.min(60, parseInt(s(f, "count"), 10) || 0);
+  const list: { name: string; url: string; tier: string; note?: string; active: boolean }[] = [];
+  for (let i = 0; i < n; i++) {
+    if (f.get(`remove_${i}`) === "on") continue;
+    const url = s(f, `url_${i}`);
+    if (!url) continue;
+    if (!/^https?:\/\/[^\s]+$/i.test(url)) return back("/competitors", `Row ${i + 1}: the link must start with https://`, "err");
+    let name = s(f, `name_${i}`).slice(0, 80);
+    if (!name) { try { name = new URL(url).hostname.replace(/^www\./, ""); } catch { name = url; } }
+    const tier = ["direct", "mid-range", "aspirational", "watch"].includes(s(f, `tier_${i}`)) ? s(f, `tier_${i}`) : "mid-range";
+    const note = s(f, `note_${i}`).slice(0, 200);
+    list.push({ name, url, tier, ...(note ? { note } : {}), active: f.get(`active_${i}`) === "on" });
+  }
+  const { error, count } = await db().from("brand_profiles")
+    .update({ competitors: list, updated_at: new Date().toISOString() }, { count: "exact" }).eq("brand_id", brand);
+  if (error) return back("/competitors", error.message, "err");
+  if (!count) return back("/competitors", "This brand has no profile row yet", "err");
+  await audit(brand, "competitors_update", "brand_profile", brand, { total: list.length, tracked: list.filter((c) => c.active).length });
+  back("/competitors", `Saved ${list.length} competitors (${list.filter((c) => c.active).length} tracked)`);
+}
+
 export async function toggleAgent(f: FormData) {
   const brand = await guard();
   const id = s(f, "id");

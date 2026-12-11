@@ -15,7 +15,7 @@
           ]
         }
       },
-      "id": "a82c4dbb-7200-4c0a-a455-1be224cb39e4",
+      "id": "3858856a-4cbe-4388-9f73-977193d7396c",
       "position": [
         0,
         0
@@ -26,7 +26,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "338b97f4-5057-4540-8262-f1f912d2005c",
+      "id": "6d2dbbc1-b198-4dc4-b9e9-e3ba9073d241",
       "position": [
         0,
         200
@@ -37,9 +37,9 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "// Competitors · Config — weekly competitor pages → AG-13 (Competitive Intelligence) brief. Story: US-19.\n// Competitors live in brand_profiles.competitors: [\"https://…\"] or [{ \"name\": \"…\", \"url\": \"https://…\" }].\nconst BRANDS = ['accelpro'];\nconst MAX_SOURCES = 6;          // pages fetched per brand per run\nconst MAX_CHARS = 3500;         // text kept per page (keeps the Claude request small)\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst RUNNER_URL = 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run';\n\nconst only = String(($input.first() && $input.first().json.brand_id) || '').trim();\nreturn (only ? [only] : BRANDS).map((brand_id) => ({\n  json: { brand_id, agent_id: 'AG-13', max_sources: MAX_SOURCES, max_chars: MAX_CHARS,\n    supabase_url: SUPABASE_URL, runner_url: RUNNER_URL, started_at: new Date().toISOString() },\n}));\n"
+        "jsCode": "// Competitors · Config — weekly competitor pages → AG-13 (Competitive Intelligence) brief. Story: US-19.\n// Competitors live in brand_profiles.competitors: [\"https://…\"] or [{ \"name\", \"url\", \"tier\", \"note\", \"active\" }], edited at /competitors.\nconst BRANDS = ['accelpro'];\nconst MAX_SOURCES = 8;          // pages fetched per brand per run (keep in step with MAX_TRACKED in the web app)\nconst MAX_CHARS = 3500;         // text kept per page (keeps the Claude request small)\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst RUNNER_URL = 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run';\n\nconst only = String(($input.first() && $input.first().json.brand_id) || '').trim();\nreturn (only ? [only] : BRANDS).map((brand_id) => ({\n  json: { brand_id, agent_id: 'AG-13', max_sources: MAX_SOURCES, max_chars: MAX_CHARS,\n    supabase_url: SUPABASE_URL, runner_url: RUNNER_URL, started_at: new Date().toISOString() },\n}));\n"
       },
-      "id": "1a5a7db8-5bdb-4c63-90ed-326f6811d4f0",
+      "id": "d766adcd-4a6c-4858-b744-cc8f125cf21a",
       "position": [
         240,
         0
@@ -82,7 +82,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "b8dd5d46-f1dd-43db-8ceb-6236e0031951",
+      "id": "6e23b875-7cfa-4456-8909-08e3ff138fb4",
       "position": [
         480,
         0
@@ -93,9 +93,9 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "// Competitors · Plan sources — one item per competitor page to fetch; brands without competitors are reported, not run.\nconst cfgs = $('Config').all().map((i) => i.json);\nconst out = [];\n$input.all().forEach((res, i) => {\n  const c = cfgs[i] || cfgs[0];\n  const row = res.json.statusCode === 200 && Array.isArray(res.json.body) ? res.json.body[0] : null;\n  const list = row && Array.isArray(row.competitors) ? row.competitors : [];\n  const sources = list\n    .map((x) => (typeof x === 'string' ? { name: x, url: x } : { name: x && (x.name || x.url), url: x && x.url }))\n    .filter((x) => x.url && /^https?:\\/\\/[^\\s]+$/i.test(x.url))\n    .slice(0, c.max_sources);\n  if (!sources.length) {\n    out.push({ json: { fetch: false, brand_id: c.brand_id, agent_id: c.agent_id,\n      note: row ? 'No competitor URLs in the brand profile. Add them to brand_profiles.competitors.' : `Could not read the brand profile (HTTP ${res.json.statusCode})` } });\n    return;\n  }\n  sources.forEach((s) => out.push({ json: { fetch: true, brand_id: c.brand_id, agent_id: c.agent_id, name: String(s.name).slice(0, 80), url: s.url } }));\n});\nreturn out;\n"
+        "jsCode": "// Competitors · Plan sources — one item per competitor page to fetch; brands without competitors are reported, not run.\nconst cfgs = $('Config').all().map((i) => i.json);\nconst out = [];\n$input.all().forEach((res, i) => {\n  const c = cfgs[i] || cfgs[0];\n  const row = res.json.statusCode === 200 && Array.isArray(res.json.body) ? res.json.body[0] : null;\n  const list = row && Array.isArray(row.competitors) ? row.competitors : [];\n  const sources = list\n    .filter((x) => !(x && typeof x === 'object' && x.active === false))\n    .map((x) => (typeof x === 'string' ? { name: x, url: x } : { name: x && (x.name || x.url), url: x && x.url, tier: x && x.tier, note: x && x.note }))\n    .filter((x) => x.url && /^https?:\\/\\/[^\\s]+$/i.test(x.url))\n    .slice(0, c.max_sources);\n  if (!sources.length) {\n    out.push({ json: { fetch: false, brand_id: c.brand_id, agent_id: c.agent_id,\n      note: row ? 'No tracked competitors for this brand. Add them on the Competitors page of the Command Centre.' : `Could not read the brand profile (HTTP ${res.json.statusCode})` } });\n    return;\n  }\n  sources.forEach((s) => out.push({ json: { fetch: true, brand_id: c.brand_id, agent_id: c.agent_id, name: String(s.name).slice(0, 80), url: s.url, tier: s.tier || null, note: s.note || null } }));\n});\nreturn out;\n"
       },
-      "id": "6acc9296-c8ac-4b00-9383-812433eb60eb",
+      "id": "a8f91421-e53c-4f02-b823-7024037d9141",
       "position": [
         720,
         0
@@ -115,7 +115,7 @@
           },
           "conditions": [
             {
-              "id": "4a619d0d-fb1f-47fc-a221-adb666524a7f",
+              "id": "9baf65ab-7b50-4fb6-bf44-73e30ac424a9",
               "leftValue": "={{ $json.fetch }}",
               "rightValue": "",
               "operator": {
@@ -130,7 +130,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "15defff2-c18f-470f-8516-b41484de5514",
+      "id": "dd6ee355-3d37-4d73-b7be-a2d526874ca1",
       "position": [
         960,
         0
@@ -173,7 +173,7 @@
           }
         }
       },
-      "id": "dad80c92-6dc4-4151-8df8-735989feb9a1",
+      "id": "92f610c9-58f5-47af-b027-6a4c98af2092",
       "position": [
         1200,
         0
@@ -184,9 +184,9 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "// Competitors · Build run — fetched pages → plain text excerpts → one AG-13 request per brand, with citations. US-19.\nconst cfgs = Object.fromEntries($('Config').all().map((i) => [i.json.brand_id, i.json]));\nconst toText = (html) => String(html || '')\n  .replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>|<noscript[\\s\\S]*?<\\/noscript>|<svg[\\s\\S]*?<\\/svg>/gi, ' ')\n  .replace(/<\\/(p|div|li|h[1-6]|section|br|tr)>/gi, '\\n')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '\"').replace(/&#39;|&rsquo;/g, \"'\").replace(/&[a-z]+;/g, ' ')\n  .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\nconst titleOf = (html) => ((String(html || '').match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i) || [])[1] || '').trim().slice(0, 150);\n\nconst byBrand = {};\n$input.all().forEach((res, i) => {\n  const src = $('Plan sources').itemMatching(i).json;\n  const r = res.json;\n  const html = typeof r.body === 'string' ? r.body : typeof r.data === 'string' ? r.data : null;   // text responses land in body or data\n  const ok = r.statusCode >= 200 && r.statusCode < 300 && html !== null;\n  const b = (byBrand[src.brand_id] ??= { sources: [], failed: [] });\n  if (!ok) { b.failed.push(`${src.url} (HTTP ${r.statusCode || 'no answer'})`); return; }\n  const c = cfgs[src.brand_id];\n  const text = toText(html).slice(0, c ? c.max_chars : 3500);\n  if (text.length < 200) { b.failed.push(`${src.url} (page had almost no readable text)`); return; }\n  b.sources.push({ name: src.name, title: titleOf(html) || src.name, url: src.url, text });\n});\n\nconst today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);\nreturn Object.entries(byBrand).map(([brand_id, b]) => {\n  const c = cfgs[brand_id] || {};\n  if (!b.sources.length) {\n    return { json: { skip: true, brand_id, agent_id: c.agent_id || 'AG-13', note: `No competitor page could be read: ${b.failed.join('; ')}` } };\n  }\n  return { json: { skip: false, brand_id, agent_id: c.agent_id, url: c.runner_url, body: {\n    brand_id, agent_id: c.agent_id,\n    task: `Competitor brief for the week of ${today}, from ${b.sources.length} competitor pages.`,\n    payload: { sources: b.sources, unreadable: b.failed },\n  } } };\n});\n"
+        "jsCode": "// Competitors · Build run — fetched pages → plain text excerpts → one AG-13 request per brand, with citations. US-19.\nconst cfgs = Object.fromEntries($('Config').all().map((i) => [i.json.brand_id, i.json]));\nconst toText = (html) => String(html || '')\n  .replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>|<noscript[\\s\\S]*?<\\/noscript>|<svg[\\s\\S]*?<\\/svg>/gi, ' ')\n  .replace(/<\\/(p|div|li|h[1-6]|section|br|tr)>/gi, '\\n')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '\"').replace(/&#39;|&rsquo;/g, \"'\").replace(/&[a-z]+;/g, ' ')\n  .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\nconst titleOf = (html) => ((String(html || '').match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i) || [])[1] || '').trim().slice(0, 150);\n\nconst byBrand = {};\n$input.all().forEach((res, i) => {\n  const src = $('Plan sources').itemMatching(i).json;\n  const r = res.json;\n  const html = typeof r.body === 'string' ? r.body : typeof r.data === 'string' ? r.data : null;   // text responses land in body or data\n  const ok = r.statusCode >= 200 && r.statusCode < 300 && html !== null;\n  const b = (byBrand[src.brand_id] ??= { sources: [], failed: [] });\n  if (!ok) { b.failed.push(`${src.url} (HTTP ${r.statusCode || 'no answer'})`); return; }\n  const c = cfgs[src.brand_id];\n  const text = toText(html).slice(0, c ? c.max_chars : 3500);\n  if (text.length < 200) { b.failed.push(`${src.url} (page had almost no readable text)`); return; }\n  b.sources.push({ name: src.name, title: titleOf(html) || src.name, url: src.url, ...(src.tier ? { tier: src.tier } : {}), ...(src.note ? { note: src.note } : {}), text });\n});\n\nconst today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);\nreturn Object.entries(byBrand).map(([brand_id, b]) => {\n  const c = cfgs[brand_id] || {};\n  if (!b.sources.length) {\n    return { json: { skip: true, brand_id, agent_id: c.agent_id || 'AG-13', note: `No competitor page could be read: ${b.failed.join('; ')}` } };\n  }\n  return { json: { skip: false, brand_id, agent_id: c.agent_id, url: c.runner_url, body: {\n    brand_id, agent_id: c.agent_id,\n    task: `Competitor brief for the week of ${today}, from ${b.sources.length} competitor pages.`,\n    payload: { sources: b.sources, unreadable: b.failed },\n  } } };\n});\n"
       },
-      "id": "1d0dcf27-e51e-489e-a9e8-519814f1f1d7",
+      "id": "2e245c47-cafc-41c0-b2f9-9bec1421abed",
       "position": [
         1440,
         0
@@ -206,7 +206,7 @@
           },
           "conditions": [
             {
-              "id": "1239785a-8d6c-41ab-b751-e0d060b65cad",
+              "id": "046db6ba-8cbb-405a-b1be-38bf749d8fbd",
               "leftValue": "={{ $json.skip }}",
               "rightValue": "",
               "operator": {
@@ -221,7 +221,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "ca4dfa62-38e2-4898-b7bf-51a80fb8c394",
+      "id": "78159a7c-ffb9-4bbf-8cdb-8f58e7eae713",
       "position": [
         1680,
         0
@@ -254,7 +254,7 @@
           "name": "Core · Command Centre secret"
         }
       },
-      "id": "abe8990b-2529-4c6c-ae4c-b811389d4fcd",
+      "id": "355f8119-20be-423a-a167-80cf818a4a56",
       "position": [
         1920,
         0
@@ -267,7 +267,7 @@
       "parameters": {
         "jsCode": "// Shared · Feed result — what each feeder asked the Agent Runner to do, as events rows (Agent Console, US-05).\n// Input: the \"Start agent\" responses, one per job; each is matched back to its request from \"Build run\".\nconst events = $input.all().map((res, i) => {\n  const p = $('Build run').itemMatching(i).json;\n  const a = res.json;\n  const ok = a.statusCode >= 200 && a.statusCode < 300;\n  return {\n    brand_id: p.brand_id, source: p.agent_id, type: 'feed_started', status: ok ? 'success' : 'error',\n    payload: { feeder: $workflow.name, task: String(p.body.task).slice(0, 300),\n      note: ok ? 'Agent Runner accepted the job' : `Agent Runner answered HTTP ${a.statusCode}` },\n  };\n});\nreturn [{ json: { events, started: events.filter((e) => e.status === 'success').length, failed: events.filter((e) => e.status !== 'success').length } }];\n"
       },
-      "id": "e7f17853-0a20-40b8-af47-2931bfed5473",
+      "id": "2ff29531-e626-40be-9f4b-afc4afe20654",
       "position": [
         2160,
         0
@@ -280,7 +280,7 @@
       "parameters": {
         "jsCode": "// Shared · Feed skipped — jobs a feeder could not start (no data, no sources), as events rows. US-05.\nconst events = $input.all().map((i) => ({\n  brand_id: i.json.brand_id, source: i.json.agent_id, type: 'feed_skipped', status: 'skipped',\n  payload: { feeder: $workflow.name, note: i.json.note },\n}));\nreturn [{ json: { events } }];\n"
       },
-      "id": "e5311dd2-7fe0-4333-959f-88a5333c2ba6",
+      "id": "77701147-bb90-46e6-afac-7eece2a6a78a",
       "position": [
         1200,
         200
@@ -322,7 +322,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "3874a1fd-ce77-46a4-bc26-9781f67ac547",
+      "id": "2f9a732c-a78d-4389-a0cf-db2713d7eaca",
       "position": [
         2400,
         0
@@ -364,7 +364,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "7d7f6580-69e9-4fd7-8db0-927fe7653e72",
+      "id": "61dedce1-9a05-47d7-a567-fb8be7ab29ba",
       "position": [
         1440,
         200

@@ -164,3 +164,9 @@ label.check { display: flex; align-items: center; gap: 8px; color: var(--ivory);
 .nowrap { white-space: nowrap; }
 .ok-text { color: var(--good); }
 .row-done { opacity: .6; }
+
+/* Competitor list (US-23) */
+.comp-head, .comp-row { display: grid; grid-template-columns: 44px 1.1fr 2fr 120px 1.4fr 56px; gap: 8px; align-items: center; }
+.comp-row { margin-bottom: 6px; } .comp-row input[type=checkbox] { width: auto; justify-self: center; }
+.comp-head span:first-child, .comp-head span:last-child { text-align: center; }
+@media (max-width: 760px) { .comp-head { display: none; } .comp-row { grid-template-columns: 32px 1fr; } .comp-row > *:nth-child(n+3) { grid-column: 2; } }

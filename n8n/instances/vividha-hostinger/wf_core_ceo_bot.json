@@ -5,7 +5,7 @@
       "name": "Telegram (CEO bot)",
       "type": "n8n-nodes-base.telegramTrigger",
       "typeVersion": 1.2,
-      "webhookId": "d3d1c009-bee7-4757-aba8-199ec3fc3a63",
+      "webhookId": "a4ad7f01-fb75-4622-b579-40eb0a1976ee",
       "credentials": {
         "telegramApi": {
           "id": "7qiw8BxTeko8R0k3",
@@ -19,7 +19,7 @@
         ],
         "additionalFields": {}
       },
-      "id": "5e4f69a8-4b0b-4870-b971-010ac5a4e203",
+      "id": "4fd7b379-b4ca-42f6-8758-d4f4b12944d5",
       "position": [
         0,
         0
@@ -32,7 +32,7 @@
       "parameters": {
         "jsCode": "// CEO bot · Parse update — button taps (approve/reject) and text commands, locked to the CEO chat. Stories: US-03.\n// Commands:  /run <brand> <AG-xx> <task>   start an agent    ·   /help\nconst CEO_CHAT_ID = '8697543681';\n// Brand codes as stored in the database, with the names the CEO may type. AccelSmith's code is still \"consulting\".\nconst BRANDS = { accelpro: 'AccelPro Academy', consulting: 'AccelSmith', affiqube: 'Affiqube' };\nconst ALIAS = { accelsmith: 'consulting', smith: 'consulting', academy: 'accelpro' };\nconst brandList = 'accelpro (AccelPro Academy), accelsmith (AccelSmith), affiqube (Affiqube)';\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst u = $input.first().json;\n\nconst cb = u.callback_query;\nconst msg = u.message;\nconst chat = String((cb && cb.message && cb.message.chat.id) || (msg && msg.chat.id) || '');\nif (chat !== CEO_CHAT_ID) return [{ json: { action: 'ignore', reason: `chat ${chat} is not the CEO chat` } }];\n\nif (cb) {\n  const m = String(cb.data || '').match(/^([ar]):(.+)$/);\n  if (!m || !UUID.test(m[2])) return [{ json: { action: 'ignore', reason: 'unknown button' } }];\n  return [{\n    json: {\n      action: 'decide',\n      decision: m[1] === 'a' ? 'approved' : 'rejected',\n      content_item_id: m[2],\n      callback_id: cb.id,\n      chat_id: chat,\n      message_id: cb.message.message_id,\n      original_text: cb.message.text || '',\n    },\n  }];\n}\n\nconst text = String((msg && msg.text) || '').trim();\nconst run = text.match(/^\\/run\\s+(\\S+)\\s+(AG-\\d{2})\\s+([\\s\\S]{3,})$/i);\nif (run) {\n  const typed = run[1].toLowerCase();\n  const brand = ALIAS[typed] || typed;\n  if (!BRANDS[brand]) return [{ json: { action: 'reply', chat_id: chat, text: `Unknown brand \"${typed}\". Use: ${brandList}` } }];\n  return [{ json: { action: 'run', chat_id: chat, brand_id: brand, agent_id: run[2].toUpperCase(), task: run[3].trim() } }];\n}\nreturn [{\n  json: {\n    action: 'reply',\n    chat_id: chat,\n    text: 'Commands:\\n/run <brand> <agent> <task>\\nExample: /run accelpro AG-02 three LinkedIn posts on AI for meeting notes\\n\\n'\n      + `Brands: ${brandList}\\n\\nAgents: AG-01 Strategist, AG-02 Writer, AG-03 Video, AG-04 Designer, AG-08 Email, AG-09 Leads, AG-10 Community, `\n      + 'AG-11 Analyst, AG-12 Landing page, AG-13 Competitor brief, AG-14 Outreach, AG-15 Support, AG-16 Ads plan\\n\\nApprove or reject drafts with the buttons under each card.',\n  },\n}];\n"
       },
-      "id": "8cc85368-bb86-4691-b0c1-6f47b2e6a162",
+      "id": "44cd4749-39b4-4176-9ca8-909bf0b2de28",
       "position": [
         240,
         0
@@ -55,7 +55,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "69a196b6-fc0e-437e-8015-487c30a1def7",
+                    "id": "a03790cc-e987-4061-9fa7-4b50d06985db",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "decide",
                     "operator": {
@@ -79,7 +79,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "f93d54e5-481b-4da3-9b30-0e9550ff4710",
+                    "id": "755f47b0-e1dd-4624-a8ac-9bf27919650b",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "run",
                     "operator": {
@@ -103,7 +103,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "67d1295b-7145-40e9-a98f-8c8a0bf34186",
+                    "id": "05471954-efd0-403f-a587-d98eb9a03f32",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "reply",
                     "operator": {
@@ -124,7 +124,7 @@
           "renameFallbackOutput": "ignore"
         }
       },
-      "id": "e5a635c1-1255-457c-8803-6cdb411e8485",
+      "id": "2ef32874-3a3e-46bf-9561-c1adac902863",
       "position": [
         480,
         0
@@ -157,7 +157,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "77d509ac-7be3-4b09-86b0-f9b29abae289",
+      "id": "93a8d1b6-3115-494f-9667-9a6998e99545",
       "position": [
         720,
         0
@@ -170,7 +170,7 @@
       "parameters": {
         "jsCode": "// CEO bot · Decided — read decide_item's result and prepare the button answer and the updated card text.\nconst p = $('Parse update').first().json;\nconst res = $input.first().json;\nconst ok = res.statusCode === 200 && res.body && res.body.id;\nconst item = ok ? res.body : null;\nconst why = !ok ? (res.body && (res.body.message || res.body.hint)) || `HTTP ${res.statusCode}` : null;\n\nconst stamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });\nlet line;\nif (!ok) line = `⚠️ Not changed: ${why}`;\nelse if (item.status === 'rejected') line = `❌ Rejected ${stamp}`;\nelse if (item.status === 'published') line = `✅ Approved and live ${stamp}`;\nelse line = `✅ Approved ${stamp}: ready to publish`;\n\nreturn [{\n  json: {\n    ok: Boolean(ok),\n    callback_id: p.callback_id,\n    chat_id: p.chat_id,\n    message_id: p.message_id,\n    toast: ok ? (item.status === 'rejected' ? 'Rejected' : 'Approved') : 'Not changed',\n    text: `${p.original_text}\\n\\n${line}`.slice(0, 4000),\n    item,\n    // Approved emails go to an action workflow: one-to-one mail is sent from the brand mailbox, newsletters become Brevo drafts.\n    needs_draft: Boolean(ok && item.status === 'scheduled' && item.channel === 'email' && ['outreach_email', 'reply', 'newsletter'].includes(item.type)),\n  },\n}];\n"
       },
-      "id": "1cf60bb4-abda-4a59-88f5-2b4247bc4382",
+      "id": "c08f37a6-8110-41f3-a395-c62e2eff017a",
       "position": [
         960,
         0
@@ -195,7 +195,7 @@
           "text": "={{ $('Decided').first().json.toast }}"
         }
       },
-      "id": "316f7f37-f954-4a38-a2b1-adbe08402645",
+      "id": "8ff0338d-0f11-460d-9800-98f95871e58c",
       "position": [
         1200,
         0
@@ -223,7 +223,7 @@
           "disable_web_page_preview": true
         }
       },
-      "id": "3ce409d3-579f-49cf-bbaf-090b161a796f",
+      "id": "d0febfc7-9b4e-44f3-b4e7-1e2910fe79cb",
       "position": [
         1440,
         0
@@ -243,7 +243,7 @@
           },
           "conditions": [
             {
-              "id": "474763b5-26d8-4931-9be1-3c09424d7a73",
+              "id": "eb2498a6-01d6-4f3e-a238-97b6f01a9592",
               "leftValue": "={{ $('Decided').first().json.needs_draft }}",
               "rightValue": "",
               "operator": {
@@ -258,7 +258,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "230e9562-99c2-4e2b-9d23-1154eff5a24c",
+      "id": "dda20d05-52bb-4fa4-a12d-5ba054087af9",
       "position": [
         1680,
         0
@@ -271,7 +271,7 @@
       "parameters": {
         "jsCode": "// CEO bot · Draft request — approved email → its action workflow: newsletters to Brevo drafts, other emails sent from the brand mailbox.\nconst BASE = 'https://radiant-snapdragon-793869.hostingersite.com/webhook';\nconst d = $('Decided').first().json;\nconst path = d.item.type === 'newsletter' ? 'act-newsletter' : 'act-email-send';\nreturn [{ json: { url: `${BASE}/${path}`, body: { brand_id: d.item.brand_id, content_item_id: d.item.id, agent_id: d.item.agent_id } } }];\n"
       },
-      "id": "a9bc33ae-c067-4444-a5f9-8d16d2689842",
+      "id": "11487613-9195-4e96-b9ed-c98a16685183",
       "position": [
         1920,
         0
@@ -304,7 +304,7 @@
           "name": "Core · Command Centre secret"
         }
       },
-      "id": "a40e0d0a-257e-4d55-ba12-65248a5d152c",
+      "id": "2099d431-8de0-4c35-ae44-ed39562b83fc",
       "position": [
         2160,
         0
@@ -317,7 +317,7 @@
       "parameters": {
         "jsCode": "// CEO bot · Run request — /run command → the Agent Runner's webhook body.\nconst RUNNER_URL = 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run';\nconst p = $input.first().json;\nreturn [{ json: { url: RUNNER_URL, body: { brand_id: p.brand_id, agent_id: p.agent_id, task: p.task, payload: { source: 'telegram' } }, chat_id: p.chat_id } }];\n"
       },
-      "id": "1db6d7b6-33d1-4958-8975-6e55abb678a6",
+      "id": "12875044-5f3a-44ca-a3da-4c3c83563f13",
       "position": [
         720,
         200
@@ -350,7 +350,7 @@
           "name": "Core · Command Centre secret"
         }
       },
-      "id": "739eb89e-5e62-4904-a5ec-07fca152ea04",
+      "id": "15f4dca1-fa53-47ce-9528-7a983812a2d8",
       "position": [
         960,
         200
@@ -363,7 +363,7 @@
       "parameters": {
         "jsCode": "// CEO bot · Run reply — tell the CEO the agent has started (or why it did not).\nconst p = $('Run request').first().json;\nconst res = $input.first().json;\nconst ok = res.statusCode >= 200 && res.statusCode < 300;\nreturn [{ json: { chat_id: p.chat_id, text: ok\n  ? `⏳ ${p.body.agent_id} started for ${p.body.brand_id}. Drafts will arrive here for approval.`\n  : `⚠️ Could not start ${p.body.agent_id}: HTTP ${res.statusCode} ${JSON.stringify(res.body || '').slice(0, 200)}` } }];\n"
       },
-      "id": "4fd18490-6816-4964-9e14-0c9f7e3fb7a2",
+      "id": "91127fac-cd8d-41b7-ba86-9bf29041f7b5",
       "position": [
         1200,
         200
@@ -388,7 +388,7 @@
           "disable_web_page_preview": true
         }
       },
-      "id": "c2b5f3d3-0a31-418a-965d-2aac03a910eb",
+      "id": "cb77f819-fe3e-40b9-a916-7c72943b16d0",
       "position": [
         1440,
         200
@@ -413,7 +413,7 @@
           "disable_web_page_preview": true
         }
       },
-      "id": "3f6cf310-3110-4125-a4a1-2121c48a5c4a",
+      "id": "1eeca786-33a8-473c-a783-e8920b503aaa",
       "position": [
         720,
         400
