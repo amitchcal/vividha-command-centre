@@ -5,6 +5,7 @@
 - **Unit switcher** switches on change and keeps the chosen unit after a reload (the old Switch button reset the dropdown).
 - **Workflows:** core emails send from info@vividhaenterprise.com (Vividha · Send); the weekly report and competitor brief run for the core and AccelPro; the CEO bot accepts `core`. Re-import wf_act_email_send, wf_feed_weekly_report, wf_feed_competitors, wf_core_ceo_bot.
 - **End-to-end tests (US-26):** Playwright suite on GitHub Actions (Actions › E2E › Run workflow).
+- **UX review fixes (11 Dec):** readable Pending panel on Home; internal reports moved to a new **Reports** page with "Mark as read"; counts labelled by scope ("all units" vs "this unit"); test items hidden and deleted after each run; New post starts on LinkedIn → Post and resets the type with the channel; shorter unit names; plain-language Activity and Recent activity; "unit" wording throughout; calmer Health page; Agents table shows Running/Paused with details folded away; post page without internals; Delete for drafts and rejected items; competitor list with a bin toggle; dates shown in words; items from other units open in their own unit.
 - **Role model (US-25):** CEO sees and approves everything; department heads (logins later) only their department. Checks wired into the sidebar, Pending actions and approvals.
 - Vividha wordmark in the sidebar; "Business unit" switcher.
 

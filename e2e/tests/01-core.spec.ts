@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { openClean, shot, switchUnit } from "./helpers";
 
 const PAGES: [string, string][] = [
-  ["/", "home"], ["/pending", "pending"], ["/content", "content"], ["/content/new", "new-post"],
+  ["/", "home"], ["/pending", "pending"], ["/reports", "reports"], ["/content", "content"], ["/content/new", "new-post"],
   ["/media", "media"], ["/channels", "channels"], ["/competitors", "competitors"], ["/agents", "agents"],
   ["/activity", "activity"], ["/health", "health"],
   ["/d/marketing", "division-marketing"], ["/d/sales", "division-sales"], ["/d/support", "division-support"], ["/d/finance", "division-finance"],
@@ -43,4 +43,17 @@ test("competitors page shows the tracked list", async ({ page }) => {
   await openClean(page, "/competitors");
   await expect(page.locator(".comp-row input[name^='url_']").first()).toHaveValue(/^https?:\/\//);
   await expect(page.locator("p.muted.small", { hasText: "tracked ·" })).toBeVisible();
+});
+
+test("reports stay out of Pending actions and appear on Reports", async ({ page }) => {
+  await openClean(page, "/pending");
+  await expect(page.locator("table.pending")).not.toContainText("internal");
+  await openClean(page, "/reports");
+  await expect(page.locator("h1")).toContainText("Reports");
+});
+
+test("home pending panel is readable: item column is wide", async ({ page }) => {
+  await openClean(page, "/");
+  const cell = page.locator("table.pending.compact td.item").first();
+  if (await cell.count()) expect((await cell.boundingBox())!.width).toBeGreaterThan(250);
 });

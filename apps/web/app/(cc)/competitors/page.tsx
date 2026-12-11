@@ -30,7 +30,7 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
         sub={`AG-13 reads the public page of each tracked competitor and sends you a brief. Use a public course or pricing page, not a login page. Up to ${MAX_TRACKED} are tracked per run, top to bottom.`} />
       <Flash ok={sp.ok} err={sp.err} />
       {error && <p className="err">{error.message}</p>}
-      {!data && !error && <p className="err">This brand has no profile yet, so it has nowhere to keep competitors.</p>}
+      {!data && !error && <p className="err">This unit has no profile yet, so it has nowhere to keep competitors.</p>}
       <p className="muted small">{tracked} tracked · {list.length - tracked} paused · last saved {ist(data?.updated_at)}</p>
       <form action={saveCompetitors} className="card form">
         <input type="hidden" name="count" value={rows.length} />
@@ -39,14 +39,16 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
           <div key={i} className="comp-row">
             <input type="checkbox" name={`active_${i}`} defaultChecked={c.active !== false} aria-label="Track" />
             <input name={`name_${i}`} defaultValue={c.name} placeholder={i >= list.length ? "New competitor" : ""} maxLength={80} />
-            <input name={`url_${i}`} defaultValue={c.url} placeholder="https://" maxLength={300} />
+            <input name={`url_${i}`} defaultValue={c.url} placeholder="https://" maxLength={300} title={c.url || undefined} />
             <select name={`tier_${i}`} defaultValue={c.tier ?? "mid-range"}>{TIERS.map((t) => <option key={t} value={t}>{t}</option>)}</select>
             <input name={`note_${i}`} defaultValue={c.note ?? ""} maxLength={200} />
-            {i < list.length ? <input type="checkbox" name={`remove_${i}`} aria-label="Remove" /> : <span />}
+            {i < list.length
+              ? <label className="bin" title="Mark for removal; it goes when you save"><input type="checkbox" name={`remove_${i}`} aria-label={`Remove ${c.name}`} />🗑</label>
+              : <span />}
           </div>
         ))}
         <div className="row between">
-          <span className="muted small">Empty rows are ignored. To change the order, edit names and links in place.</span>
+          <span className="muted small">Empty rows are ignored. Rows marked with the bin are removed when you save. To change the order, edit names and links in place.</span>
           <button className="btn primary">Save list</button>
         </div>
       </form>

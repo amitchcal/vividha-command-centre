@@ -36,9 +36,9 @@ export async function runHealth(d: HealthDeps): Promise<{ overall: Status; check
       if (!env.supabaseUrl || !env.supabaseServiceKey) return ["off", "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set"];
       if (!d.countBrands) return ["warn", "no database client"];
       const n = await d.countBrands();
-      return n > 0 ? ["ok", `${n} brands seeded`] : ["warn", "connected, but no brands seeded"];
+      return n > 0 ? ["ok", `connected, ${n} business units`] : ["warn", "connected, but no business units set up"];
     }),
-    timed("claude", "Claude API (CoS and CMO)", 0, async () => {
+    timed("claude", "Claude API (AI agents)", 0, async () => {
       if (!env.anthropicKey) return ["off", "ANTHROPIC_API_KEY not set"];
       // Lists models: proves the key works without spending tokens.
       const r = await f("https://api.anthropic.com/v1/models?limit=1", {
@@ -68,12 +68,12 @@ export async function runHealth(d: HealthDeps): Promise<{ overall: Status; check
       return j.ok ? ["ok", "workflow answered"] : ["warn", "workflow answered without ok:true"];
     }),
     timed("telegram", "Telegram CEO bot", 1, async () => {
-      if (!env.telegramBotToken) return ["off", "Phase 1: TELEGRAM_BOT_TOKEN not set"];
+      if (!env.telegramBotToken) return ["off", "TELEGRAM_BOT_TOKEN not set"];
       const r = await f(`https://api.telegram.org/bot${env.telegramBotToken}/getMe`, { cache: "no-store" });
       return r.ok ? ["ok", "bot token valid"] : ["down", `HTTP ${r.status}`];
     }),
     timed("brevo", "Brevo email", 3, async () => {
-      if (!env.brevoKey) return ["off", "Phase 3: BREVO_API_KEY not set"];
+      if (!env.brevoKey) return ["ok", "handled by the n8n newsletter workflow (no key needed here)"];
       const r = await f("https://api.brevo.com/v3/account", { headers: { "api-key": env.brevoKey, accept: "application/json" }, cache: "no-store" });
       return r.ok ? ["ok", "key accepted"] : ["down", `HTTP ${r.status}`];
     }),

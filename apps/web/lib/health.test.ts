@@ -10,7 +10,8 @@ const okFetch = (async (url: string) =>
 test("nothing configured: overall warn, all off", async () => {
   const r = await runHealth({ fetch: okFetch, env });
   assert.equal(r.overall, "warn");
-  assert.ok(r.checks.every((c) => c.status === "off"));
+  assert.ok(r.checks.filter((c) => c.id !== "brevo").every((c) => c.status === "off"));
+  assert.equal(r.checks.find((c) => c.id === "brevo")?.status, "ok");   // Brevo is handled by n8n, not this app
 });
 
 test("all phase-0 services configured and answering: overall ok", async () => {
@@ -21,7 +22,7 @@ test("all phase-0 services configured and answering: overall ok", async () => {
   };
   const r = await runHealth(d);
   assert.equal(r.overall, "ok");
-  assert.equal(r.checks.find((c) => c.id === "supabase")?.note, "3 brands seeded");
+  assert.equal(r.checks.find((c) => c.id === "supabase")?.note, "connected, 3 business units");
 });
 
 test("a failing core service makes overall down, with the HTTP status", async () => {

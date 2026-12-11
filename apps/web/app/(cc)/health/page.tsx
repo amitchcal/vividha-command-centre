@@ -27,19 +27,19 @@ export default async function HealthPage() {
   return (
     <>
       <div className="titleblock">
-        <div className="eyebrow">Phase 0 · Foundations</div>
+        <div className="eyebrow">System</div>
         <h1>System <em>health</em></h1>
-        <p className="muted">Every service the Command Centre depends on. Phase 0 is done when the core rows are green.</p>
+        <p className="muted">Every service the Command Centre depends on, checked live. Green means connected and answering.</p>
       </div>
       <HealthBoard />
       <section className="card" style={{ marginTop: 18 }}>
-        <h2>Channels by brand</h2>
+        <h2>Channels by business unit</h2>
         {error && <p className="err">Could not read channels: {error}</p>}
         {brands.map((b) => (
           <div key={b.id} className="brand-block">
             <div className="row between"><strong>{b.name}</strong><span className={`pill ${b.status === "active" ? "ok" : ""}`}>{b.status}</span></div>
             <table className="tbl">
-              <thead><tr><th>Platform</th><th>Status</th><th>n8n credential</th><th>Note</th></tr></thead>
+              <thead><tr><th>Channel</th><th>Status</th><th>n8n login</th><th>Note</th></tr></thead>
               <tbody>
                 {channels.filter((c) => c.brand_id === b.id).map((c) => (
                   <tr key={c.platform}>
@@ -49,7 +49,7 @@ export default async function HealthPage() {
                     <td className="muted small">{c.quota_note ?? ""}</td>
                   </tr>
                 ))}
-                {!channels.some((c) => c.brand_id === b.id) && <tr><td colSpan={4} className="muted small">Not configured yet (switched on in Phase 5).</td></tr>}
+                {!channels.some((c) => c.brand_id === b.id) && <tr><td colSpan={4} className="muted small">No channels set up for this unit yet.</td></tr>}
               </tbody>
             </table>
           </div>

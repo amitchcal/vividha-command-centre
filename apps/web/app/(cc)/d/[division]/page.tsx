@@ -64,7 +64,7 @@ export default async function DivisionPage({ params }: { params: Promise<{ divis
                   </tr>
                 ))}
               </tbody></table>
-            ) : <p className="muted small">Nothing yet for this brand.</p>}
+            ) : <p className="muted small">Nothing yet for this unit.</p>}
           </section>
         </div>
 

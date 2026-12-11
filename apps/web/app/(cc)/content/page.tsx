@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { CHANNELS, STATUS_LABEL } from "@/lib/content";
 import { Flash, StatusPill, Title, ist } from "../ui";
 
-type SP = Promise<{ status?: string; channel?: string; ok?: string; err?: string }>;
+type SP = Promise<{ status?: string; channel?: string; tests?: string; ok?: string; err?: string }>;
 
 export default async function ContentPage({ searchParams }: { searchParams: SP }) {
   const off = await gate("content");
@@ -17,7 +17,9 @@ export default async function ContentPage({ searchParams }: { searchParams: SP }
     .eq("brand_id", brand).order("updated_at", { ascending: false }).limit(200);
   if (sp.status && STATUS_LABEL[sp.status]) q = q.eq("status", sp.status);
   if (sp.channel && (CHANNELS as readonly string[]).includes(sp.channel)) q = q.eq("channel", sp.channel);
-  const { data, error } = await q;
+  const { data: raw, error } = await q;
+  // Items made by the automated test are hidden unless asked for (UX review M4).
+  const data = sp.tests ? raw : (raw ?? []).filter((i) => !(i.title ?? "").startsWith("[E2E]"));
 
   const link = (k: "status" | "channel", v?: string) => {
     const p = new URLSearchParams();

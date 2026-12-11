@@ -31,6 +31,11 @@ test("create → needs approval → pending → reject", async ({ page }) => {
 
   await openClean(page, "/pending");
   await expect(page.getByText(title)).toHaveCount(0);
+
+  // Clean up: rejected test items are deleted, so they never clutter the demo (UX review M4).
+  await page.goto(url);
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator(".flash-ok")).toContainText("Deleted");
 });
 
 test("reject without a reason is refused", async ({ page }) => {
@@ -47,4 +52,15 @@ test("reject without a reason is refused", async ({ page }) => {
   await page.fill('input[name="reason"]', "E2E cleanup");
   await page.getByRole("button", { name: "Reject" }).click();
   await expect(page.locator(".flash-ok")).toContainText("Rejected");
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator(".flash-ok")).toContainText("Deleted");
+});
+
+test("new post: channel change resets the type", async ({ page }) => {
+  await switchUnit(page, /Core/);
+  await openClean(page, "/content/new");
+  await expect(page.locator('select[name="channel"]')).toHaveValue("linkedin");
+  await expect(page.locator('select[name="type"]')).toHaveValue("post");
+  await page.selectOption('select[name="channel"]', "youtube");
+  await expect(page.locator('select[name="type"]')).toHaveValue("short");
 });

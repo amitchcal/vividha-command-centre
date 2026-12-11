@@ -33,7 +33,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
       <Flash ok={sp.ok} err={sp.err} />
       <section className="card">
         <h2>Run an agent</h2>
-        <p className="muted small">Runs for the brand selected at the top. Drafts arrive in Content and on Telegram for your approval; nothing is published without it.</p>
+        <p className="muted small">Runs for the unit selected at the top left. Drafts arrive in Content and on Telegram for your approval; nothing is published without it.</p>
         <form action={runAgent} className="form">
           <label>Agent
             <select name="agent" required defaultValue={pick}>
@@ -47,7 +47,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
       </section>
       <section className="card">
         <table className="tbl">
-          <thead><tr><th>Division</th><th>Agent</th><th>Does</th><th>Workflow</th><th>Build</th><th>Last run</th><th></th></tr></thead>
+          <thead><tr><th>Division</th><th>Agent</th><th>Does</th><th>Last run</th><th>State</th></tr></thead>
           <tbody>
             {team.map((a) => {
               const r = last(a.id);
@@ -55,13 +55,16 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                 <tr key={a.id}>
                   <td className="small">{divName[a.division_id] ?? a.division_id}</td>
                   <td><strong>{a.id}</strong><div>{a.name}</div></td>
-                  <td className="muted small">{a.does}</td>
-                  <td><code>{a.workflow}</code><div className="muted small">{cfg.n8nBaseUrl ? `/webhook/${a.webhook_path}` : "n8n not connected"}</div></td>
-                  <td>{built(a) ? <span className="pill ok">Built</span> : <span className="pill">Planned</span>}</td>
+                  <td className="muted small">{a.does}
+                    <details className="more"><summary>Details</summary>
+                      <code>{a.workflow}</code> · {cfg.n8nBaseUrl ? `/webhook/${a.webhook_path}` : "workflows not connected"} · {built(a) ? "built" : "planned"}
+                    </details>
+                  </td>
                   <td className="small">{r ? <><span className={`dot s-${r.status === "success" ? "ok" : r.status === "error" ? "down" : "warn"}`} />{ist(r.started_at)}{r.error && <div className="err small">{r.error.slice(0, 80)}</div>}</> : <span className="muted">–</span>}</td>
                   <td>
-                    <form action={toggleAgent}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="enabled" value={String(!a.enabled)} />
-                      <button className={`btn ${a.enabled ? "" : "ghost"}`}>{a.enabled ? "On" : "Off"}</button></form>
+                    <form action={toggleAgent} className="act-btns"><input type="hidden" name="id" value={a.id} /><input type="hidden" name="enabled" value={String(!a.enabled)} />
+                      <span className={`pill ${a.enabled ? "ok" : ""}`}>{a.enabled ? "Running" : "Paused"}</span>
+                      <button className="btn small-btn ghost" title={a.enabled ? "Stop sending this agent work" : "Start sending this agent work"}>{a.enabled ? "Pause" : "Resume"}</button></form>
                   </td>
                 </tr>
               );

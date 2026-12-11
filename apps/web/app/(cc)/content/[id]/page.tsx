@@ -5,7 +5,7 @@ import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { PUBLISHABLE, publisherFor } from "@/lib/content";
 import ContentForm from "../../ContentForm";
-import { decide, publishNow, resetItem, setStatus, updateContent } from "../../actions";
+import { decide, deleteItem, publishNow, resetItem, setStatus, updateContent } from "../../actions";
 import { Flash, StatusPill, Title, ist, istInput, pillarNames } from "../../ui";
 import AutoRefresh from "./AutoRefresh";
 
@@ -30,6 +30,10 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const canDecide = ["idea", "draft", "needs_approval", "approved"].includes(item.status);
   const canPublish = PUBLISHABLE.has(item.status) && !item.published_url;
   const canReset = ["failed", "publishing"].includes(item.status) && !item.published_url;
+  const isReport = item.channel === "internal";
+  const CHANNEL_NAME: Record<string, string> = { linkedin: "LinkedIn", linkedin_personal: "LinkedIn (personal)", facebook: "Facebook", instagram: "Instagram", youtube: "YouTube", email: "Email", web: "Web page" };
+  const publisherText = isReport ? "Internal: read in the Command Centre and Telegram"
+    : pub.live ? pub.agent : `${CHANNEL_NAME[item.channel] ?? item.channel} (connects after API approval)`;
   const media = (Array.isArray(item.media_refs) ? item.media_refs : []) as { url: string; kind: string }[];
 
   return (
@@ -44,31 +48,41 @@ export default async function PostPage({ params, searchParams }: { params: Promi
           <section className="card">
             <div className="row between"><h2>Status</h2><StatusPill status={item.status} /></div>
             <dl className="facts">
-              <dt>Publisher</dt><dd>{pub.agent}{pub.live ? "" : " (not built yet)"}</dd>
-              <dt>Planned for</dt><dd>{ist(item.scheduled_at)}</dd>
-              <dt>Published</dt><dd>{item.published_url ? <a href={item.published_url} target="_blank">{item.published_url}</a> : "–"}</dd>
-              <dt>Attempts</dt><dd>{item.publish_attempts}</dd>
-              <dt>Post ID</dt><dd><code>{item.id}</code></dd>
+              <dt>{isReport ? "Delivered" : "Publisher"}</dt><dd>{publisherText}</dd>
+              {!isReport && <><dt>Planned for</dt><dd>{ist(item.scheduled_at)}</dd></>}
+              {!isReport && <><dt>Published</dt><dd>{item.published_url ? <a href={item.published_url} target="_blank">{item.published_url}</a> : "–"}</dd></>}
+              {item.publish_attempts > 0 && <><dt>Attempts</dt><dd>{item.publish_attempts}</dd></>}
             </dl>
             {item.last_error && <p className="flash flash-err">Last error: {item.last_error}</p>}
 
             <div className="actions">
-              {canPublish && (
+              {!isReport && canPublish && (
                 <form action={publishNow}><input type="hidden" name="id" value={id} />
                   <button className="btn primary" disabled={!pub.live}>Publish now</button></form>
               )}
               {canReset && (
                 <form action={resetItem}><input type="hidden" name="id" value={id} /><button className="btn">Reset to Ready</button></form>
               )}
-              {["draft", "idea", "rejected"].includes(item.status) && (
+              {!isReport && ["draft", "idea", "rejected"].includes(item.status) && (
                 <form action={setStatus}><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value="needs_approval" /><button className="btn">Send for approval</button></form>
               )}
-              {["scheduled", "needs_approval", "rejected"].includes(item.status) && (
+              {!isReport && ["scheduled", "needs_approval", "rejected"].includes(item.status) && (
                 <form action={setStatus}><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value="draft" /><button className="btn ghost">Back to draft</button></form>
               )}
             </div>
 
-            {canDecide && (
+            {["draft", "idea", "rejected"].includes(item.status) && (
+              <form action={deleteItem} className="row"><input type="hidden" name="id" value={id} />
+                <button className="btn ghost" title="Removes this item for good">Delete</button></form>
+            )}
+
+            {isReport && item.status === "needs_approval" && (
+              <form action={decide} className="decide"><input type="hidden" name="id" value={id} />
+                <input type="hidden" name="reason" value="Read" />
+                <button className="btn primary" name="decision" value="approved">Mark as read</button></form>
+            )}
+
+            {!isReport && canDecide && (
               <form action={decide} className="decide">
                 <input type="hidden" name="id" value={id} />
                 <label>Reason (needed for reject)<input name="reason" placeholder="e.g. Hook is weak; add a number" /></label>
@@ -122,7 +136,12 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         </div>
 
         <div className="col-right">
-          {editable ? (
+          {isReport ? (
+            <section className="card">
+              <h2>Report</h2>
+              <div className="report-body">{item.body}</div>
+            </section>
+          ) : editable ? (
             <ContentForm action={updateContent} isNew={false} pillars={pillarNames(profile.data?.pillars)} item={{
               id, channel: item.channel, type: item.type, title: item.title, body: item.body, pillar: item.pillar,
               hashtags: item.hashtags, media: media.map((m) => m.url).join("\n"), scheduled: istInput(item.scheduled_at),

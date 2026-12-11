@@ -13,7 +13,7 @@ export type PendingRow = {
 export async function loadPending(limit = 50): Promise<PendingRow[]> {
   const [{ data: items }, { data: brands }, agentDiv, divisions, { data: agents }] = await Promise.all([
     db().from("content_items").select("id,brand_id,agent_id,channel,type,title,body,status,created_at,updated_at,last_error")
-      .in("status", ["needs_approval", "failed"]).order("created_at", { ascending: true }).limit(limit),
+      .in("status", ["needs_approval", "failed"]).neq("channel", "internal").order("created_at", { ascending: true }).limit(limit),
     db().from("brands").select("id,name"),
     agentDivisions(),
     listDivisions(),
@@ -36,5 +36,26 @@ export async function loadPending(limit = 50): Promise<PendingRow[]> {
     channel: i.channel, type: i.type,
     requested_at: i.status === "failed" ? i.updated_at : i.created_at,
     error: i.last_error,
+  }));
+}
+
+// Internal reports (weekly report, competitor brief): read, not decided (UX review M2). Unread = still "needs approval".
+export type ReportRow = { id: string; brand: string; agent: string; title: string; type: string; created_at: string; unread: boolean };
+
+export async function loadReports(limit = 50): Promise<ReportRow[]> {
+  const [{ data: items }, { data: brands }, { data: agents }] = await Promise.all([
+    db().from("content_items").select("id,brand_id,agent_id,type,title,body,status,created_at")
+      .eq("channel", "internal").neq("status", "rejected").order("created_at", { ascending: false }).limit(limit),
+    db().from("brands").select("id,name"),
+    db().from("agents").select("id,name"),
+  ]);
+  const user = await currentUser();
+  const brandName = Object.fromEntries((brands ?? []).map((b) => [b.id, b.name]));
+  const agentName = Object.fromEntries((agents ?? []).map((a) => [a.id, a.name]));
+  return (items ?? []).filter((i) => canSeeBrand(user, i.brand_id)).map((i) => ({
+    id: i.id, brand: brandName[i.brand_id] ?? i.brand_id,
+    agent: i.agent_id ? `${agentName[i.agent_id] ?? i.agent_id}` : "You",
+    title: i.title || (i.body || "").split("\n").find((l: string) => l.trim()) || "(untitled)",
+    type: i.type, created_at: i.created_at, unread: i.status === "needs_approval",
   }));
 }

@@ -147,6 +147,17 @@ export async function quickDecide(id: string, decision: "approved" | "rejected",
   return { ok: true, msg };
 }
 
+// Internal reports are read, not decided (UX review M2). Stored as an approval so Telegram and history agree.
+export async function markRead(id: string): Promise<{ ok: boolean }> {
+  if (!(await isSignedIn())) return { ok: false };
+  if (!UUID.test(id)) return { ok: false };
+  const { data: item } = await db().from("content_items").select("id,channel,agent_id").eq("id", id).maybeSingle();
+  if (!item || item.channel !== "internal" || !(await mayApprove(item.agent_id))) return { ok: false };
+  const { data, error } = await db().rpc("decide_item", { p_item: id, p_decision: "approved", p_via: "web", p_reason: "Read" });
+  revalidatePath("/", "layout");
+  return { ok: !error && !!data };
+}
+
 export async function decide(f: FormData) {
   const brand = await guard();
   const id = s(f, "id");
@@ -166,6 +177,19 @@ export async function decide(f: FormData) {
     if (r) return back(`/content/${id}`, r.ok ? (item!.type === "newsletter" ? "Approved: Brevo draft on its way" : "Approved: sending now") : `Approved, but: ${r.note}`, r.ok ? "ok" : "err");
   }
   back(`/content/${id}`, decision === "rejected" ? "Rejected" : st === "published" ? "Approved: live now" : "Approved: ready to publish");
+}
+
+// Deletes a draft, idea or rejected item for good (UX review M4: also used by the end-to-end test to clean up).
+export async function deleteItem(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/content", "Bad id", "err");
+  const { data, error } = await db().from("content_items").delete().eq("id", id).eq("brand_id", brand)
+    .in("status", ["draft", "idea", "rejected"]).select("id,title").maybeSingle();
+  if (error) return back(`/content/${id}`, error.message, "err");
+  if (!data) return back(`/content/${id}`, "Only drafts, ideas and rejected items can be deleted", "err");
+  await audit(brand, "delete", "content_item", id, { title: data.title });
+  back("/content", "Deleted");
 }
 
 export async function publishNow(f: FormData) {

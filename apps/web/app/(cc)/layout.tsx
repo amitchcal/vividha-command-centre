@@ -22,12 +22,18 @@ export default async function CcLayout({ children }: { children: React.ReactNode
   let modules: ModuleState[] = [];
   const user = await currentUser();
   let pending = 0;
+  let reports = 0;
   try {
     [brands, divisions, modules] = await Promise.all([listBrands(), listDivisions(), loadModules(brand)]);
     divisions = divisions.filter((d) => canSeeDivision(user, d.id));
     // Pending actions across every brand and division: approvals waiting + failed publishes (US-22).
-    const { count } = await db().from("content_items").select("id", { count: "exact", head: true }).in("status", ["needs_approval", "failed"]);
-    pending = count ?? 0;
+    // Counts cover every unit: Pending is the company-wide approval inbox; internal reports are counted separately (UX M2, M3).
+    const [p, r] = await Promise.all([
+      db().from("content_items").select("id", { count: "exact", head: true }).in("status", ["needs_approval", "failed"]).neq("channel", "internal"),
+      db().from("content_items").select("id", { count: "exact", head: true }).eq("status", "needs_approval").eq("channel", "internal"),
+    ]);
+    pending = p.count ?? 0;
+    reports = r.count ?? 0;
   } catch (e) { dbError = e instanceof Error ? e.message : String(e); }
 
   const core = brands.find((b) => b.id === brand)?.is_core ?? false;
@@ -37,7 +43,7 @@ export default async function CcLayout({ children }: { children: React.ReactNode
       <aside className="side">
         <Brand sub="Command Centre" />
         <UnitSwitch brands={brands} current={brand} core={core} action={switchBrand} />
-        <Nav divisions={divisions} modules={modules} pending={pending} />
+        <Nav divisions={divisions} modules={modules} pending={pending} reports={reports} />
         <form action="/api/logout" method="POST" className="side-foot"><span className="muted small">{roleLabel(user)}</span><button className="btn ghost">Sign out</button></form>
       </aside>
       <main className="main">

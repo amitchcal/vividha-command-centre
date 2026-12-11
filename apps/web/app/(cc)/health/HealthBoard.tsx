@@ -27,21 +27,20 @@ export default function HealthBoard() {
         <button className="btn" onClick={load} disabled={busy}>{busy ? "Checking…" : "Re-check"}</button>
       </div>
       <table className="tbl">
-        <thead><tr><th>Service</th><th>Phase</th><th>Status</th><th>Detail</th><th>Time</th></tr></thead>
+        <thead><tr><th>Service</th><th>Status</th><th>Detail</th><th>Response</th></tr></thead>
         <tbody>
           {(h?.checks ?? []).map((c) => (
             <tr key={c.id}>
               <td>{c.label}</td>
-              <td className="muted">{c.phase}</td>
               <td><span className={`dot s-${c.status}`} />{LABEL[c.status]}</td>
               <td className="muted small">{c.note}</td>
               <td className="muted small">{c.ms != null ? `${c.ms} ms` : ""}</td>
             </tr>
           ))}
-          {!h && <tr><td colSpan={5} className="muted">Checking…</td></tr>}
+          {!h && <tr><td colSpan={4} className="muted">Checking…</td></tr>}
         </tbody>
       </table>
-      {h && <p className="muted small">Last checked {new Date(h.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>}
+      {h && <p className="muted small">Last checked {new Date(h.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} IST</p>}
     </section>
   );
 }

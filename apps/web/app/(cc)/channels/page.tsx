@@ -15,7 +15,7 @@ const HELP: Record<string, string> = {
   youtube: "Channel ID, starts with UC, 24 characters. YouTube Studio › Settings › Channel › Advanced settings.",
   linkedin: "Organization URN, e.g. urn:li:organization:12345678 (company page admin URL has the number).",
   linkedin_personal: "Person URN from the Share on LinkedIn app (filled by the workflow on first connect).",
-  email: "Sender address on the brand domain, verified in Brevo, e.g. hello@accelpro.academy.",
+  email: "Sender address on the unit's domain, verified in Brevo, e.g. hello@accelpro.academy.",
   telegram: "CEO chat ID (numbers). Message the bot, then read it from getUpdates.",
 };
 

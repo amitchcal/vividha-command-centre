@@ -76,10 +76,10 @@ label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
 .pill.s-warn, .pill.s-off { background: var(--work-soft); color: var(--work); border-color: transparent; }
 .pill.s-down { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
 .brand-block { margin-top: 18px; }
-@media (max-width: 720px) { .tbl th:nth-child(5), .tbl td:nth-child(5), .tbl th:nth-child(3), .tbl td:nth-child(3) { display: none; } }
+@media (max-width: 720px) { .tbl:not(.pending) th:nth-child(5), .tbl:not(.pending) td:nth-child(5), .tbl:not(.pending) th:nth-child(3), .tbl:not(.pending) td:nth-child(3) { display: none; } }
 
 /* ---- Command Centre shell (v0.4) ---- */
-.cc { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
+.cc { display: grid; grid-template-columns: 264px 1fr; min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 18px; padding: 20px 16px; border-right: 1px solid var(--line-soft); background: rgba(255,255,255,.015); }
 .brand-switch { display: grid; gap: 8px; }
 .brand-switch select, select { width: 100%; font: inherit; color: var(--ivory); padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--ink2); }
@@ -166,7 +166,7 @@ label.check { display: flex; align-items: center; gap: 8px; color: var(--ivory);
 .row-done { opacity: .6; }
 
 /* Competitor list (US-23) */
-.comp-head, .comp-row { display: grid; grid-template-columns: 44px 1.1fr 2fr 120px 1.4fr 56px; gap: 8px; align-items: center; }
+.comp-head, .comp-row { display: grid; grid-template-columns: 44px 1.1fr 2fr 140px 1.4fr 56px; gap: 8px; align-items: center; }
 .comp-row { margin-bottom: 6px; } .comp-row input[type=checkbox] { width: auto; justify-self: center; }
 .comp-head span:first-child, .comp-head span:last-child { text-align: center; }
 @media (max-width: 760px) { .comp-head { display: none; } .comp-row { grid-template-columns: 32px 1fr; } .comp-row > *:nth-child(n+3) { grid-column: 2; } }
@@ -179,3 +179,23 @@ label.check { display: flex; align-items: center; gap: 8px; color: var(--ivory);
 .next-phase { display: grid; gap: 10px; max-width: 640px; }
 .side-foot { display: grid; gap: 6px; }
 .brand-v { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--gold); color: var(--ink); font: 700 19px/1 var(--sans); }
+
+/* UX review fixes (11 Dec) */
+.tbl.pending td.item { min-width: 220px; }
+.tbl.pending.compact td.item { width: 100%; }
+.tbl.pending.compact td.item a { display: block; line-height: 1.35; }
+.nav a.off.on { opacity: 1; color: var(--ink); } .nav a.off.on .tag { color: var(--ink); border-color: rgba(0,0,0,.35); }
+.btn.small-btn { white-space: nowrap; }
+.scope { font: 500 10px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-left: 6px; }
+.unit-opt-sub { display: block; }
+.feed-who { font: 500 10px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); white-space: nowrap; }
+details.more summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.comp-row .bin { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; width: 34px; height: 34px; cursor: pointer; justify-self: center; }
+.comp-row .bin.marked { border-color: var(--bad); color: var(--bad); background: var(--bad-soft); }
+.when-words { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.section-head { font-size: 15px; margin: 18px 0 8px; color: var(--muted); font-weight: 500; }
+.report-body { white-space: pre-wrap; line-height: 1.6; font-size: 14.5px; }
+label.bin { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; justify-self: center; filter: grayscale(1); opacity: .6; }
+label.bin input { position: absolute; opacity: 0; pointer-events: none; }
+label.bin:has(input:checked) { border-color: var(--bad); background: var(--bad-soft); filter: none; opacity: 1; }
+.comp-row select { min-width: 0; padding-right: 26px; }

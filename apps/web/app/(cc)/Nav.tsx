@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 export type NavDivision = { id: string; name: string; status: "live" | "starting" | "planned" };
 export type NavModule = { key: string; label: string; href: string; division_id: string | null; enabled: boolean; note: string | null };
 
-export default function Nav({ divisions, modules, pending }: { divisions: NavDivision[]; modules: NavModule[]; pending: number }) {
+export default function Nav({ divisions, modules, pending, reports }: { divisions: NavDivision[]; modules: NavModule[]; pending: number; reports: number }) {
   const p = usePathname();
   const active = (href: string) => (href === "/" ? p === "/"
     : href === "/content" ? p === "/content" || /^\/content\/(?!new)/.test(p) : p === href || p.startsWith(`${href}/`));
@@ -23,7 +23,8 @@ export default function Nav({ divisions, modules, pending }: { divisions: NavDiv
   return (
     <nav className="nav">
       {link("/", "Home")}
-      {link("/pending", <>Pending actions {pending > 0 && <span className="count">{pending}</span>}</>)}
+      {link("/pending", <>Pending actions {pending > 0 && <span className="count" title="Waiting for approval, all units">{pending}</span>}</>)}
+      {link("/reports", <>Reports {reports > 0 && <span className="count" title="Unread reports, all units">{reports}</span>}</>)}
 
       <div className="nav-head">Divisions</div>
       {divisions.map((d) => (
