@@ -1,6 +1,6 @@
 // Competitors · Config — weekly competitor pages → AG-13 (Competitive Intelligence) brief. Story: US-19.
 // Competitors live in brand_profiles.competitors: ["https://…"] or [{ "name", "url", "tier", "note", "active" }], edited at /competitors.
-const BRANDS = ['accelpro'];
+const BRANDS = ['vividha', 'accelpro'];   // core first, then live child units
 const MAX_SOURCES = 8;          // pages fetched per brand per run (keep in step with MAX_TRACKED in the web app)
 const MAX_CHARS = 3500;         // text kept per page (keeps the Claude request small)
 const SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';

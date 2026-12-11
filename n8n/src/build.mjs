@@ -368,7 +368,7 @@ const supa = (name, opts) => http(name, { credType: 'supabaseApi', cred: CRED.su
   const E = 'wf_act_email_send';
   const SBE = cfg('supabase_url');
   const ITEME = "$('Check claim').first().json.item";
-  const MAILBOXES = [['accelpro', 'AccelPro'], ['consulting', 'AccelSmith'], ['affiqube', 'Vividha']];
+  const MAILBOXES = [['accelpro', 'AccelPro'], ['accelsmith', 'AccelSmith'], ['vividha', 'Vividha']];   // keys = preflight's mailbox
   const smtp = (label) => ({
     name: `Send · ${label}`, type: 'n8n-nodes-base.emailSend', typeVersion: 2.1, onError: 'continueRegularOutput',
     credentials: { smtp: { id: '', name: `${label} · Send` } },
@@ -392,7 +392,7 @@ const supa = (name, opts) => http(name, { credType: 'supabaseApi', cred: CRED.su
       body: `{ brand_id: ${cfg('brand_id')}, source: ${cfg('agent_id')}, type: 'send_skipped', status: 'skipped', payload: { content_item_id: ${cfg('content_item_id')}, reason: $json.reason } }` }),
     js('Preflight', E, 'preflight'),
     ifNode('Preflight ok?', cond('={{ $json.ok }}', TRUE)),
-    switchNode('Pick brand mailbox', 'brand_id', MAILBOXES.map(([b]) => b), 'no mailbox'),
+    switchNode('Pick brand mailbox', 'mailbox', MAILBOXES.map(([b]) => b), 'no mailbox'),
     ...MAILBOXES.map(([, label]) => smtp(label)),
     js('No mailbox', E, 'no_mailbox'),
     js('Send result', E, 'send_result'),

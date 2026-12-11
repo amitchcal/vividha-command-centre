@@ -22,7 +22,7 @@
           "forceReconnect": 2
         }
       },
-      "id": "4541b1f1-8a6b-458e-97e7-c339864417cd",
+      "id": "afc9fd25-1ba0-44b0-8ead-93fe7dc919fd",
       "position": [
         0,
         0
@@ -49,7 +49,7 @@
           "forceReconnect": 2
         }
       },
-      "id": "ae395f9c-2224-4528-a084-4833028fde02",
+      "id": "e673745a-0e1c-41cd-a31f-9bd64d169d97",
       "position": [
         0,
         200
@@ -60,7 +60,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "04d2016e-9795-4c0d-ab97-97b527a19302",
+      "id": "219939b1-d6d4-4e2e-9786-e8f1f716ee1a",
       "position": [
         0,
         400
@@ -73,7 +73,7 @@
       "parameters": {
         "jsCode": "// Support inbox · Test input — a sample enquiry in the Gmail trigger's shape, used only by \"Run test\".\nreturn [\n  { json: { id: 'test-msg-1', threadId: 'test-thread-1', subject: 'Question about the AI course for managers',\n    from: { value: [{ address: 'priya.manager@example.com', name: 'Priya Sharma' }], text: 'Priya Sharma <priya.manager@example.com>' },\n    headers: {}, labelIds: ['INBOX', 'UNREAD', 'CATEGORY_PERSONAL'],\n    text: 'Hello, I lead a team of 12 in operations. Is the AI for Non-Technical Executives course suitable if I have no coding background? When is the next batch, and what does it cost?\\n\\nThanks, Priya' } },\n  { json: { id: 'test-msg-2', threadId: 'test-thread-2', subject: 'Your weekly digest',\n    from: { value: [{ address: 'no-reply@example.com', name: 'Example' }] }, headers: { 'list-unsubscribe': '<mailto:x@example.com>' },\n    labelIds: ['INBOX', 'CATEGORY_UPDATES'], text: 'Digest…' } },\n];\n"
       },
-      "id": "047222c9-de97-4af8-94bb-d787e4eb6db8",
+      "id": "6edf9a0d-93d3-4b21-badc-fddd52c139d4",
       "position": [
         240,
         0
@@ -86,7 +86,7 @@
       "parameters": {
         "jsCode": "// Support inbox · Brand · AccelPro — settings for the AccelPro inbox (its IMAP trigger sits just before this node).\n// To add a brand: copy the trigger and this node, set the copy's \"<Brand> · Inbox\" credential and these values. Story: US-15.\nconst settings = {\n  brand_id: 'accelpro',\n  agent_id: 'AG-15',\n  own_addresses: ['info@accelpro.academy'],   // mail from the inbox itself (including our BCC copies) is ignored\n  runner_url: 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run',\n};\nreturn $input.all().map((i) => ({ json: { ...i.json, _brand: settings } }));\n"
       },
-      "id": "28e8cb2b-efb8-43d6-8672-7818e28e304e",
+      "id": "535272a2-1d16-431f-9cb4-c34f4c6d93cb",
       "position": [
         240,
         200
@@ -99,7 +99,7 @@
       "parameters": {
         "jsCode": "// Support inbox · Brand · AccelSmith — settings for the AccelSmith inbox (its IMAP trigger sits just before this node).\n// To add a brand: copy the trigger and this node, set the copy's \"<Brand> · Inbox\" credential and these values. Story: US-15.\nconst settings = {\n  brand_id: 'consulting',\n  agent_id: 'AG-15',\n  own_addresses: ['info@accelsmith.com'],   // mail from the inbox itself (including our BCC copies) is ignored\n  runner_url: 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run',\n};\nreturn $input.all().map((i) => ({ json: { ...i.json, _brand: settings } }));\n"
       },
-      "id": "beee1459-5823-4f41-95f5-85e1739c1024",
+      "id": "c5a866ab-276c-4fef-bb41-87e6f8daf5b1",
       "position": [
         240,
         400
@@ -112,7 +112,7 @@
       "parameters": {
         "jsCode": "// Support inbox · Build run — screen each new email; real enquiries → one AG-15 request each. Story: US-15.\n// Skips: automated senders, mailing lists, our own address, and mail with no readable text.\n// The reply comes back for approval and is sent from the brand mailbox; recipient and subject are pinned (force_meta).\nconst AUTO = /(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@|bounce|newsletter@|news@|alerts?@)/i;\nconst pick = (v) => (v == null ? '' : typeof v === 'string' ? v : v.text || v.value || '');\nconst addr = (s) => ((String(s).match(/<([^>]+)>/) || [])[1] || String(s)).trim().toLowerCase();\nconst nameOf = (s) => String(s).replace(/<[^>]*>/, '').replace(/\"/g, '').trim();\n\nreturn $input.all().map((it) => {\n  const m = it.json;\n  const b = m._brand || {};\n  const h = m.headers || {};\n  const fromRaw = pick(m.from) || pick(h.from);\n  const from_email = (m.from && m.from.value && m.from.value[0] && m.from.value[0].address) ? m.from.value[0].address.toLowerCase() : addr(fromRaw);\n  const from_name = (m.from && m.from.value && m.from.value[0] && m.from.value[0].name) || nameOf(fromRaw) || from_email;\n  const subject = String(m.subject || pick(h.subject) || '(no subject)').slice(0, 200);\n  const text = String(m.text || m.textPlain || m.snippet || '').replace(/\\r/g, '').split(/\\n(?:On .+wrote:|-----Original Message-----)/)[0].trim().slice(0, 3000);\n  const listMail = Boolean(h['list-unsubscribe'] || h['list-id'] || (Array.isArray(m.labelIds) && m.labelIds.some((l) => /CATEGORY_(PROMOTIONS|SOCIAL|UPDATES|FORUMS)/.test(l))));\n  const own = (b.own_addresses || []).map((x) => x.toLowerCase()).includes(from_email);\n\n  let note = null;\n  if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(from_email)) note = 'no sender address';\n  else if (AUTO.test(from_email)) note = `automated sender ${from_email}`;\n  else if (listMail) note = `mailing list or promotion from ${from_email}`;\n  else if (own) note = 'sent by our own address';\n  else if (text.length < 5) note = `no readable text in \"${subject}\"`;\n  if (note) return { json: { skip: true, brand_id: b.brand_id, agent_id: b.agent_id, note: `Email skipped: ${note}` } };\n\n  const thread_id = m.threadId || m.thread_id || m.messageId || null;   // IMAP has no thread id: the Message-ID stands in\n  return { json: { skip: false, brand_id: b.brand_id, agent_id: b.agent_id, url: b.runner_url, body: {\n    brand_id: b.brand_id,\n    agent_id: b.agent_id,\n    task: `Draft a reply to ${from_name}'s email \"${subject}\".`,\n    payload: {\n      emails: [{ thread_id, from_name, from_email, subject, text, received_at: m.date || null }],\n      force_meta: { to_email: from_email, to_name: from_name, thread_id, original_subject: subject, source_message_id: m.messageId || m.id || null },\n    },\n  } } };\n});\n"
       },
-      "id": "bc6d62cb-2aa5-4960-aa35-21f6291afe93",
+      "id": "611c7975-1fd6-47d9-90ee-687d543d3db1",
       "position": [
         480,
         0
@@ -132,7 +132,7 @@
           },
           "conditions": [
             {
-              "id": "a5b7e0a5-cfa7-49c6-aeba-96b8a2d92d68",
+              "id": "1342d552-a30b-4292-9c38-3625c2ad9d64",
               "leftValue": "={{ $json.skip }}",
               "rightValue": "",
               "operator": {
@@ -147,7 +147,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "e623307a-ab6d-474f-aaab-81a151c309a4",
+      "id": "a77ffb9a-84ac-410f-a9c9-1ebfdf3e75f5",
       "position": [
         720,
         0
@@ -180,7 +180,7 @@
           "name": "Core · Command Centre secret"
         }
       },
-      "id": "f555d125-a2df-4696-935d-96a3d7c71e49",
+      "id": "38f726b4-61c4-4fd2-bc62-9a77b673c70d",
       "position": [
         960,
         0
@@ -193,7 +193,7 @@
       "parameters": {
         "jsCode": "// Shared · Feed result — what each feeder asked the Agent Runner to do, as events rows (Agent Console, US-05).\n// Input: the \"Start agent\" responses, one per job; each is matched back to its request from \"Build run\".\nconst events = $input.all().map((res, i) => {\n  const p = $('Build run').itemMatching(i).json;\n  const a = res.json;\n  const ok = a.statusCode >= 200 && a.statusCode < 300;\n  return {\n    brand_id: p.brand_id, source: p.agent_id, type: 'feed_started', status: ok ? 'success' : 'error',\n    payload: { feeder: $workflow.name, task: String(p.body.task).slice(0, 300),\n      note: ok ? 'Agent Runner accepted the job' : `Agent Runner answered HTTP ${a.statusCode}` },\n  };\n});\nreturn [{ json: { events, started: events.filter((e) => e.status === 'success').length, failed: events.filter((e) => e.status !== 'success').length } }];\n"
       },
-      "id": "935e4768-5fc5-4d12-85c8-f25cf0da37b6",
+      "id": "cddf2c85-b9ee-49d3-9bf2-2d1a8aeacd68",
       "position": [
         1200,
         0
@@ -206,7 +206,7 @@
       "parameters": {
         "jsCode": "// Shared · Feed skipped — jobs a feeder could not start (no data, no sources), as events rows. US-05.\nconst events = $input.all().map((i) => ({\n  brand_id: i.json.brand_id, source: i.json.agent_id, type: 'feed_skipped', status: 'skipped',\n  payload: { feeder: $workflow.name, note: i.json.note },\n}));\nreturn [{ json: { events } }];\n"
       },
-      "id": "3b816f8c-f678-4534-8d89-b99784f0c61b",
+      "id": "a5ad4fdd-47f5-4866-89c8-17fb8d6591f3",
       "position": [
         960,
         200
@@ -248,7 +248,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "3b2b22db-4494-4048-bbee-0c4daa1881e5",
+      "id": "935706aa-723d-45c1-9489-65f553232277",
       "position": [
         1440,
         0
@@ -290,7 +290,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "2b237e6f-1542-425b-bc11-665c37521743",
+      "id": "2e2c4eb9-8495-4735-bfb6-3d91cc5281d6",
       "position": [
         1200,
         200

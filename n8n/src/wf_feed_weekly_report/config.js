@@ -1,6 +1,6 @@
 // Weekly report · Config — which brands get a Monday report from AG-11 (Marketing Analyst). Story: US-18.
 // Add a brand id to BRANDS to include it; nothing else changes.
-const BRANDS = ['accelpro'];
+const BRANDS = ['vividha', 'accelpro'];   // core first, then live child units
 const DAYS = 7;
 const SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';
 const RUNNER_URL = 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run';

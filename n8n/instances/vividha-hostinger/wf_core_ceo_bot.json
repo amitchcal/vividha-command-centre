@@ -5,7 +5,7 @@
       "name": "Telegram (CEO bot)",
       "type": "n8n-nodes-base.telegramTrigger",
       "typeVersion": 1.2,
-      "webhookId": "a4ad7f01-fb75-4622-b579-40eb0a1976ee",
+      "webhookId": "b8b3969d-aada-45b6-9746-445760d0b37c",
       "credentials": {
         "telegramApi": {
           "id": "7qiw8BxTeko8R0k3",
@@ -19,7 +19,7 @@
         ],
         "additionalFields": {}
       },
-      "id": "4fd7b379-b4ca-42f6-8758-d4f4b12944d5",
+      "id": "c64304fc-0625-4267-8c08-91b4163d6c1f",
       "position": [
         0,
         0
@@ -30,9 +30,9 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "// CEO bot · Parse update — button taps (approve/reject) and text commands, locked to the CEO chat. Stories: US-03.\n// Commands:  /run <brand> <AG-xx> <task>   start an agent    ·   /help\nconst CEO_CHAT_ID = '8697543681';\n// Brand codes as stored in the database, with the names the CEO may type. AccelSmith's code is still \"consulting\".\nconst BRANDS = { accelpro: 'AccelPro Academy', consulting: 'AccelSmith', affiqube: 'Affiqube' };\nconst ALIAS = { accelsmith: 'consulting', smith: 'consulting', academy: 'accelpro' };\nconst brandList = 'accelpro (AccelPro Academy), accelsmith (AccelSmith), affiqube (Affiqube)';\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst u = $input.first().json;\n\nconst cb = u.callback_query;\nconst msg = u.message;\nconst chat = String((cb && cb.message && cb.message.chat.id) || (msg && msg.chat.id) || '');\nif (chat !== CEO_CHAT_ID) return [{ json: { action: 'ignore', reason: `chat ${chat} is not the CEO chat` } }];\n\nif (cb) {\n  const m = String(cb.data || '').match(/^([ar]):(.+)$/);\n  if (!m || !UUID.test(m[2])) return [{ json: { action: 'ignore', reason: 'unknown button' } }];\n  return [{\n    json: {\n      action: 'decide',\n      decision: m[1] === 'a' ? 'approved' : 'rejected',\n      content_item_id: m[2],\n      callback_id: cb.id,\n      chat_id: chat,\n      message_id: cb.message.message_id,\n      original_text: cb.message.text || '',\n    },\n  }];\n}\n\nconst text = String((msg && msg.text) || '').trim();\nconst run = text.match(/^\\/run\\s+(\\S+)\\s+(AG-\\d{2})\\s+([\\s\\S]{3,})$/i);\nif (run) {\n  const typed = run[1].toLowerCase();\n  const brand = ALIAS[typed] || typed;\n  if (!BRANDS[brand]) return [{ json: { action: 'reply', chat_id: chat, text: `Unknown brand \"${typed}\". Use: ${brandList}` } }];\n  return [{ json: { action: 'run', chat_id: chat, brand_id: brand, agent_id: run[2].toUpperCase(), task: run[3].trim() } }];\n}\nreturn [{\n  json: {\n    action: 'reply',\n    chat_id: chat,\n    text: 'Commands:\\n/run <brand> <agent> <task>\\nExample: /run accelpro AG-02 three LinkedIn posts on AI for meeting notes\\n\\n'\n      + `Brands: ${brandList}\\n\\nAgents: AG-01 Strategist, AG-02 Writer, AG-03 Video, AG-04 Designer, AG-08 Email, AG-09 Leads, AG-10 Community, `\n      + 'AG-11 Analyst, AG-12 Landing page, AG-13 Competitor brief, AG-14 Outreach, AG-15 Support, AG-16 Ads plan\\n\\nApprove or reject drafts with the buttons under each card.',\n  },\n}];\n"
+        "jsCode": "// CEO bot · Parse update — button taps (approve/reject) and text commands, locked to the CEO chat. Stories: US-03.\n// Commands:  /run <brand> <AG-xx> <task>   start an agent    ·   /help\nconst CEO_CHAT_ID = '8697543681';\n// Brand codes as stored in the database, with the names the CEO may type. AccelSmith's code is still \"consulting\".\nconst BRANDS = { vividha: 'Vividha Enterprise (core)', accelpro: 'AccelPro Academy', consulting: 'AccelSmith', affiqube: 'Affiqube' };\nconst ALIAS = { accelsmith: 'consulting', smith: 'consulting', academy: 'accelpro', core: 'vividha', vividhaenterprise: 'vividha' };\nconst brandList = 'core (Vividha Enterprise), accelpro (AccelPro Academy), accelsmith (AccelSmith), affiqube (Affiqube)';\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst u = $input.first().json;\n\nconst cb = u.callback_query;\nconst msg = u.message;\nconst chat = String((cb && cb.message && cb.message.chat.id) || (msg && msg.chat.id) || '');\nif (chat !== CEO_CHAT_ID) return [{ json: { action: 'ignore', reason: `chat ${chat} is not the CEO chat` } }];\n\nif (cb) {\n  const m = String(cb.data || '').match(/^([ar]):(.+)$/);\n  if (!m || !UUID.test(m[2])) return [{ json: { action: 'ignore', reason: 'unknown button' } }];\n  return [{\n    json: {\n      action: 'decide',\n      decision: m[1] === 'a' ? 'approved' : 'rejected',\n      content_item_id: m[2],\n      callback_id: cb.id,\n      chat_id: chat,\n      message_id: cb.message.message_id,\n      original_text: cb.message.text || '',\n    },\n  }];\n}\n\nconst text = String((msg && msg.text) || '').trim();\nconst run = text.match(/^\\/run\\s+(\\S+)\\s+(AG-\\d{2})\\s+([\\s\\S]{3,})$/i);\nif (run) {\n  const typed = run[1].toLowerCase();\n  const brand = ALIAS[typed] || typed;\n  if (!BRANDS[brand]) return [{ json: { action: 'reply', chat_id: chat, text: `Unknown brand \"${typed}\". Use: ${brandList}` } }];\n  return [{ json: { action: 'run', chat_id: chat, brand_id: brand, agent_id: run[2].toUpperCase(), task: run[3].trim() } }];\n}\nreturn [{\n  json: {\n    action: 'reply',\n    chat_id: chat,\n    text: 'Commands:\\n/run <brand> <agent> <task>\\nExample: /run accelpro AG-02 three LinkedIn posts on AI for meeting notes\\n\\n'\n      + `Brands: ${brandList}\\n\\nAgents: AG-01 Strategist, AG-02 Writer, AG-03 Video, AG-04 Designer, AG-08 Email, AG-09 Leads, AG-10 Community, `\n      + 'AG-11 Analyst, AG-12 Landing page, AG-13 Competitor brief, AG-14 Outreach, AG-15 Support, AG-16 Ads plan\\n\\nApprove or reject drafts with the buttons under each card.',\n  },\n}];\n"
       },
-      "id": "44cd4749-39b4-4176-9ca8-909bf0b2de28",
+      "id": "274657e8-f27a-48ec-8fb8-5caa111757e0",
       "position": [
         240,
         0
@@ -55,7 +55,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "a03790cc-e987-4061-9fa7-4b50d06985db",
+                    "id": "072cad95-a397-4271-922d-1f9593f96356",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "decide",
                     "operator": {
@@ -79,7 +79,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "755f47b0-e1dd-4624-a8ac-9bf27919650b",
+                    "id": "ce952773-677d-4a3d-9c11-d3475140da6f",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "run",
                     "operator": {
@@ -103,7 +103,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "05471954-efd0-403f-a587-d98eb9a03f32",
+                    "id": "b45b3df7-6596-4287-bfc0-5a5901ecc090",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "reply",
                     "operator": {
@@ -124,7 +124,7 @@
           "renameFallbackOutput": "ignore"
         }
       },
-      "id": "2ef32874-3a3e-46bf-9561-c1adac902863",
+      "id": "22f8a2d7-f6a9-4b31-b159-07b7d847ad6b",
       "position": [
         480,
         0
@@ -157,7 +157,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "93a8d1b6-3115-494f-9667-9a6998e99545",
+      "id": "f7f7fd6f-e5a6-4da1-8f8e-9e08f18b9f05",
       "position": [
         720,
         0
@@ -170,7 +170,7 @@
       "parameters": {
         "jsCode": "// CEO bot · Decided — read decide_item's result and prepare the button answer and the updated card text.\nconst p = $('Parse update').first().json;\nconst res = $input.first().json;\nconst ok = res.statusCode === 200 && res.body && res.body.id;\nconst item = ok ? res.body : null;\nconst why = !ok ? (res.body && (res.body.message || res.body.hint)) || `HTTP ${res.statusCode}` : null;\n\nconst stamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });\nlet line;\nif (!ok) line = `⚠️ Not changed: ${why}`;\nelse if (item.status === 'rejected') line = `❌ Rejected ${stamp}`;\nelse if (item.status === 'published') line = `✅ Approved and live ${stamp}`;\nelse line = `✅ Approved ${stamp}: ready to publish`;\n\nreturn [{\n  json: {\n    ok: Boolean(ok),\n    callback_id: p.callback_id,\n    chat_id: p.chat_id,\n    message_id: p.message_id,\n    toast: ok ? (item.status === 'rejected' ? 'Rejected' : 'Approved') : 'Not changed',\n    text: `${p.original_text}\\n\\n${line}`.slice(0, 4000),\n    item,\n    // Approved emails go to an action workflow: one-to-one mail is sent from the brand mailbox, newsletters become Brevo drafts.\n    needs_draft: Boolean(ok && item.status === 'scheduled' && item.channel === 'email' && ['outreach_email', 'reply', 'newsletter'].includes(item.type)),\n  },\n}];\n"
       },
-      "id": "c08f37a6-8110-41f3-a395-c62e2eff017a",
+      "id": "fcf55178-0030-4ba1-84b0-130875852261",
       "position": [
         960,
         0
@@ -195,7 +195,7 @@
           "text": "={{ $('Decided').first().json.toast }}"
         }
       },
-      "id": "8ff0338d-0f11-460d-9800-98f95871e58c",
+      "id": "c3cae7c2-b3fe-4bd8-bc48-9d2ed29734ea",
       "position": [
         1200,
         0
@@ -223,7 +223,7 @@
           "disable_web_page_preview": true
         }
       },
-      "id": "d0febfc7-9b4e-44f3-b4e7-1e2910fe79cb",
+      "id": "45228593-cc6d-4dba-adfe-58b748d1bfbb",
       "position": [
         1440,
         0
@@ -243,7 +243,7 @@
           },
           "conditions": [
             {
-              "id": "eb2498a6-01d6-4f3e-a238-97b6f01a9592",
+              "id": "5f6b5b01-4f87-40c7-a8ee-6627d7908afe",
               "leftValue": "={{ $('Decided').first().json.needs_draft }}",
               "rightValue": "",
               "operator": {
@@ -258,7 +258,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "dda20d05-52bb-4fa4-a12d-5ba054087af9",
+      "id": "e4721cf2-1ec7-42f7-a0b3-54bfacf9d4ec",
       "position": [
         1680,
         0
@@ -271,7 +271,7 @@
       "parameters": {
         "jsCode": "// CEO bot · Draft request — approved email → its action workflow: newsletters to Brevo drafts, other emails sent from the brand mailbox.\nconst BASE = 'https://radiant-snapdragon-793869.hostingersite.com/webhook';\nconst d = $('Decided').first().json;\nconst path = d.item.type === 'newsletter' ? 'act-newsletter' : 'act-email-send';\nreturn [{ json: { url: `${BASE}/${path}`, body: { brand_id: d.item.brand_id, content_item_id: d.item.id, agent_id: d.item.agent_id } } }];\n"
       },
-      "id": "11487613-9195-4e96-b9ed-c98a16685183",
+      "id": "d6a2d404-7498-45f8-9412-adc1bb71c569",
       "position": [
         1920,
         0
@@ -304,7 +304,7 @@
           "name": "Core · Command Centre secret"
         }
       },
-      "id": "2099d431-8de0-4c35-ae44-ed39562b83fc",
+      "id": "1f05f302-bdad-4f00-bda4-c7f3f884d01b",
       "position": [
         2160,
         0
@@ -317,7 +317,7 @@
       "parameters": {
         "jsCode": "// CEO bot · Run request — /run command → the Agent Runner's webhook body.\nconst RUNNER_URL = 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run';\nconst p = $input.first().json;\nreturn [{ json: { url: RUNNER_URL, body: { brand_id: p.brand_id, agent_id: p.agent_id, task: p.task, payload: { source: 'telegram' } }, chat_id: p.chat_id } }];\n"
       },
-      "id": "12875044-5f3a-44ca-a3da-4c3c83563f13",
+      "id": "02e2f84c-066d-4ad9-8ff4-f27539d84918",
       "position": [
         720,
         200
@@ -350,7 +350,7 @@
           "name": "Core · Command Centre secret"
         }
       },
-      "id": "15f4dca1-fa53-47ce-9528-7a983812a2d8",
+      "id": "a0d3dd86-ea06-448e-87f5-0d825dabeba0",
       "position": [
         960,
         200
@@ -363,7 +363,7 @@
       "parameters": {
         "jsCode": "// CEO bot · Run reply — tell the CEO the agent has started (or why it did not).\nconst p = $('Run request').first().json;\nconst res = $input.first().json;\nconst ok = res.statusCode >= 200 && res.statusCode < 300;\nreturn [{ json: { chat_id: p.chat_id, text: ok\n  ? `⏳ ${p.body.agent_id} started for ${p.body.brand_id}. Drafts will arrive here for approval.`\n  : `⚠️ Could not start ${p.body.agent_id}: HTTP ${res.statusCode} ${JSON.stringify(res.body || '').slice(0, 200)}` } }];\n"
       },
-      "id": "91127fac-cd8d-41b7-ba86-9bf29041f7b5",
+      "id": "67890c28-c56f-4b1c-9a29-8c15d7f0e6e2",
       "position": [
         1200,
         200
@@ -388,7 +388,7 @@
           "disable_web_page_preview": true
         }
       },
-      "id": "cb77f819-fe3e-40b9-a916-7c72943b16d0",
+      "id": "fc017d90-248e-4546-8308-891b19ff8001",
       "position": [
         1440,
         200
@@ -413,7 +413,7 @@
           "disable_web_page_preview": true
         }
       },
-      "id": "1eeca786-33a8-473c-a783-e8920b503aaa",
+      "id": "485b9dec-8348-42e3-ab4b-5c472a911039",
       "position": [
         720,
         400

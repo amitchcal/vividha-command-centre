@@ -5,7 +5,7 @@
       "name": "Webhook (ag-run)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "webhookId": "1d2981c8-0ca1-48c1-8a53-7590d497b0e4",
+      "webhookId": "539c016d-cae4-4843-92b3-05c1427d52a1",
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
@@ -19,7 +19,7 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "d2fa1220-5968-4c2e-8ab7-83f38e794fdd",
+      "id": "8df3361c-0046-4560-9a58-a31ff4a08981",
       "position": [
         0,
         0
@@ -36,7 +36,7 @@
           "responseCode": 202
         }
       },
-      "id": "cea51104-4fac-424c-9088-1245097be293",
+      "id": "7f409941-8724-47b4-8f4f-0c0f6d003817",
       "position": [
         240,
         0
@@ -47,7 +47,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "19a6e972-1cdc-423d-b51c-95f14eb04397",
+      "id": "4c806b71-4fdb-4aec-8503-c8b308af22f8",
       "position": [
         0,
         200
@@ -60,7 +60,7 @@
       "parameters": {
         "jsCode": "// Runner · Test input — used only by \"Run test\" (manual). Change agent_id and task to try any agent.\nreturn [{\n  json: {\n    brand_id: 'accelpro',\n    agent_id: 'AG-02',\n    task: 'Three LinkedIn posts on using AI to prepare for a management review meeting',\n    payload: { channels: ['linkedin'] },\n  },\n}];\n"
       },
-      "id": "e8b5e8c9-0847-45ba-afe8-0315435c17a3",
+      "id": "03a55d6a-2229-44b7-a7cc-6d073d618b0a",
       "position": [
         240,
         200
@@ -73,7 +73,7 @@
       "parameters": {
         "jsCode": "// Runner · Config — one entry point for every writing agent. Validates the request and sets run constants.\n// Request: { brand_id, agent_id, work_order_id?, command|task, payload? }. Stories: US-01, US-02, US-06.\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';\nconst COMMAND_CENTRE_URL = 'https://vividha-command-centre.vercel.app';   // used for \"open in Command Centre\" links\nconst CEO_CHAT_ID = '8697543681';                                    // Telegram chat that approves items\nconst FALLBACK_MODEL = 'claude-sonnet-5-5';\n\nconst raw = $input.first().json;\nconst req = raw && typeof raw.body === 'object' && raw.body !== null ? raw.body : raw;\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\n\nconst brand = String(req.brand_id || '').trim();\nconst agent = String(req.agent_id || '').trim().toUpperCase();\nconst task = String(req.task || req.command || '').trim();\nconst payload = req.payload && typeof req.payload === 'object' ? req.payload : (req.payload ? { note: String(req.payload) } : {});\n\nconst errors = [];\nif (!/^[a-z0-9_]+$/.test(brand)) errors.push('brand_id is missing or invalid');\nif (!/^AG-\\d{2}$/.test(agent)) errors.push('agent_id is missing or invalid (expected AG-01 … AG-99)');\nif (task.length < 3) errors.push('task is missing: say what the agent should do');\nif (task.length > 4000) errors.push('task is too long (max 4,000 characters)');\n\nreturn [{\n  json: {\n    ok: errors.length === 0,\n    error: errors.length ? errors.join('; ') : null,\n    brand_id: brand,\n    agent_id: agent,\n    task,\n    payload,\n    work_order_id: UUID.test(String(req.work_order_id || '')) ? req.work_order_id : null,\n    notify: req.notify !== false,          // send approval cards to Telegram unless the caller says no\n    supabase_url: SUPABASE_URL,\n    anthropic_url: ANTHROPIC_URL,\n    cc_url: COMMAND_CENTRE_URL,\n    ceo_chat_id: CEO_CHAT_ID,\n    fallback_model: FALLBACK_MODEL,\n    started_at: new Date().toISOString(),\n  },\n}];\n"
       },
-      "id": "39ee3c5c-ca28-4d91-8e99-e9e76d4024ef",
+      "id": "5de1a7cf-f7c8-49d9-8d3c-2acaa0e91b55",
       "position": [
         480,
         0
@@ -93,7 +93,7 @@
           },
           "conditions": [
             {
-              "id": "ed37c128-1362-42c2-b21d-e43261b4ab2f",
+              "id": "eab75835-aa74-402d-b476-a24539f5ebc2",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -108,7 +108,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "809ab5c3-3c97-48b2-8a5d-c9f329fe6c8e",
+      "id": "01c8b7a1-af69-449d-962e-d498151e2eed",
       "position": [
         720,
         0
@@ -141,7 +141,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "3f14c760-0e43-4509-8f84-5623e166ae27",
+      "id": "e2f535e6-60a9-4190-af4c-1e97fbe5daa0",
       "position": [
         960,
         0
@@ -154,7 +154,7 @@
       "parameters": {
         "jsCode": "// Runner · Build request — brand profile + agent prompt + shared output contract → one Claude API request.\n// Brands differ only in data: this node is identical for every brand and agent. Stories: US-02, US-06.\nconst cfg = $('Config').first().json;\nconst res = $input.first().json;\nconst short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 300);\n\nif (res.statusCode !== 200) return [{ json: { ok: false, error: `Could not load agent context: HTTP ${res.statusCode} ${short(res.body)}` } }];\nconst ctx = res.body;\nif (!ctx || !ctx.brand) return [{ json: { ok: false, error: `Brand \"${cfg.brand_id}\" or agent \"${cfg.agent_id}\" not found` } }];\nif (!ctx.agent.enabled) return [{ json: { ok: false, error: `${cfg.agent_id} ${ctx.agent.name} is switched off` } }];\nif (!ctx.prompt) return [{ json: { ok: false, error: `No active prompt for ${cfg.agent_id}. Add one in agent_prompts.` } }];\n\nconst b = ctx.brand, p = ctx.profile, a = ctx.agent, pr = ctx.prompt;\nconst list = (x) => (Array.isArray(x) && x.length ? x.map((v) => `- ${typeof v === 'string' ? v : JSON.stringify(v)}`).join('\\n') : '- (none given)');\n// Delivery settings (e.g. extras.brevo sender and lists) are not writing rules: keep them out of the prompt.\nconst rules = Object.fromEntries(Object.entries(p.extras || {}).filter(([k]) => k !== 'brevo'));\nconst today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);\n\nconst brandBlock = [\n  `# Brand: ${b.name}${b.domain ? ` (${b.domain})` : ''}`,\n  `Tagline: ${p.tagline || '-'}`,\n  `Audience: ${p.audience || '-'}`,\n  `Voice: ${p.voice || '-'} Tone: ${p.tone}. Spelling: ${p.spelling || 'en-GB'}.${p.hinglish ? ' A light Hinglish touch is welcome where natural.' : ''}`,\n  `Locale ${p.locale}, currency ${p.currency}, time zone ${p.timezone}. Today is ${today}.`,\n  `## Content pillars\\n${list(p.pillars)}`,\n  `## Offers\\n${list(p.offers)}`,\n  `## Facts you may cite (never invent others)\\n${list(p.proof)}`,\n  `## Calls to action\\n${list(p.ctas)}`,\n  `## Never use these words\\n${(p.banned_words || []).join(', ') || '(none)'}`,\n  `## Posting limits per day\\n${JSON.stringify(p.posting_limits || {})}`,\n  `## Brand-specific rules\\n${JSON.stringify(rules)}`,\n  `## Visual theme\\n${JSON.stringify(b.theme || {})}`,\n].join('\\n\\n');\n\nconst contract = `# Output contract (strict)\nReply with ONE JSON object and nothing else: no prose before or after, no code fences.\nShape: {\"summary\":\"one sentence for the CEO\",\"items\":[{\"channel\":\"\",\"type\":\"\",\"title\":\"\",\"body\":\"\",\"hashtags\":[],\"pillar\":\"\",\"scheduled_at\":null,\"slug\":null,\"meta\":{}}]}\n- channel: youtube | instagram | facebook | linkedin | linkedin_personal | email | web | internal\n- type: post | carousel | reel | short | video | story | article | newsletter | reply | landing_page | outreach_email | video_plan | design_brief | calendar | report | brief | ad_plan\n- body is required and must be final, publishable text in the brand voice. title may be null for social posts.\n- Use only facts from the brand profile or the task input. If something is unknown, say so instead of inventing it.\n${pr.output_rules}`;\n\nconst promptPayload = Object.fromEntries(Object.entries(cfg.payload || {}).filter(([k]) => k !== 'force_meta'));\nconst fill = (t) => t.replace(/\\{\\{task\\}\\}/g, cfg.task).replace(/\\{\\{payload\\}\\}/g, JSON.stringify(promptPayload));\n\nreturn [{\n  json: {\n    ok: true,\n    agent_name: a.name,\n    brand_name: b.name,\n    prompt_version: pr.version,\n    prompt_id: pr.id,\n    banned: (p.banned_words || []).map((w) => String(w).toLowerCase()),\n    request: {\n      model: pr.model || cfg.fallback_model,\n      max_tokens: pr.max_tokens,\n      // No temperature: current Claude models (5.x) reject it. agent_prompts.temperature is kept for older models only.\n      ...(/^claude-(3|4)/.test(pr.model || '') && pr.temperature != null ? { temperature: Number(pr.temperature) } : {}),\n      system: `${pr.system_prompt}\\n\\n${brandBlock}\\n\\n${contract}`,\n      messages: [{ role: 'user', content: fill(pr.task_template) }],\n    },\n  },\n}];\n"
       },
-      "id": "cd51c21c-28fb-4d1f-b44e-8128cdc4a22e",
+      "id": "c687760a-33cd-45f6-93be-cc5d1a6cd960",
       "position": [
         1200,
         0
@@ -174,7 +174,7 @@
           },
           "conditions": [
             {
-              "id": "11284f97-82a3-4d61-86ef-90efebbedb19",
+              "id": "e79b6eb9-efb4-4fee-9a6e-7c4cf7613b35",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -189,7 +189,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "be38c094-c2ef-4280-9623-a1d8632e39ba",
+      "id": "3a3a62dd-d3e6-4320-9abf-60843428a419",
       "position": [
         1440,
         0
@@ -231,7 +231,7 @@
           "name": "Core · Anthropic"
         }
       },
-      "id": "4f667a8f-3d94-455a-a5e3-a6436daf7ab5",
+      "id": "8dff27a2-053b-4ed0-93c4-2741a0799b93",
       "position": [
         1680,
         0
@@ -244,7 +244,7 @@
       "parameters": {
         "jsCode": "// Runner · Parse output — turn Claude's reply into content_items rows, or a clear error. Stories: US-03, US-05.\nconst cfg = $('Config').first().json;\nconst br = $('Build request').first().json;\nconst res = $input.first().json;\nconst short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 500);\n\nif (res.statusCode !== 200) {\n  const msg = res.body && res.body.error ? `${res.body.error.type}: ${res.body.error.message}` : short(res.body);\n  return [{ json: { ok: false, error: `Claude API error (HTTP ${res.statusCode}): ${msg}` } }];\n}\nconst text = (res.body.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('').trim();\nif (res.body.stop_reason === 'max_tokens') {\n  return [{ json: { ok: false, error: `The reply was cut off at max_tokens (${br.request.max_tokens}). Raise max_tokens for ${cfg.agent_id} or ask for fewer items.` } }];\n}\n\n// Accept a bare object, or one wrapped in a code fence or stray prose.\nlet out = null;\nconst cand = [text, (text.match(/```(?:json)?\\s*([\\s\\S]*?)```/) || [])[1], text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)];\nfor (const c of cand) { if (!c) continue; try { out = JSON.parse(c); break; } catch (e) { /* try next */ } }\nif (!out || !Array.isArray(out.items)) return [{ json: { ok: false, error: `Reply was not the agreed JSON: ${short(text)}` } }];\nif (!out.items.length) return [{ json: { ok: false, error: `The agent returned no items. Its note: ${out.summary || '(none)'}` } }];\n\nconst CHANNELS = ['youtube', 'instagram', 'facebook', 'linkedin', 'linkedin_personal', 'email', 'web', 'internal'];\nconst TYPES = ['post', 'carousel', 'reel', 'short', 'video', 'story', 'article', 'newsletter', 'reply', 'landing_page',\n  'outreach_email', 'video_plan', 'design_brief', 'calendar', 'report', 'brief', 'ad_plan'];\nconst slugify = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);\nconst suffix = Date.now().toString(36).slice(-4);\n\nconst rows = [];\nconst problems = [];\nout.items.slice(0, 20).forEach((it, i) => {\n  const n = i + 1;\n  if (!CHANNELS.includes(it.channel)) { problems.push(`item ${n}: unknown channel \"${it.channel}\"`); return; }\n  if (!TYPES.includes(it.type)) { problems.push(`item ${n}: unknown type \"${it.type}\"`); return; }\n  const body = String(it.body || '').trim();\n  if (!body) { problems.push(`item ${n}: empty body`); return; }\n  // Feeders may pin facts the model must not change (recipient, thread) via payload.force_meta.\n  const forced = cfg.payload && typeof cfg.payload.force_meta === 'object' && cfg.payload.force_meta ? cfg.payload.force_meta : {};\n  const meta = { ...(it.meta && typeof it.meta === 'object' ? it.meta : {}), ...forced };\n  const all = `${it.title || ''} ${body} ${JSON.stringify(meta)}`.toLowerCase();\n  const hits = br.banned.filter((w) => w && all.includes(w));\n  if (hits.length) meta.warnings = [...(meta.warnings || []), `Uses banned words: ${hits.join(', ')}`];\n  const at = it.scheduled_at && !isNaN(Date.parse(it.scheduled_at)) ? new Date(it.scheduled_at).toISOString() : null;\n  rows.push({\n    brand_id: cfg.brand_id,\n    work_order_id: cfg.work_order_id,\n    agent_id: cfg.agent_id,\n    channel: it.channel,\n    type: it.type,\n    pillar: it.pillar ? String(it.pillar).slice(0, 120) : null,\n    title: it.title ? String(it.title).slice(0, 300) : null,\n    body: body.slice(0, 20000),\n    hashtags: (Array.isArray(it.hashtags) ? it.hashtags : []).map((h) => String(h).replace(/^#/, '').trim()).filter(Boolean).slice(0, 15),\n    meta: { ...meta, prompt_version: br.prompt_version },\n    slug: it.type === 'landing_page' ? `${slugify(it.slug || it.title) || 'page'}-${suffix}` : null,\n    scheduled_at: at,\n    status: 'needs_approval',\n    ai_label: true,\n  });\n});\n\nif (!rows.length) return [{ json: { ok: false, error: `No usable items: ${problems.join('; ')}` } }];\nreturn [{\n  json: {\n    ok: true,\n    rows,\n    summary: String(out.summary || '').slice(0, 500),\n    problems,\n    usage: res.body.usage || null,\n    model: res.body.model || br.request.model,\n  },\n}];\n"
       },
-      "id": "ef4f8305-ca25-4535-a60f-8b9bf9333e4c",
+      "id": "2fdf5e5c-ca27-44cd-a6e6-62b3c8c484ed",
       "position": [
         1920,
         0
@@ -264,7 +264,7 @@
           },
           "conditions": [
             {
-              "id": "5f7cc368-482a-45fe-9ed1-16cb2bdd6d0f",
+              "id": "60528e09-89bf-405c-b4df-c0586d494a49",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -279,7 +279,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "9f4ac91f-f698-4def-8146-0170dfba8572",
+      "id": "b9d3a379-e390-4ed7-bdfe-1082870f827c",
       "position": [
         2160,
         0
@@ -321,7 +321,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "a743d844-1855-4f78-851b-b5f7d745b4fa",
+      "id": "df10e1c7-cea6-4db1-b22d-2f764af63215",
       "position": [
         2400,
         0
@@ -334,7 +334,7 @@
       "parameters": {
         "jsCode": "// Runner · Saved — check the insert and build one Telegram approval card per item. Stories: US-03.\nconst cfg = $('Config').first().json;\nconst br = $('Build request').first().json;\nconst res = $input.first().json;\nconst short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 300);\n\nif (res.statusCode < 200 || res.statusCode >= 300) {\n  return [{ json: { ok: false, error: `Saving items failed: HTTP ${res.statusCode} ${short(res.body)}` } }];\n}\nconst items = Array.isArray(res.body) ? res.body : [];\nconst esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst cut = (s, n) => (s.length > n ? `${s.slice(0, n)}…` : s);\n\nconst cards = items.map((it) => {\n  const warn = (it.meta && it.meta.warnings || []).map((w) => `⚠️ ${esc(w)}`).join('\\n');\n  const text = [\n    `<b>${esc(br.brand_name)} · ${esc(br.agent_name)}</b>`,\n    `${esc(it.channel)} · ${esc(it.type)}${it.scheduled_at ? ` · ${esc(new Date(it.scheduled_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}` : ''}`,\n    it.title ? `\\n<b>${esc(it.title)}</b>` : '',\n    esc(cut(it.body, 2800)),\n    warn ? `\\n${warn}` : '',\n    `\\n<a href=\"${cfg.cc_url}/content/${it.id}\">Open in Command Centre</a>`,\n  ].filter(Boolean).join('\\n');\n  // The Approve button says what will happen next.\n  const approve_label = it.channel === 'email' && ['outreach_email', 'reply'].includes(it.type) ? '✅ Approve & send'\n    : it.channel === 'email' && it.type === 'newsletter' ? '✅ Approve → Brevo draft' : '✅ Approve';\n  return { json: { ok: true, id: it.id, chat_id: cfg.ceo_chat_id, text: cut(text, 4000), approve_label } };\n});\nreturn cards.length ? cards : [{ json: { ok: false, error: 'Insert returned no rows' } }];\n"
       },
-      "id": "a16e36e2-cb97-4771-b14e-6f8f417c2f70",
+      "id": "cfc67061-451f-48eb-aa31-8e04af108e26",
       "position": [
         2640,
         0
@@ -354,7 +354,7 @@
           },
           "conditions": [
             {
-              "id": "6f030f3b-ec33-4a93-b9a0-f040bb294e73",
+              "id": "4df8f29c-ea82-4025-a0b7-aab178dc3287",
               "leftValue": "={{ $('Saved').first().json.ok }}",
               "rightValue": "",
               "operator": {
@@ -369,7 +369,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "fd2c96c1-a19a-4fcf-b18e-f08042c766b1",
+      "id": "1a1cb60c-4e38-4b51-b0d7-c848c54c4966",
       "position": [
         2880,
         0
@@ -389,7 +389,7 @@
           },
           "conditions": [
             {
-              "id": "c27987c6-f13e-4403-94c5-6c8101d04d73",
+              "id": "d370ecdd-f5fd-4c78-b3ef-c26d832b207f",
               "leftValue": "={{ $('Config').first().json.notify }}",
               "rightValue": "",
               "operator": {
@@ -404,7 +404,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "44db2a71-fe06-4695-ba09-09bb31cf8998",
+      "id": "7710189f-3a34-41a9-b118-908fe2417f4e",
       "position": [
         3120,
         0
@@ -453,7 +453,7 @@
           "parse_mode": "HTML"
         }
       },
-      "id": "99e91d33-d417-4046-b974-360bfe297f12",
+      "id": "bf7dc24b-6235-40fe-8fd0-bfed6c180aaf",
       "position": [
         3360,
         0
@@ -466,7 +466,7 @@
       "parameters": {
         "jsCode": "// Runner · Approval sent — collapse the per-item Telegram results into one success item for Result.\nconst sent = $input.all().map((i) => i.json);\nconst failed = sent.filter((s) => s.error || s.ok === false).length;\nreturn [{ json: { ok: true, telegram_sent: sent.length - failed, telegram_failed: failed } }];\n"
       },
-      "id": "33814fde-6ede-407a-b457-57599fe8d834",
+      "id": "96c9e704-cb87-444e-9ab5-ce85d39b2636",
       "position": [
         3360,
         200
@@ -479,7 +479,7 @@
       "parameters": {
         "jsCode": "// Runner · Run result — every path (success or failure) ends here in one shape: rows for agent_runs, events, work_orders.\nconst cfg = $('Config').first().json;\nconst j = $input.first().json;\nconst parsed = $('Parse output').isExecuted ? $('Parse output').first().json : {};\nconst saved = $('Saved').isExecuted ? $('Saved').all().map((i) => i.json).filter((x) => x.id) : [];\nconst ok = j.ok === true && saved.length > 0;\nconst error = ok ? null : String(j.error || 'Unknown error').slice(0, 2000);\nconst ids = saved.map((s) => s.id);\nconst br = $('Build request').isExecuted ? $('Build request').first().json : {};\n\nreturn [{\n  json: {\n    ok,\n    error,\n    work_order_id: cfg.work_order_id,\n    work_order_patch: ok\n      ? { status: 'done', result: { content_item_ids: ids, summary: parsed.summary || null }, error: null, finished_at: new Date().toISOString() }\n      : { status: 'failed', error, finished_at: new Date().toISOString() },\n    run: {\n      brand_id: cfg.brand_id,\n      work_order_id: cfg.work_order_id,\n      agent_id: cfg.agent_id,\n      prompt_version: br.prompt_version || null,\n      status: ok ? 'success' : 'error',\n      input: { task: cfg.task, payload: cfg.payload },\n      output: { content_item_ids: ids, summary: parsed.summary || null, problems: parsed.problems || [], usage: parsed.usage || null, model: parsed.model || null },\n      error,\n      started_at: cfg.started_at,\n      finished_at: new Date().toISOString(),\n    },\n    event: {\n      brand_id: cfg.brand_id,\n      source: cfg.agent_id || 'runner',\n      work_order_id: cfg.work_order_id,\n      type: 'result',\n      status: ok ? 'success' : 'error',\n      payload: { content_item_ids: ids, summary: parsed.summary || null, error },\n    },\n    log: cfg.ok === true,               // bad requests are not logged: their ids may not exist\n    // Failure notice for the CEO (no buttons).\n    notice: ok ? null : `❌ ${cfg.agent_id || 'Agent'} failed for ${cfg.brand_id || '?'}:\\n${error}`,\n    chat_id: cfg.ceo_chat_id,\n  },\n}];\n"
       },
-      "id": "5cd28f62-c927-453e-a10c-31e41c55bd4c",
+      "id": "b7fc3a76-f424-48fb-abbe-3793baaf6147",
       "position": [
         960,
         200
@@ -499,7 +499,7 @@
           },
           "conditions": [
             {
-              "id": "424b6096-bab6-4b8a-8299-bdeb541198ec",
+              "id": "83e531bc-e9b2-4828-a29d-01b2f41814bf",
               "leftValue": "={{ $json.log }}",
               "rightValue": "",
               "operator": {
@@ -514,7 +514,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "c2a874cb-fd07-478d-86e7-490dabd7f2a8",
+      "id": "863c0511-9069-4cee-a1de-655ef85e1ff0",
       "position": [
         1200,
         200
@@ -556,7 +556,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "94f82eba-0d8c-485d-9a45-769dd80f7df8",
+      "id": "edd1bc7f-d480-4d78-ba7f-9ec1dc57e7a4",
       "position": [
         1440,
         200
@@ -598,7 +598,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "aaf9006a-b0d6-4bdb-8042-1459c7b1d4d3",
+      "id": "c17e06a8-2dff-405e-a953-99988bb81a3b",
       "position": [
         1680,
         200
@@ -618,7 +618,7 @@
           },
           "conditions": [
             {
-              "id": "43ffd21f-3b3e-4d67-985a-318b1bfc4817",
+              "id": "24bd980e-7abc-4387-8fe2-ce10e8731992",
               "leftValue": "={{ !!$('Run result').first().json.work_order_id }}",
               "rightValue": "",
               "operator": {
@@ -633,7 +633,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "a2222b40-9b97-4b81-82ed-24ced2ed1677",
+      "id": "06ea103c-e5a1-441e-8e73-61e133af30cd",
       "position": [
         1920,
         200
@@ -684,7 +684,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "1ea37f3f-3945-4130-81c3-787b73b1707b",
+      "id": "b269e431-307f-467c-99a4-9a4397403d54",
       "position": [
         2160,
         200
@@ -704,7 +704,7 @@
           },
           "conditions": [
             {
-              "id": "c6774915-183b-40f7-8d02-68a42836b7cd",
+              "id": "77fbfd29-d766-4dd1-9913-8700460dee03",
               "leftValue": "={{ !$('Run result').first().json.ok }}",
               "rightValue": "",
               "operator": {
@@ -719,7 +719,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "eb01069c-7523-41b9-aaff-8dfab8b3860b",
+      "id": "b264dabb-d8d8-4dee-a263-6953bcfe2007",
       "position": [
         1440,
         400
@@ -743,7 +743,7 @@
           "appendAttribution": false
         }
       },
-      "id": "6b581693-e7da-4454-8053-a237d6b17a96",
+      "id": "2dd2f79d-6a0e-434e-9ad8-0b377ab54ffb",
       "position": [
         1680,
         400

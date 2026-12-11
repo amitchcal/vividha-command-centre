@@ -20,7 +20,7 @@ test("unit switcher lists the core first, then the child units", async ({ page }
   const options = page.locator('form.brand-switch select[name="brand"] option');
   await expect(options.first()).toContainText("Vividha Enterprise · Core");
   const texts = await options.allTextContents();
-  for (const t of ["AccelSmith", "Affiqube"]) expect(texts.some((x) => x.includes(t)), `${t} in the switcher`).toBe(true);
+  for (const t of ["AccelPro", "AccelSmith", "Affiqube"]) expect(texts.some((x) => x.includes(t)), `${t} in the switcher`).toBe(true);
   await expect(page.locator(".unit-kind")).toContainText("Core");
 });
 
@@ -42,5 +42,5 @@ for (const [path, name] of PAGES) {
 test("competitors page shows the tracked list", async ({ page }) => {
   await openClean(page, "/competitors");
   await expect(page.locator(".comp-row input[name^='url_']").first()).toHaveValue(/^https?:\/\//);
-  await expect(page.getByText(/tracked/)).toBeVisible();
+  await expect(page.locator("p.muted.small", { hasText: "tracked ·" })).toBeVisible();
 });

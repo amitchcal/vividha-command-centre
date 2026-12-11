@@ -1,7 +1,10 @@
 # Changelog
 
 ## 0.8.0 · in progress
-- **Core unit (US-24):** "Vividha Enterprise · Core (all modules)" runs on AccelPro's live setup; AccelSmith and Affiqube are child units. Switched-off modules show as "Next phase" in the sidebar and on the page.
+- **Core unit (US-24):** "Vividha Enterprise · Core (all modules)" is its own unit (`vividha`), a template copied from AccelPro's set-up with a Vividha profile and two sample posts. AccelPro Academy, AccelSmith and Affiqube are child units; AccelPro has every module on. Switched-off modules show as "Next phase" in the sidebar and on the page.
+- **Unit switcher** switches on change and keeps the chosen unit after a reload (the old Switch button reset the dropdown).
+- **Workflows:** core emails send from info@vividhaenterprise.com (Vividha · Send); the weekly report and competitor brief run for the core and AccelPro; the CEO bot accepts `core`. Re-import wf_act_email_send, wf_feed_weekly_report, wf_feed_competitors, wf_core_ceo_bot.
+- **End-to-end tests (US-26):** Playwright suite on GitHub Actions (Actions › E2E › Run workflow).
 - **Role model (US-25):** CEO sees and approves everything; department heads (logins later) only their department. Checks wired into the sidebar, Pending actions and approvals.
 - Vividha wordmark in the sidebar; "Business unit" switcher.
 

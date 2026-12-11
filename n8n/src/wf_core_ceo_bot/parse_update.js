@@ -2,9 +2,9 @@
 // Commands:  /run <brand> <AG-xx> <task>   start an agent    ·   /help
 const CEO_CHAT_ID = '8697543681';
 // Brand codes as stored in the database, with the names the CEO may type. AccelSmith's code is still "consulting".
-const BRANDS = { accelpro: 'AccelPro Academy', consulting: 'AccelSmith', affiqube: 'Affiqube' };
-const ALIAS = { accelsmith: 'consulting', smith: 'consulting', academy: 'accelpro' };
-const brandList = 'accelpro (AccelPro Academy), accelsmith (AccelSmith), affiqube (Affiqube)';
+const BRANDS = { vividha: 'Vividha Enterprise (core)', accelpro: 'AccelPro Academy', consulting: 'AccelSmith', affiqube: 'Affiqube' };
+const ALIAS = { accelsmith: 'consulting', smith: 'consulting', academy: 'accelpro', core: 'vividha', vividhaenterprise: 'vividha' };
+const brandList = 'core (Vividha Enterprise), accelpro (AccelPro Academy), accelsmith (AccelSmith), affiqube (Affiqube)';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const u = $input.first().json;
 

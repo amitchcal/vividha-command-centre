@@ -21,6 +21,7 @@ function prepare(dir, file) {
   for (const n of wf.nodes) {
     if (n.name === 'Config') {
       n.parameters.jsCode = n.parameters.jsCode
+        .replace("const BRANDS = ['vividha', 'accelpro'];", "const BRANDS = ['accelpro'];")   // feeders: one brand keeps the checks exact
         .replace("'https://crxhjbilasvmemawgcsb.supabase.co'", `'${MOCK}'`)
         .replace('`https://graph.facebook.com/${GRAPH_VERSION}`', '`' + MOCK + '/${GRAPH_VERSION}`')
         .replace("'https://www.googleapis.com/youtube/v3'", `'${MOCK}/youtube/v3'`)
@@ -181,7 +182,7 @@ const checks = {
   ],
   feed_comp_none: (c) => [
     ['No agent started and no page fetched', has(c, 'POST /webhook/ag-run').length === 0 && c.every((x) => !x.key.includes('/site/'))],
-    ['Skip logged with a clear note', (() => { const e = has(c, 'POST /rest/v1/events')[0]?.body?.[0]; return e?.type === 'feed_skipped' && /No competitor URLs/.test(e.payload.note); })()],
+    ['Skip logged with a clear note', (() => { const e = has(c, 'POST /rest/v1/events')[0]?.body?.[0]; return e?.type === 'feed_skipped' && /No tracked competitors/.test(e.payload.note); })()],
   ],
   feed_inbox: (c) => [
     ['Only the real enquiry goes to AG-15', has(c, 'POST /webhook/ag-run').length === 1],
@@ -230,6 +231,7 @@ let failed = 0;
 for (const s of scenarios) {
   const { calls, out } = runScenario(s);
   console.log(`\n== ${s} (${calls.length} API calls)`);
+  if (process.env.E2E_DEBUG) console.log(JSON.stringify(calls.map((x) => [x.key, x.body])).slice(0, 3000));
   for (const [label, pass] of checks[s](calls)) {
     console.log(`${pass ? '  PASS' : '  FAIL'}  ${label}`);
     if (!pass) failed++;

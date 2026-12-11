@@ -5,7 +5,7 @@
       "name": "Webhook (AG-06)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "webhookId": "9f82bd6d-9f97-4c84-a4b0-eb8b9c96090b",
+      "webhookId": "6f592934-8aaa-42a7-ba97-b04a5fefc9a3",
       "credentials": {
         "httpHeaderAuth": {
           "id": "zqjInjHeLCN3nIAz",
@@ -19,7 +19,7 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "3b29b8a6-e2dc-40d1-b9d6-753dd9927c98",
+      "id": "8436d229-b4f1-4e45-b175-82f2b17f4273",
       "position": [
         0,
         0
@@ -36,7 +36,7 @@
           "responseCode": 202
         }
       },
-      "id": "ef05a8c6-282d-46b5-86dc-2c83cb073c3f",
+      "id": "4b15c876-0a09-4fc4-833d-2e68b85aaa05",
       "position": [
         240,
         0
@@ -47,7 +47,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "bccf4bad-654a-4bb2-914d-6299e6f537a3",
+      "id": "18098daf-9daa-4ed1-ba47-6ab024711b5b",
       "position": [
         0,
         200
@@ -60,7 +60,7 @@
       "parameters": {
         "jsCode": "// AG-06 · Test input — used only by \"Run test\" (manual). Paste the content item id to publish.\nreturn [{ json: { brand_id: 'accelpro', content_item_id: 'PASTE-CONTENT-ITEM-ID' } }];\n"
       },
-      "id": "3a639351-0162-4c6c-97bd-5377cb1c11f6",
+      "id": "e7709b25-e1d5-4987-aed8-ffb5f7d9eb40",
       "position": [
         240,
         200
@@ -73,7 +73,7 @@
       "parameters": {
         "jsCode": "// AG-06 · Config — normalise the request and set run constants. Stories: US-04, US-06.\n// Edit GRAPH_VERSION here when Meta retires a version.\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst GRAPH_VERSION = 'v26.0';\n\nconst raw = $input.first().json;\nconst req = raw && typeof raw.body === 'object' && raw.body !== null ? raw.body : raw;\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\n\nconst brand = String(req.brand_id || '').trim();\nconst item = String(req.content_item_id || '').trim();\nconst errors = [];\nif (!/^[a-z0-9_]+$/.test(brand)) errors.push('brand_id is missing or invalid');\nif (!UUID.test(item)) errors.push('content_item_id is missing or not a UUID');\n\n// Start of \"today\" in IST, for the daily posting limit.\nconst now = new Date();\nconst ist = new Date(now.getTime() + 330 * 60000);\nconst todayStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60000);\n\nreturn [{\n  json: {\n    agent_id: 'AG-06',\n    ok: errors.length === 0,\n    error: errors.length ? errors.join('; ') : null,\n    brand_id: brand,\n    content_item_id: item,\n    work_order_id: UUID.test(String(req.work_order_id || '')) ? req.work_order_id : null,\n    supabase_url: SUPABASE_URL,\n    graph_url: `https://graph.facebook.com/${GRAPH_VERSION}`,\n    started_at: now.toISOString(),\n    today_start: todayStart.toISOString(),\n  },\n}];\n"
       },
-      "id": "ce3fc6c9-75d2-4383-b7ac-2d92dd7bc982",
+      "id": "33291061-b1ea-4309-99b4-b570e2d34e71",
       "position": [
         480,
         0
@@ -106,7 +106,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "f8b730cb-1faa-4b09-abeb-3dac15c96b74",
+      "id": "6b224eca-61f8-48e7-a019-96c449060de0",
       "position": [
         720,
         0
@@ -119,7 +119,7 @@
       "parameters": {
         "jsCode": "// Shared · Check claim — did claim_for_publish lock the item for us? (no double posts, brand check). US-04.\nconst cfg = $('Config').first().json;\nconst res = $input.first().json;\nconst short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 300);\n\nif (!cfg.ok) return [{ json: { claimed: false, reason: `Bad request: ${cfg.error}` } }];\nif (res.statusCode !== 200) {\n  return [{ json: { claimed: false, reason: `Claim failed: HTTP ${res.statusCode} ${short(res.body)}` } }];\n}\nconst rows = Array.isArray(res.body) ? res.body : [];\nif (!rows.length) {\n  return [{ json: { claimed: false, reason: 'Not claimable: item is not scheduled/failed, is already published, or belongs to another brand' } }];\n}\nreturn [{ json: { claimed: true, item: rows[0] } }];\n"
       },
-      "id": "78ef1d55-24d3-4ddc-82fa-5d4c974c1e12",
+      "id": "baeb2ca8-d493-4e13-9838-f5cab65c97aa",
       "position": [
         960,
         0
@@ -139,7 +139,7 @@
           },
           "conditions": [
             {
-              "id": "cb0bd4b9-9b5f-4852-a9ed-3d4655c44b84",
+              "id": "40b23236-20ce-4378-b5ea-db750958083a",
               "leftValue": "={{ $json.claimed }}",
               "rightValue": "",
               "operator": {
@@ -154,7 +154,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "66795518-c7b2-4312-84b2-694f419273e9",
+      "id": "49448fb2-d723-432f-909b-4926d78d0034",
       "position": [
         1200,
         0
@@ -196,7 +196,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "1451d5f1-7905-4f34-9caa-75b9036df111",
+      "id": "9d8ed91e-5255-4b54-bb6f-f81d520f7940",
       "position": [
         1440,
         0
@@ -243,7 +243,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "03eafc50-3bfa-4f7e-9322-81db702d5f12",
+      "id": "4c5c9057-18ad-4383-a23a-94ce5de60be3",
       "position": [
         1440,
         200
@@ -298,7 +298,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "fa162241-3039-4bd2-a4d9-f7014cdfe815",
+      "id": "26741e8d-e4a0-417a-88de-c8df3ffc3098",
       "position": [
         1680,
         0
@@ -311,7 +311,7 @@
       "parameters": {
         "jsCode": "// AG-06 · Preflight — channel set-up, daily limit and content checks before calling Meta. US-04, NFR-Limits.\nconst { item } = $('Check claim').first().json;\nconst ch = $('Get Meta channels').first().json;\nconst today = $input.first().json;\nconst fail = (error) => [{ json: { ok: false, error } }];\n\nif (!['facebook', 'instagram'].includes(item.channel)) {\n  return fail(`AG-06 publishes Facebook and Instagram only; this item's channel is \"${item.channel}\"`);\n}\nif (ch.statusCode !== 200 || !Array.isArray(ch.body)) return fail(`Could not read channels: HTTP ${ch.statusCode}`);\n\nconst fb = ch.body.find((c) => c.platform === 'facebook');\nconst ig = ch.body.find((c) => c.platform === 'instagram');\nconst target = item.channel === 'facebook' ? fb : ig;\nif (!target) return fail(`No ${item.channel} channel is set up for brand \"${item.brand_id}\"`);\nif (target.status === 'disabled') return fail(`The ${item.channel} channel for \"${item.brand_id}\" is disabled`);\nif (!fb || !fb.account_ref) return fail('Facebook Page ID is missing: set channels.account_ref for platform \"facebook\"');\nif (item.channel === 'instagram' && !ig.account_ref) {\n  return fail('Instagram user ID is missing: set channels.account_ref for platform \"instagram\"');\n}\n\nconst used = today.statusCode === 200 && Array.isArray(today.body) ? today.body.length : 0;\nif (target.daily_limit != null && used >= target.daily_limit) {\n  return fail(`Daily limit reached for ${item.channel}: ${used} of ${target.daily_limit} posts already published today (IST)`);\n}\n\n// Content\nconst media = (Array.isArray(item.media_refs) ? item.media_refs : []).filter((m) => m && m.url);\nif (media.length > 1 || item.type === 'carousel') return fail('Carousels are not supported in v1: attach one image or one video');\nconst first = media[0] || null;\nif (first && !/^https:\\/\\//i.test(first.url)) return fail('Media URL must be a public https link');\nconst kind = first ? (first.kind || (/\\.(mp4|mov|m4v)(\\?|$)/i.test(first.url) ? 'video' : 'image')) : null;\n\nconst tagList = (Array.isArray(item.hashtags) ? item.hashtags : []).map((t) => (String(t).startsWith('#') ? t : `#${t}`));\nconst text = [item.body || '', tagList.join(' ')].filter(Boolean).join('\\n\\n').trim();\n\nlet plan;\nif (item.channel === 'facebook') {\n  if (!text && !first) return fail('Nothing to post: the item has no text and no media');\n  if (!first) plan = { edge: 'feed', body: { message: text } };\n  else if (kind === 'video') plan = { edge: 'videos', body: { file_url: first.url, description: text } };\n  else plan = { edge: 'photos', body: { url: first.url, caption: text } };\n} else {\n  if (!first) return fail('Instagram needs one image or one video');\n  if (text.length > 2200) return fail(`Instagram caption is ${text.length} characters; the limit is 2,200`);\n  if (tagList.length > 30) return fail(`Instagram allows 30 hashtags; this item has ${tagList.length}`);\n  plan = kind === 'video'\n    ? { edge: 'media', body: { media_type: 'REELS', video_url: first.url, caption: text } }\n    : { edge: 'media', body: { image_url: first.url, caption: text } };\n}\n\nreturn [{\n  json: {\n    ok: true,\n    brand_id: item.brand_id,\n    channel: item.channel,\n    page_id: String(fb.account_ref),\n    ig_user_id: ig && ig.account_ref ? String(ig.account_ref) : null,\n    plan,\n    used_today: used,\n  },\n}];\n"
       },
-      "id": "365772a3-d9ad-4471-b93c-79d436d78984",
+      "id": "8bd0129a-4903-4eec-bae5-a53974718a5e",
       "position": [
         1920,
         0
@@ -331,7 +331,7 @@
           },
           "conditions": [
             {
-              "id": "3b9e07f4-b0ef-43fe-a3de-f7591af8364e",
+              "id": "ce850c9d-7db5-4100-8e6a-e7fb984495ea",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -346,7 +346,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "767761de-f06f-4dda-9b8f-ca842b285d18",
+      "id": "2eb407c3-045e-4c78-85b6-05ce4f9d6b34",
       "position": [
         2160,
         0
@@ -369,7 +369,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "d8eb4b1f-1211-49c8-a873-5dc8743d1b84",
+                    "id": "91f30b4f-d121-4efe-8cdb-5f20d087937a",
                     "leftValue": "={{ $json.brand_id }}",
                     "rightValue": "accelpro",
                     "operator": {
@@ -390,7 +390,7 @@
           "renameFallbackOutput": "no credential"
         }
       },
-      "id": "3e892242-0e58-43ad-9179-fc5b0e1c7650",
+      "id": "f1a84974-8c42-45d7-8772-bf2e856b3cfb",
       "position": [
         2400,
         0
@@ -429,7 +429,7 @@
           "name": "AccelPro · Meta"
         }
       },
-      "id": "90776bc1-68a3-47c6-abb4-47faa2f8b0b4",
+      "id": "23c7ac3b-04af-46cb-bfbb-637d80696897",
       "position": [
         2640,
         0
@@ -442,7 +442,7 @@
       "parameters": {
         "jsCode": "// AG-06 · No credential — this brand has no Meta credential in the workflow yet. US-06.\nconst pre = $input.first().json;\nreturn [{\n  json: {\n    ok: false,\n    error: `No Meta credential is set up for brand \"${pre.brand_id}\". In n8n: duplicate \"Page token · AccelPro\", `\n      + `set its credential to \"<Brand> · Meta\", and add a rule for \"${pre.brand_id}\" in \"Pick brand credential\".`,\n  },\n}];\n"
       },
-      "id": "d7890c5a-8b34-4d5e-b57e-bd5c5fecb6c9",
+      "id": "77ea1fde-d7b8-43ec-9afa-987a5275d76e",
       "position": [
         2640,
         200
@@ -455,7 +455,7 @@
       "parameters": {
         "jsCode": "// AG-06 · Verify page — the credential must manage this exact Page (and its linked Instagram).\n// Blocks a wrong credential from posting to another brand (blast-radius check). US-04, US-06.\nconst cfg = $('Config').first().json;\nconst pre = $('Preflight').first().json;\nconst r = $input.first().json;\nconst fail = (error) => [{ json: { ok: false, error } }];\nconst graphError = (res) => {\n  const e = res.body && res.body.error;\n  return e ? `Meta error ${e.code || ''}${e.error_subcode ? '/' + e.error_subcode : ''}: ${e.message}` : `Meta HTTP ${res.statusCode}`;\n};\n\nif (r.statusCode !== 200) return fail(`Could not open Page ${pre.page_id} with this credential. ${graphError(r)}`);\nconst token = r.body && r.body.access_token;\nif (!token) {\n  return fail(`The Meta credential cannot manage Page ${pre.page_id} (no Page token returned). `\n    + 'Check the token has pages_manage_posts and the Page is assigned to it.');\n}\nif (r.body.id && String(r.body.id) !== pre.page_id) return fail(`Brand check failed: asked for Page ${pre.page_id}, got ${r.body.id}`);\n\nif (pre.channel === 'instagram') {\n  const linked = r.body.instagram_business_account && r.body.instagram_business_account.id;\n  if (!linked) return fail(`Page ${pre.page_id} has no linked Instagram business account`);\n  if (String(linked) !== pre.ig_user_id) {\n    return fail(`Brand check failed: Page ${pre.page_id} is linked to Instagram ${linked}, but the channel is set to ${pre.ig_user_id}`);\n  }\n}\n\nconst target = pre.channel === 'facebook' ? pre.page_id : pre.ig_user_id;\nreturn [{\n  json: {\n    ok: true,\n    channel: pre.channel,\n    request_url: `${cfg.graph_url}/${target}/${pre.plan.edge}`,\n    request_body: { ...pre.plan.body, access_token: token },\n    token,\n  },\n}];\n"
       },
-      "id": "d9973f29-ced8-4d1c-bb76-bef45f39cfc5",
+      "id": "833afce3-f30b-473c-8327-f5fb5b4c1e5d",
       "position": [
         2880,
         0
@@ -475,7 +475,7 @@
           },
           "conditions": [
             {
-              "id": "6d047805-a475-4cd2-983e-9e50900ec5cd",
+              "id": "2dbec33e-38fa-48b6-85be-b1f692477e2a",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -490,7 +490,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "cc2f1b89-94c8-4e0e-a8bb-ea24edf9154f",
+      "id": "cd132eac-c622-44a1-a38c-efbb213d1959",
       "position": [
         3120,
         0
@@ -510,7 +510,7 @@
           },
           "conditions": [
             {
-              "id": "cdcec0ad-4896-40ee-b72f-fe59b5110a93",
+              "id": "70bb4cf9-b8e7-486b-b8a4-8b9b624096fa",
               "leftValue": "={{ $json.channel }}",
               "rightValue": "facebook",
               "operator": {
@@ -524,7 +524,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "24d949bc-341f-42bd-abfa-067b3a08d721",
+      "id": "8c83a403-7f62-4ca4-ba74-69bd43165c6f",
       "position": [
         3360,
         0
@@ -549,7 +549,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.request_body) }}"
       },
-      "id": "c3fde3c6-d58d-41ca-9b5f-2d2760f2a241",
+      "id": "ba5477f0-c326-4e45-9b21-2ecc3bd81082",
       "position": [
         3600,
         0
@@ -562,7 +562,7 @@
       "parameters": {
         "jsCode": "// AG-06 · Facebook result — did the Page post succeed? Error text is kept verbatim (US-05).\nconst r = $input.first().json;\nconst e = r.body && r.body.error;\nif (r.statusCode !== 200 || e) {\n  return [{ json: { ok: false, error: e ? `Meta error ${e.code || ''}: ${e.message}` : `Meta HTTP ${r.statusCode}` } }];\n}\nconst id = r.body.post_id || r.body.id;\nif (!id) return [{ json: { ok: false, error: 'Facebook returned no post id' } }];\nreturn [{ json: { ok: true, post_id: String(id) } }];\n"
       },
-      "id": "f761ae31-f57d-47e6-831b-f86e6df68665",
+      "id": "9c9a06ca-3b61-4d0a-8bf4-ba0efaacce11",
       "position": [
         3840,
         0
@@ -582,7 +582,7 @@
           },
           "conditions": [
             {
-              "id": "f9bf9050-a1fe-4030-b551-82adffa6f0d3",
+              "id": "11a75c8d-9de0-4b5e-bd04-5f336870190c",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -597,7 +597,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "b1e76189-43a0-4b69-8c03-42341005ae04",
+      "id": "d1b5217e-f46a-4480-89ef-08223be04d2d",
       "position": [
         4080,
         0
@@ -632,7 +632,7 @@
           ]
         }
       },
-      "id": "02c27082-d838-4e20-86de-9ad8090f3fe1",
+      "id": "5ea2ffaf-bb37-441b-bc1d-3382d8ed9d2a",
       "position": [
         4320,
         0
@@ -645,7 +645,7 @@
       "parameters": {
         "jsCode": "// AG-06 · Facebook done — add the public link. The post is already live, so a failed lookup is not a failure.\nconst prev = $('Facebook result').first().json;\nconst r = $input.first().json;\nlet url = r.statusCode === 200 && r.body ? r.body.permalink_url : null;\nif (url && url.startsWith('/')) url = `https://www.facebook.com${url}`;\nif (!url) url = `https://www.facebook.com/${prev.post_id}`;\nreturn [{ json: { ok: true, post_id: prev.post_id, url } }];\n"
       },
-      "id": "11ec4b90-bd97-4129-8af4-61ed7c603793",
+      "id": "912ddeed-91c6-4202-9cbb-d258a864fbe3",
       "position": [
         4560,
         0
@@ -670,7 +670,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.request_body) }}"
       },
-      "id": "becafd76-fd6b-4180-a3a0-0247864957a7",
+      "id": "5db5442e-7497-4d57-9652-f21646c24db3",
       "position": [
         3600,
         200
@@ -683,7 +683,7 @@
       "parameters": {
         "jsCode": "// AG-06 · Instagram container — step 1 of 2: Meta has accepted the media for processing. US-04.\nconst r = $input.first().json;\nconst e = r.body && r.body.error;\nif (r.statusCode !== 200 || e || !r.body.id) {\n  return [{ json: { ok: false, error: e ? `Meta error ${e.code || ''}: ${e.message}` : `Meta HTTP ${r.statusCode}: no container id` } }];\n}\nreturn [{ json: { ok: true, container_id: String(r.body.id) } }];\n"
       },
-      "id": "f5e41d84-83a4-40a1-9e41-644c18e164ae",
+      "id": "fec9626f-d96f-4fc5-9750-cd6ff967891a",
       "position": [
         3840,
         200
@@ -703,7 +703,7 @@
           },
           "conditions": [
             {
-              "id": "bc0ef636-0396-4791-aa8a-57fde06a5e25",
+              "id": "ee19d8a6-d0d5-451a-b164-a3e7a7727366",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -718,7 +718,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "ed831ab2-283e-4b2e-b00f-d56ddd3c8b22",
+      "id": "928f1664-5e36-40a0-a576-167f69ee7dfc",
       "position": [
         4080,
         200
@@ -728,12 +728,12 @@
       "name": "Wait 10 s",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "webhookId": "2ea44655-a546-4767-b619-de91efa268fd",
+      "webhookId": "9dcc823a-da9e-457e-b21e-5caddb921243",
       "parameters": {
         "amount": 10,
         "unit": "seconds"
       },
-      "id": "7841e514-24c5-4bdc-b3bb-3af63b6dc0c8",
+      "id": "87fdc457-d189-482a-9683-218f069423cc",
       "position": [
         4320,
         200
@@ -768,7 +768,7 @@
           ]
         }
       },
-      "id": "cc5ac5b6-09df-4d84-8e40-2917372c2f05",
+      "id": "cd2a932d-db6e-4467-bd2c-b7648017e74b",
       "position": [
         4560,
         200
@@ -781,7 +781,7 @@
       "parameters": {
         "jsCode": "// AG-06 · Instagram status — poll until the container is ready. Reels can take minutes.\n// next = publish | wait | fail. Max 30 checks x 10 s = 5 minutes.\nconst MAX_CHECKS = 30;\nconst c = $('Instagram container').first().json;\nconst r = $input.first().json;\nconst attempt = $runIndex + 1;\nconst e = r.body && r.body.error;\n\nif (r.statusCode !== 200 || e) {\n  return [{ json: { next: 'fail', ok: false, error: e ? `Meta error ${e.code || ''}: ${e.message}` : `Meta HTTP ${r.statusCode}` } }];\n}\nconst s = r.body.status_code;\nif (s === 'FINISHED') return [{ json: { next: 'publish', ok: true, container_id: c.container_id } }];\nif (s === 'ERROR' || s === 'EXPIRED') {\n  return [{ json: { next: 'fail', ok: false, error: `Instagram could not process the media (${s}): ${r.body.status || 'no detail'}` } }];\n}\nif (attempt >= MAX_CHECKS) {\n  return [{ json: { next: 'fail', ok: false, error: `Instagram was still processing after ${MAX_CHECKS} checks (last status ${s})` } }];\n}\nreturn [{ json: { next: 'wait', ok: true, attempt } }];\n"
       },
-      "id": "a37a3851-cf9f-41c0-b219-56fc3a7de623",
+      "id": "45c8033b-c3c6-40f9-a57c-43a75068bb60",
       "position": [
         4800,
         0
@@ -804,7 +804,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "47afa6c7-4e67-46c9-845b-478fb86bd4e0",
+                    "id": "8afccbb7-e1f7-438f-92d7-9d1e59b7f57d",
                     "leftValue": "={{ $json.next }}",
                     "rightValue": "publish",
                     "operator": {
@@ -828,7 +828,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "394f6317-2cf8-45ff-8bb9-96d20b42e936",
+                    "id": "545ae5c1-3b06-4a26-8741-2a5d011badbf",
                     "leftValue": "={{ $json.next }}",
                     "rightValue": "wait",
                     "operator": {
@@ -852,7 +852,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "1e16404a-ee12-48a7-a884-b3cd3127fedb",
+                    "id": "cf0754a7-c30b-4b9d-ba26-dc0b497e607f",
                     "leftValue": "={{ $json.next }}",
                     "rightValue": "fail",
                     "operator": {
@@ -870,7 +870,7 @@
         },
         "options": {}
       },
-      "id": "98958c8b-3096-4f15-92aa-5f4710e8aaf8",
+      "id": "b36d22c2-3f67-4eff-bac1-0db81b70b44b",
       "position": [
         5040,
         0
@@ -895,7 +895,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ creation_id: $('Instagram container').first().json.container_id, access_token: $('Verify page').first().json.token }) }}"
       },
-      "id": "28ba58c8-6216-4bbd-a51f-71a89134bcb5",
+      "id": "c2a10c94-ec07-429b-9594-118c3e9cc125",
       "position": [
         5280,
         0
@@ -908,7 +908,7 @@
       "parameters": {
         "jsCode": "// AG-06 · Instagram publish — step 2 of 2: the post is live.\nconst r = $input.first().json;\nconst e = r.body && r.body.error;\nif (r.statusCode !== 200 || e || !r.body.id) {\n  return [{ json: { ok: false, error: e ? `Meta error ${e.code || ''}: ${e.message}` : `Meta HTTP ${r.statusCode}: no media id` } }];\n}\nreturn [{ json: { ok: true, post_id: String(r.body.id) } }];\n"
       },
-      "id": "f5550dba-e940-4126-a877-08e00fbaa07a",
+      "id": "5d029ce5-c9f6-4ac6-afe5-d9ecdef22a47",
       "position": [
         5520,
         0
@@ -928,7 +928,7 @@
           },
           "conditions": [
             {
-              "id": "04e5f244-098a-4ff7-a0c0-54e9e91aec07",
+              "id": "d69b5328-ce15-4c4f-89ec-c1c7e3c90921",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -943,7 +943,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "e9b58657-d651-45f8-bf88-22914437c23e",
+      "id": "91204be2-2ae5-4527-9961-1ca8d45ede53",
       "position": [
         5760,
         0
@@ -978,7 +978,7 @@
           ]
         }
       },
-      "id": "2fb4a1e9-66df-400d-a389-a693a8ea561a",
+      "id": "12db7e25-e489-459a-917d-e6cea483f53c",
       "position": [
         6000,
         0
@@ -991,7 +991,7 @@
       "parameters": {
         "jsCode": "// AG-06 · Instagram done — add the public link. The post is already live, so a failed lookup is not a failure.\nconst prev = $('Instagram publish').first().json;\nconst r = $input.first().json;\nconst url = r.statusCode === 200 && r.body && r.body.permalink ? r.body.permalink : null;\nreturn [{ json: { ok: true, post_id: prev.post_id, url } }];\n"
       },
-      "id": "30a2a23f-a87d-40b1-89db-600d1c8c2495",
+      "id": "3699b178-c5e7-41d2-b4fa-616736136b97",
       "position": [
         6240,
         0
@@ -1004,7 +1004,7 @@
       "parameters": {
         "jsCode": "// Shared · Result — every path (success or failure) ends here in one shape.\nconst j = $input.first().json;\nconst ok = j.ok === true;\nreturn [{\n  json: {\n    ok,\n    url: ok ? j.url || null : null,\n    post_id: ok ? j.post_id || null : null,\n    error: ok ? null : String(j.error || 'Unknown error').slice(0, 2000),\n  },\n}];\n"
       },
-      "id": "dc0a47f2-e2c4-4f77-9d61-001dc808c677",
+      "id": "d07e0dd8-f1cc-40b7-a2c5-4e5e9a66f1fe",
       "position": [
         2400,
         200
@@ -1037,7 +1037,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "a5a48b8e-5bbb-4c7a-8848-5b96fa6cace8",
+      "id": "b70eb268-1767-444d-afa8-535b7cb105bc",
       "position": [
         2640,
         400
@@ -1050,7 +1050,7 @@
       "parameters": {
         "jsCode": "// Shared · Run summary — rows for agent_runs and events (Agent Console, US-05).\nconst cfg = $('Config').first().json;\nconst item = $('Check claim').first().json.item;\nconst res = $('Result').first().json;\nconst fin = $input.first().json;\nconst finishOk = fin.statusCode >= 200 && fin.statusCode < 300;\nconst error = res.error || (finishOk ? null\n  : `Posted, but finish_publish failed (HTTP ${fin.statusCode}); the item is stuck in \"publishing\" — fix it by hand`);\n\nreturn [{\n  json: {\n    run: {\n      brand_id: cfg.brand_id,\n      work_order_id: cfg.work_order_id,\n      agent_id: cfg.agent_id,\n      status: res.ok && finishOk ? 'success' : 'error',\n      input: { content_item_id: item.id, channel: item.channel },\n      output: { url: res.url, post_id: res.post_id },\n      error,\n      started_at: cfg.started_at,\n      finished_at: new Date().toISOString(),\n    },\n    event: {\n      brand_id: cfg.brand_id,\n      source: cfg.agent_id,\n      work_order_id: cfg.work_order_id,\n      type: 'publish',\n      status: res.ok && finishOk ? 'success' : 'error',\n      payload: { content_item_id: item.id, channel: item.channel, url: res.url, error },\n    },\n  },\n}];\n"
       },
-      "id": "3579b434-93d1-40e9-9783-5370663ab7ca",
+      "id": "51a0f113-3756-47b6-b1b9-49861ed9446f",
       "position": [
         2880,
         200
@@ -1092,7 +1092,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "c00c3cf3-2117-4847-b3e8-9d70c42b6912",
+      "id": "11a14240-9ec7-4f09-8757-46f1755e5dc7",
       "position": [
         3120,
         200
@@ -1134,7 +1134,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "940922e9-34c2-4ab9-bc0c-63997bbdf7ae",
+      "id": "7f050f44-d7f4-46b5-9df2-0c6a022e9a78",
       "position": [
         3360,
         200

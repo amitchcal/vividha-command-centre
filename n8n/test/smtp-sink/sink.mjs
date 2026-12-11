@@ -2,7 +2,7 @@
 import { SMTPServer } from 'smtp-server';
 import { simpleParser } from 'mailparser';
 import { appendFileSync } from 'node:fs';
-const out = process.argv[2];
+const out = process.argv[2] || "/tmp/smtp-sink.jsonl";   // e2e.mjs reads this file
 const server = new SMTPServer({
   authOptional: true, disabledCommands: ['STARTTLS'],
   onAuth(auth, s, cb) { cb(null, { user: auth.username }); },

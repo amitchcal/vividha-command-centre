@@ -55,3 +55,10 @@ As the CEO, I want department heads to see and approve only their own department
 - **AC1** Roles: `ceo` (all divisions, all units, approve all) and `division_head` (own division only).
 - **AC2** The sidebar divisions, Pending actions and every approve/reject action check the role.
 - **AC3** Until real logins exist, the password gate signs in as the CEO; the sidebar shows the signed-in role.
+
+## US-26 · End-to-end tests of the live Command Centre
+As the CEO, I want an automated test that signs in and walks every core screen, the child units and the content approval flow, so that I know the demo path works before I present it.
+- **AC1** Runs on GitHub Actions on demand; the password is a repository secret (`CC_PASSWORD`).
+- **AC2** Covers: sign-in gate, every core page, module switches per unit, create → approval → reject.
+- **AC3** Never publishes or sends anything; test items are titled `[E2E]` and rejected.
+- **AC4** Keeps a full-page screenshot of every screen for the UX review.

@@ -4,6 +4,7 @@ import { isSignedIn } from "@/lib/auth";
 import { currentBrand, listBrands, type BrandRow } from "@/lib/brand";
 import Brand from "../Brand";
 import Nav, { type NavDivision } from "./Nav";
+import UnitSwitch from "./UnitSwitch";
 import { db } from "@/lib/db";
 import { listDivisions } from "@/lib/divisions";
 import { loadModules, type ModuleState } from "@/lib/modules";
@@ -35,15 +36,7 @@ export default async function CcLayout({ children }: { children: React.ReactNode
     <div className="cc">
       <aside className="side">
         <Brand sub="Command Centre" />
-        <form action={switchBrand} className="brand-switch">
-          <label>Business unit
-            <select name="brand" defaultValue={brand}>
-              {brands.map((b) => <option key={b.id} value={b.id}>{b.unit_label || b.name}{b.status !== "active" ? " (inactive)" : ""}</option>)}
-            </select>
-          </label>
-          <button className="btn small-btn" type="submit">Switch</button>
-          <span className={`unit-kind ${core ? "core" : "child"}`}>{core ? "Core · every module on" : "Child unit · configured per business line"}</span>
-        </form>
+        <UnitSwitch brands={brands} current={brand} core={core} action={switchBrand} />
         <Nav divisions={divisions} modules={modules} pending={pending} />
         <form action="/api/logout" method="POST" className="side-foot"><span className="muted small">{roleLabel(user)}</span><button className="btn ghost">Sign out</button></form>
       </aside>

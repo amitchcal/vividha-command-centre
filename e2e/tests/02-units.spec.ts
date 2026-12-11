@@ -13,6 +13,15 @@ const UNITS: [RegExp, string, string[]][] = [
   [/Affiqube/, "affiqube", ["Channels", "Competitors"]],
 ];
 
+test("accelpro: child unit with every module on", async ({ page }) => {
+  await switchUnit(page, /AccelPro/);
+  await expect(page.locator(".unit-kind")).toContainText("Child unit");
+  await expect(page.locator("nav.nav .t-next")).toHaveCount(0);
+  await openClean(page, "/competitors");
+  await expect(page.locator(".next-phase")).toHaveCount(0);
+  await shot(page, "accelpro-competitors");
+});
+
 for (const [label, slug, off] of UNITS) {
   test(`${slug}: switched-off modules show Next phase`, async ({ page }) => {
     await switchUnit(page, label);

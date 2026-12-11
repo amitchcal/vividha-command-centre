@@ -1,9 +1,11 @@
 // Email send · Preflight — check the approved item and build the message for the brand's mailbox. Stories: US-03, US-14, US-15.
 // Each brand sends from its own Hostinger mailbox; a BCC copy goes to that mailbox, because SMTP does not file a "Sent" copy.
+// "mailbox" picks the n8n SMTP login (Send · AccelPro / AccelSmith / Vividha); several units may share one.
 const MAILBOXES = {
-  accelpro:   { name: 'AccelPro Academy',   email: 'info@accelpro.academy' },
-  consulting: { name: 'AccelSmith',         email: 'info@accelsmith.com' },
-  affiqube:   { name: 'Vividha Enterprise', email: 'info@vividhaenterprise.com' },  // umbrella until Affiqube has its own mailbox
+  vividha:    { mailbox: 'vividha',    name: 'Vividha Enterprise', email: 'info@vividhaenterprise.com' },  // core unit
+  accelpro:   { mailbox: 'accelpro',   name: 'AccelPro Academy',   email: 'info@accelpro.academy' },
+  consulting: { mailbox: 'accelsmith', name: 'AccelSmith',         email: 'info@accelsmith.com' },
+  affiqube:   { mailbox: 'vividha',    name: 'Vividha Enterprise', email: 'info@vividhaenterprise.com' },  // umbrella until Affiqube has its own mailbox
 };
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const item = $('Check claim').first().json.item;
@@ -37,7 +39,7 @@ const html = text.split(/\n\s*\n/).map((b) => {
 }).join('\n');
 const plain = text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)');
 
-return [{ json: { ok: true, brand_id: item.brand_id,
+return [{ json: { ok: true, brand_id: item.brand_id, mailbox: box.mailbox,
   from: `"${box.name}" <${box.email}>`, to, bcc: box.email, reply_to: box.email, subject,
   text: plain,
   html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#222">${html}</div>` } }];

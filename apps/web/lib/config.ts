@@ -23,7 +23,7 @@ export const cfg = {
   brevoKey: env("BREVO_API_KEY"),
   // Interim sign-in until Supabase Auth arrives in Phase 1 (US-06)
   adminPassword: env("CC_ADMIN_PASSWORD"),
-  defaultBrand: env("DEFAULT_BRAND", "accelpro"),
+  defaultBrand: env("DEFAULT_BRAND", "vividha"),
 };
 
 export type Cfg = typeof cfg;
