@@ -46,9 +46,9 @@ export default async function Home() {
       <Title eyebrow="CEO Home" title="Vividha" em="Command Centre" sub="Every division and business unit in one place. Decide what is pending, then see what is going out." />
       <div className="divisions">
         {divisions.map((d) => (
-          <Link key={d.id} href={`/d/${d.id}`} className={`card div-card s-${d.status}`}>
+          <Link key={d.id} href={`/d/${d.id}`} className={`card div-card s-${d.status}`} title="Pending counts cover all units">
             <div className="row between"><strong>{d.name}</strong><span className={`tag t-${d.status}`}>{DIVISION_STATUS[d.status]}</span></div>
-            <span className="muted small">{agentCount(d.id) ? `${agentCount(d.id)} agent${agentCount(d.id) > 1 ? "s" : ""}` : "No agents yet"}{pendingBy(d.name) ? ` · ${pendingBy(d.name)} pending (all units)` : ""}</span>
+            <span className="muted small">{agentCount(d.id) ? `${agentCount(d.id)} agent${agentCount(d.id) > 1 ? "s" : ""}` : "No agents yet"}{pendingBy(d.name) ? ` · ${pendingBy(d.name)} pending` : ""}</span>
           </Link>
         ))}
       </div>
