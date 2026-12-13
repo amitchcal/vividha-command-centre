@@ -464,7 +464,7 @@ const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVer
   const W = 'wf_feed_competitors';
   const tail = feedTail(W);
   const nodes = [
-    schedule('Every Wednesday 08:20 IST', '20 8 * * 3'),
+    schedule('First Wednesday 08:20 IST', '20 8 * * 3'),
     manual,
     js('Config', W, 'config'),
     supa('Get profile', { url: "={{ $json.supabase_url }}/rest/v1/brand_profiles",
@@ -480,11 +480,11 @@ const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVer
     ...tail.nodes,
   ];
   const edges = [
-    ['Every Wednesday 08:20 IST', 'Config'], ['Run test', 'Config'], ['Config', 'Get profile'], ['Get profile', 'Plan sources'],
+    ['First Wednesday 08:20 IST', 'Config'], ['Run test', 'Config'], ['Config', 'Get profile'], ['Get profile', 'Plan sources'],
     ['Plan sources', 'Fetch?'], ['Fetch?', 'Fetch page', 0], ['Fetch?', 'Feed skipped', 1], ['Fetch page', 'Build run'],
     ...tail.edges,
   ];
-  emit(W, 'wf_feed_competitors · Competitor pages to AG-13 Intelligence (00_Core)', nodes, edges, ['Every Wednesday 08:20 IST', 'Run test'],
+  emit(W, 'wf_feed_competitors · Competitor pages to AG-13 Intelligence (00_Core)', nodes, edges, ['First Wednesday 08:20 IST', 'Run test'],
     'US-19 competitor brief with citations from fetched pages; US-05 events');
 }
 
@@ -492,7 +492,7 @@ const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVer
 {
   const W = 'wf_feed_support_inbox';
   const tail = feedTail(W);
-  const INBOXES = [['AccelPro', 'brand_accelpro'], ['AccelSmith', 'brand_accelsmith']];
+  const INBOXES = [['Vividha', 'brand_vividha'], ['AccelPro', 'brand_accelpro'], ['AccelSmith', 'brand_accelsmith']];
   const imap = (label) => ({ name: `New email · ${label}`, type: 'n8n-nodes-base.emailReadImap', typeVersion: 2.1,
     credentials: { imap: { id: '', name: `${label} · Inbox` } },
     // "Nothing": the mailbox keeps its read/unread state; n8n remembers the last message it handled (trackLastMessageId),
