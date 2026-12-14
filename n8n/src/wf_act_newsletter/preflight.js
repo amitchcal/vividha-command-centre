@@ -41,12 +41,12 @@ ${cta}
 
 const stamp = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 16).replace('T', ' ');
 return [{ json: { ok: true, brand_id: item.brand_id, campaign: {
-  name: `${item.title} · ${stamp} IST`.slice(0, 250),
+  name: `${item.title} · ${stamp} IST · cc-${String(item.id).slice(0, 8)}`.slice(0, 250),
   subject: item.title,
   previewText: meta.preheader || undefined,
   sender: { name: bv.sender_name || undefined, email: bv.sender_email },
   replyTo: EMAIL.test(String(bv.reply_to || '')) ? bv.reply_to : undefined,
   htmlContent,
   recipients: { listIds: lists },
-  tag: `cc-${item.id}`,
+  // No "tag": Brevo's free plan refuses campaign tags (HTTP 405, 14 Dec 2026). The item id is in the campaign name instead.
 } } }];

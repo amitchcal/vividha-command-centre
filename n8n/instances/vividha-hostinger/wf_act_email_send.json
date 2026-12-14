@@ -5,7 +5,7 @@
       "name": "Webhook (act-email-send)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "webhookId": "e2508346-95cd-408c-bafc-5e0b84529b2a",
+      "webhookId": "a49b97f3-061b-4be1-bdd1-5d7503bee835",
       "credentials": {
         "httpHeaderAuth": {
           "id": "zqjInjHeLCN3nIAz",
@@ -19,7 +19,7 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "e21de338-5290-42be-a642-1d644b4bf251",
+      "id": "92fc834f-35d0-4e80-ac5c-7c1d5d1dfe61",
       "position": [
         0,
         0
@@ -36,7 +36,7 @@
           "responseCode": 202
         }
       },
-      "id": "4246c5bf-3744-4990-8229-c83c9eee777e",
+      "id": "1baf063e-2883-44cf-867a-b24ef1615763",
       "position": [
         240,
         0
@@ -47,7 +47,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "6444fc1f-69d0-44cc-ad50-b6df60a7c378",
+      "id": "35e85f97-851d-42ed-979d-7f100aa82c24",
       "position": [
         0,
         200
@@ -60,7 +60,7 @@
       "parameters": {
         "jsCode": "// Email send · Test input — used only by \"Run test\". Paste an approved email item id.\nreturn [{ json: { brand_id: 'accelpro', content_item_id: 'PASTE-CONTENT-ITEM-ID' } }];\n"
       },
-      "id": "062f4fee-8349-4360-9705-a191094b65bd",
+      "id": "eef57bf3-4660-4ddc-9095-d4ca1292a023",
       "position": [
         240,
         200
@@ -73,7 +73,7 @@
       "parameters": {
         "jsCode": "// Email send · Config — an approved outreach email or support reply is sent from the brand's mailbox.\n// The CEO's approval is the human check: nothing reaches this workflow without it.\n// Request: { brand_id, content_item_id, agent_id? }. Stories: US-03, US-06, US-14, US-15.\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst raw = $input.first().json;\nconst req = raw && typeof raw.body === 'object' && raw.body !== null ? raw.body : raw;\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst brand = String(req.brand_id || '').trim();\nconst item = String(req.content_item_id || '').trim();\nconst errors = [];\nif (!/^[a-z0-9_]+$/.test(brand)) errors.push('brand_id is missing or invalid');\nif (!UUID.test(item)) errors.push('content_item_id is missing or not a UUID');\nreturn [{ json: {\n  agent_id: /^AG-\\d{2}$/.test(String(req.agent_id || '')) ? req.agent_id : 'AG-14',\n  ok: errors.length === 0, error: errors.length ? errors.join('; ') : null,\n  brand_id: brand, content_item_id: item, work_order_id: null,\n  supabase_url: SUPABASE_URL, started_at: new Date().toISOString(),\n} }];\n"
       },
-      "id": "39f9850f-9527-4bd9-98ba-3c76d9978dba",
+      "id": "0d7e5d5e-498a-4346-aa47-ae3836a6638e",
       "position": [
         480,
         0
@@ -106,7 +106,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "1cd8cf14-defc-4d42-be90-b3bd322afbcd",
+      "id": "f20670a8-7412-4d08-914b-f589036fc33d",
       "position": [
         720,
         0
@@ -119,7 +119,7 @@
       "parameters": {
         "jsCode": "// Shared · Check claim — did claim_for_publish lock the item for us? (no double posts, brand check). US-04.\nconst cfg = $('Config').first().json;\nconst res = $input.first().json;\nconst short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 300);\n\nif (!cfg.ok) return [{ json: { claimed: false, reason: `Bad request: ${cfg.error}` } }];\nif (res.statusCode !== 200) {\n  return [{ json: { claimed: false, reason: `Claim failed: HTTP ${res.statusCode} ${short(res.body)}` } }];\n}\nconst rows = Array.isArray(res.body) ? res.body : [];\nif (!rows.length) {\n  return [{ json: { claimed: false, reason: 'Not claimable: item is not scheduled/failed, is already published, or belongs to another brand' } }];\n}\nreturn [{ json: { claimed: true, item: rows[0] } }];\n"
       },
-      "id": "ec67e660-ff5c-4505-989f-3491711421b8",
+      "id": "d4bb2cef-6ad1-4705-a475-8dd74071b091",
       "position": [
         960,
         0
@@ -139,7 +139,7 @@
           },
           "conditions": [
             {
-              "id": "4033dbc4-c35e-47c5-8a1e-d4b48158d924",
+              "id": "cb57e15b-218a-4d6c-b948-f888c27e4e12",
               "leftValue": "={{ $json.claimed }}",
               "rightValue": "",
               "operator": {
@@ -154,7 +154,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "8c5848b0-1a2a-4529-b7a0-21d778f86013",
+      "id": "74f6fad3-36f6-48cd-ba45-735f9dc4d698",
       "position": [
         1200,
         0
@@ -196,7 +196,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "f3c5c393-4f28-4f51-bd88-5b6ca314a82f",
+      "id": "e5c3b79f-6293-4b9a-acf7-7f2f161ded80",
       "position": [
         1440,
         0
@@ -209,7 +209,7 @@
       "parameters": {
         "jsCode": "// Email send · Preflight — check the approved item and build the message for the brand's mailbox. Stories: US-03, US-14, US-15.\n// Each brand sends from its own Hostinger mailbox; a BCC copy goes to that mailbox, because SMTP does not file a \"Sent\" copy.\n// \"mailbox\" picks the n8n SMTP login (Send · AccelPro / AccelSmith / Vividha); several units may share one.\nconst MAILBOXES = {\n  vividha:    { mailbox: 'vividha',    name: 'Vividha Enterprise', email: 'info@vividhaenterprise.com' },  // core unit\n  accelpro:   { mailbox: 'accelpro',   name: 'AccelPro Academy',   email: 'info@accelpro.academy' },\n  consulting: { mailbox: 'accelsmith', name: 'AccelSmith',         email: 'info@accelsmith.com' },\n  affiqube:   { mailbox: 'vividha',    name: 'Vividha Enterprise', email: 'info@vividhaenterprise.com' },  // umbrella until Affiqube has its own mailbox\n};\nconst EMAIL = /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/;\nconst item = $('Check claim').first().json.item;\nconst meta = item.meta || {};\nconst to = String(meta.to_email || '').trim();\nconst box = MAILBOXES[item.brand_id];\n\nconst errors = [];\nif (item.channel !== 'email') errors.push(`channel is \"${item.channel}\", not email`);\nif (!['outreach_email', 'reply'].includes(item.type)) errors.push(`type \"${item.type}\" is not a one-to-one email`);\nif (!EMAIL.test(to)) errors.push('meta.to_email is missing or not an email address');\nif (!box) errors.push(`no mailbox is set up for brand \"${item.brand_id}\"`);\nif (errors.length) return [{ json: { ok: false, error: errors.join('; '), brand_id: item.brand_id } }];\n\n// Subject: replies keep the customer's subject with \"Re:\".\nlet subject = String(item.title || meta.subject || '(no subject)').trim();\nif (item.type === 'reply' && meta.original_subject && !/^re:/i.test(subject)) subject = `Re: ${meta.original_subject}`;\n\n// Plain text = the body as written; HTML = the same with light markdown (bold, italic, links, lists, paragraphs).\nconst esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst inline = (s) => esc(s)\n  .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n  .replace(/(^|[^*])\\*(?!\\s)(.+?)\\*/g, '$1<em>$2</em>')\n  .replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g, '<a href=\"$2\">$1</a>');\nconst text = String(item.body || '').replace(/\\r/g, '');\nconst html = text.split(/\\n\\s*\\n/).map((b) => {\n  const lines = b.split('\\n');\n  if (lines.every((l) => /^\\s*[-*]\\s+/.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\\s*[-*]\\s+/, ''))}</li>`).join('')}</ul>`;\n  if (lines.every((l) => /^\\s*\\d+[.)]\\s+/.test(l))) return `<ol>${lines.map((l) => `<li>${inline(l.replace(/^\\s*\\d+[.)]\\s+/, ''))}</li>`).join('')}</ol>`;\n  return `<p>${lines.map(inline).join('<br>')}</p>`;\n}).join('\\n');\nconst plain = text.replace(/\\*\\*(.+?)\\*\\*/g, '$1').replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g, '$1 ($2)');\n\nreturn [{ json: { ok: true, brand_id: item.brand_id, mailbox: box.mailbox,\n  from: `\"${box.name}\" <${box.email}>`, to, bcc: box.email, reply_to: box.email, subject,\n  text: plain,\n  html: `<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#222\">${html}</div>` } }];\n"
       },
-      "id": "2c953e0c-3c4f-4248-9336-09c77d67f962",
+      "id": "dc255aa5-a64b-4f7f-bce6-0d27216f7b9b",
       "position": [
         1440,
         200
@@ -229,7 +229,7 @@
           },
           "conditions": [
             {
-              "id": "f6d8e7da-227f-4671-b86e-cd3b2d8c9563",
+              "id": "e420e9d3-3074-4995-9b75-b100cf22dcaf",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -244,7 +244,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "c2535679-3305-43c4-bdbd-ff36b68769bd",
+      "id": "f676ed25-51c2-4f69-9298-20da92b870b2",
       "position": [
         1680,
         0
@@ -267,7 +267,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "9e100d23-7a85-471f-a68d-996438bed2e7",
+                    "id": "7e2e6861-63f7-43ee-82f5-e028f1dc62fb",
                     "leftValue": "={{ $json.mailbox }}",
                     "rightValue": "accelpro",
                     "operator": {
@@ -291,7 +291,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "fc1dae9a-751d-49f8-93b2-5470dd1ff2c6",
+                    "id": "5916474b-e898-4dad-a0b5-adc102bdaeed",
                     "leftValue": "={{ $json.mailbox }}",
                     "rightValue": "accelsmith",
                     "operator": {
@@ -315,7 +315,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "0c31b9e0-aa1e-4686-bb06-ba4d46210b03",
+                    "id": "e944cd88-4ba6-4d81-85f9-0897ee283c90",
                     "leftValue": "={{ $json.mailbox }}",
                     "rightValue": "vividha",
                     "operator": {
@@ -336,7 +336,7 @@
           "renameFallbackOutput": "no mailbox"
         }
       },
-      "id": "8882a476-f905-41b3-b721-7137e5be3ba3",
+      "id": "1b0eac54-2b33-4444-8fba-bd6ba45ddcb3",
       "position": [
         1920,
         0
@@ -368,7 +368,7 @@
           "replyTo": "={{ $json.reply_to }}"
         }
       },
-      "id": "22c4adfc-38c1-4f3b-9ea6-0446a8611b31",
+      "id": "aa75e251-41dc-462c-a226-1ce3c19b2aad",
       "position": [
         2160,
         0
@@ -400,7 +400,7 @@
           "replyTo": "={{ $json.reply_to }}"
         }
       },
-      "id": "e8a12795-38fc-4d35-b477-a653bd637b9a",
+      "id": "eda38916-8f6f-40da-96e9-19bbba70e5ef",
       "position": [
         2160,
         200
@@ -432,7 +432,7 @@
           "replyTo": "={{ $json.reply_to }}"
         }
       },
-      "id": "8349f711-c03e-447f-bb2d-3569361c1a04",
+      "id": "b02b9ab2-dc43-4a4b-be7b-fb93a6659e34",
       "position": [
         2160,
         400
@@ -445,7 +445,7 @@
       "parameters": {
         "jsCode": "// Email send · No mailbox — the brand has no \"Send · …\" node yet. US-06.\nconst j = $input.first().json;\nreturn [{ json: { ok: false, error: `No mailbox is set up for brand \"${j.brand_id}\". In n8n: copy \"Send · AccelPro\", set its credential to \"<Brand> · Send\", `\n  + `rename it, add a rule for \"${j.brand_id}\" in \"Pick brand mailbox\", and add the address in Preflight.` } }];\n"
       },
-      "id": "5eb16d22-cde9-4a81-b0e6-f7c82a8a0c7e",
+      "id": "b2d1a014-60b6-41f4-8b31-49ce9eaebc2f",
       "position": [
         2160,
         600
@@ -458,7 +458,7 @@
       "parameters": {
         "jsCode": "// Email send · Send result — SMTP answers with a message id when the mail server accepted the email.\nconst j = $input.first().json;\nif (j.error) return [{ json: { ok: false, error: `Mail server: ${typeof j.error === 'string' ? j.error : (j.error.message || JSON.stringify(j.error))}` } }];\nconst id = j.messageId || (j.response && String(j.response).slice(0, 120));\nif (!id || (Array.isArray(j.rejected) && j.rejected.length)) {\n  return [{ json: { ok: false, error: `The mail server did not accept the email: ${JSON.stringify(j).slice(0, 300)}` } }];\n}\nreturn [{ json: { ok: true, url: null, post_id: String(id) } }];\n"
       },
-      "id": "9d1e6856-7925-4bbb-87e3-ce79d653a7ed",
+      "id": "a7b7965c-0ac1-4f7a-86db-291c9e29d5a6",
       "position": [
         2400,
         0
@@ -471,7 +471,7 @@
       "parameters": {
         "jsCode": "// Shared · Result — every path (success or failure) ends here in one shape.\nconst j = $input.first().json;\nconst ok = j.ok === true;\nreturn [{\n  json: {\n    ok,\n    url: ok ? j.url || null : null,\n    post_id: ok ? j.post_id || null : null,\n    error: ok ? null : String(j.error || 'Unknown error').slice(0, 2000),\n  },\n}];\n"
       },
-      "id": "3b452306-594d-4bc7-a08d-fa85dc6e0a5a",
+      "id": "f161eb1b-daaa-49c9-b7ed-a5c1c35e235a",
       "position": [
         1920,
         200
@@ -504,7 +504,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "3e542c3d-5c78-4463-9249-251009c6880c",
+      "id": "221cbecc-aee2-4090-b5e7-2e6c8a740e93",
       "position": [
         2160,
         800
@@ -517,7 +517,7 @@
       "parameters": {
         "jsCode": "// Shared · Run summary — rows for agent_runs and events (Agent Console, US-05).\nconst cfg = $('Config').first().json;\nconst item = $('Check claim').first().json.item;\nconst res = $('Result').first().json;\nconst fin = $input.first().json;\nconst finishOk = fin.statusCode >= 200 && fin.statusCode < 300;\nconst error = res.error || (finishOk ? null\n  : `Posted, but finish_publish failed (HTTP ${fin.statusCode}); the item is stuck in \"publishing\" — fix it by hand`);\n\nreturn [{\n  json: {\n    run: {\n      brand_id: cfg.brand_id,\n      work_order_id: cfg.work_order_id,\n      agent_id: cfg.agent_id,\n      status: res.ok && finishOk ? 'success' : 'error',\n      input: { content_item_id: item.id, channel: item.channel },\n      output: { url: res.url, post_id: res.post_id },\n      error,\n      started_at: cfg.started_at,\n      finished_at: new Date().toISOString(),\n    },\n    event: {\n      brand_id: cfg.brand_id,\n      source: cfg.agent_id,\n      work_order_id: cfg.work_order_id,\n      type: 'publish',\n      status: res.ok && finishOk ? 'success' : 'error',\n      payload: { content_item_id: item.id, channel: item.channel, url: res.url, error },\n    },\n  },\n}];\n"
       },
-      "id": "3a23099d-5ea7-4501-ad42-b03d7a5b29cf",
+      "id": "c5fb6efa-b8a2-4dd1-b589-af309b259294",
       "position": [
         2400,
         200
@@ -559,7 +559,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "a9088428-7e52-4b3b-a22c-211809a4de96",
+      "id": "c944fa67-733b-4a4e-b402-eab00688d063",
       "position": [
         2640,
         0
@@ -601,7 +601,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "ed927bb2-8c4e-46fa-8a1e-619d27e785ea",
+      "id": "c60477b2-ae33-4caf-b073-ba0501e5f6ed",
       "position": [
         2880,
         0
