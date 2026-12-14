@@ -47,7 +47,8 @@ test("competitors page shows the tracked list", async ({ page }) => {
 
 test("reports stay out of Pending actions and appear on Reports", async ({ page }) => {
   await openClean(page, "/pending");
-  await expect(page.locator("table.pending")).not.toContainText("internal");
+  const table = page.locator("table.pending");   // absent when nothing is waiting
+  if (await table.count()) await expect(table).not.toContainText("internal");
   await openClean(page, "/reports");
   await expect(page.locator("h1")).toContainText("Reports");
 });
