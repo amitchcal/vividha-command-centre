@@ -32,6 +32,7 @@ export function auditLine(actor: string, action: string, entity: string, details
     agent_on: `${person} switched an agent on`,
     agent_off: `${person} paused an agent`,
     delete: `${person} deleted an item${d.title ? ` ("${String(d.title).slice(0, 60)}")` : ""}`,
+    send_now: `${person} pressed Send now: ${d.agent === "AG-13" ? "competitor brief" : d.agent === "AG-11" ? "weekly report" : "scheduled job"}`,
     competitors_update: `${person} saved the competitor list (${d.tracked ?? "?"} tracked)`,
   };
   return { who: person, source, text: map[action] ?? `${person}: ${action.replace(/_/g, " ")}`, note: reason };

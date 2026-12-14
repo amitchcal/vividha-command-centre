@@ -437,6 +437,12 @@ const feedTail = (W) => ({
 const schedule = (name, cronExpression) => ({ name, type: 'n8n-nodes-base.scheduleTrigger', typeVersion: 1.2,
   parameters: { rule: { interval: [{ field: 'cronExpression', expression: cronExpression }] } } });
 const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, parameters: {} };
+// "Send now" webhook for a scheduled feeder (US-27): the Command Centre posts { brand_id } with the shared secret.
+const sendNow = (W, path) => [
+  { name: 'Send now', type: 'n8n-nodes-base.webhook', typeVersion: 2, webhookId: randomUUID(), credentials: CRED.secret,
+    parameters: { httpMethod: 'POST', path, authentication: 'headerAuth', responseMode: 'onReceived', options: {} } },
+  js('Send now input', W, 'send_now_input'),
+];
 
 // wf_feed_weekly_report → AG-11
 {
@@ -445,6 +451,7 @@ const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVer
   const nodes = [
     schedule('Every Monday 08:10 IST', '10 8 * * 1'),
     manual,
+    ...sendNow(W, 'feed-weekly-report'),
     js('Config', W, 'config'),
     supa('Get metrics', { method: 'POST', url: "={{ $json.supabase_url }}/rest/v1/rpc/get_weekly_metrics",
       body: '{ p_brand: $json.brand_id, p_days: $json.days }' }),
@@ -452,10 +459,10 @@ const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVer
     ...tail.nodes,
   ];
   const edges = [
-    ['Every Monday 08:10 IST', 'Config'], ['Run test', 'Config'], ['Config', 'Get metrics'], ['Get metrics', 'Build run'],
+    ['Every Monday 08:10 IST', 'Config'], ['Run test', 'Config'], ['Send now', 'Send now input'], ['Send now input', 'Config'], ['Config', 'Get metrics'], ['Get metrics', 'Build run'],
     ...tail.edges,
   ];
-  emit(W, 'wf_feed_weekly_report · Weekly numbers to AG-11 Analyst (00_Core)', nodes, edges, ['Every Monday 08:10 IST', 'Run test'],
+  emit(W, 'wf_feed_weekly_report · Weekly numbers to AG-11 Analyst (00_Core)', nodes, edges, ['Every Monday 08:10 IST', 'Run test', 'Send now'],
     'US-18 weekly report: numbers from get_weekly_metrics, AG-11 writes the report, CEO approves; US-05 events');
 }
 
@@ -466,6 +473,7 @@ const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVer
   const nodes = [
     schedule('First Wednesday 08:20 IST', '20 8 * * 3'),
     manual,
+    ...sendNow(W, 'feed-competitors'),
     js('Config', W, 'config'),
     supa('Get profile', { url: "={{ $json.supabase_url }}/rest/v1/brand_profiles",
       query: [['select', 'brand_id,competitors'], ['brand_id', '=eq.{{ $json.brand_id }}']] }),
@@ -480,11 +488,11 @@ const manual = { name: 'Run test', type: 'n8n-nodes-base.manualTrigger', typeVer
     ...tail.nodes,
   ];
   const edges = [
-    ['First Wednesday 08:20 IST', 'Config'], ['Run test', 'Config'], ['Config', 'Get profile'], ['Get profile', 'Plan sources'],
+    ['First Wednesday 08:20 IST', 'Config'], ['Run test', 'Config'], ['Send now', 'Send now input'], ['Send now input', 'Config'], ['Config', 'Get profile'], ['Get profile', 'Plan sources'],
     ['Plan sources', 'Fetch?'], ['Fetch?', 'Fetch page', 0], ['Fetch?', 'Feed skipped', 1], ['Fetch page', 'Build run'],
     ...tail.edges,
   ];
-  emit(W, 'wf_feed_competitors · Competitor pages to AG-13 Intelligence (00_Core)', nodes, edges, ['First Wednesday 08:20 IST', 'Run test'],
+  emit(W, 'wf_feed_competitors · Competitor pages to AG-13 Intelligence (00_Core)', nodes, edges, ['First Wednesday 08:20 IST', 'Run test', 'Send now'],
     'US-19 competitor brief with citations from fetched pages; US-05 events');
 }
 

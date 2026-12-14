@@ -158,6 +158,22 @@ export async function markRead(id: string): Promise<{ ok: boolean }> {
   return { ok: !error && !!data };
 }
 
+// "Send now" for scheduled jobs (US-27): the weekly report and the competitor brief, for the open unit.
+const SEND_NOW: Record<string, { path: string; agent: string }> = {
+  weekly_report: { path: "feed-weekly-report", agent: "AG-11" },
+  competitor_brief: { path: "feed-competitors", agent: "AG-13" },
+};
+export async function sendNow(job: string): Promise<{ ok: boolean; note: string }> {
+  if (!(await isSignedIn())) return { ok: false, note: "Please sign in again." };
+  const j = SEND_NOW[job];
+  if (!j) return { ok: false, note: "Unknown job" };
+  if (!(await mayApprove(j.agent))) return { ok: false, note: "Only the head of this department or the CEO can run this." };
+  const brand = await currentBrand();
+  const r = await callAgent(j.path, { brand_id: brand });
+  if (r.ok) await audit(brand, "send_now", "job", job, { agent: j.agent });
+  return r;
+}
+
 export async function decide(f: FormData) {
   const brand = await guard();
   const id = s(f, "id");

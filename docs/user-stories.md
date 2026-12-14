@@ -62,3 +62,10 @@ As the CEO, I want an automated test that signs in and walks every core screen, 
 - **AC2** Covers: sign-in gate, every core page, module switches per unit, create → approval → reject.
 - **AC3** Never publishes or sends anything; test items are titled `[E2E]` and rejected.
 - **AC4** Keeps a full-page screenshot of every screen for the UX review.
+
+## US-27 · Send now for scheduled jobs
+As the CEO, I want to run any scheduled job at once, so that I can show it in a live demo or get fresh numbers without waiting for the schedule.
+- **AC1** Reports has "Send weekly report now" and "Send competitor brief now"; Competitors has "Send brief now". Each runs for the open unit.
+- **AC2** The schedule is unchanged; a Send now run ignores the first-Wednesday rule.
+- **AC3** The result arrives as a Telegram card and on the Reports page within about 2 minutes; the press is in the audit trail.
+- **AC4** Only the CEO or the head of the job's department can press it.

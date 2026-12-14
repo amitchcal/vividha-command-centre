@@ -57,3 +57,11 @@ test("home pending panel is readable: item column is wide", async ({ page }) => 
   const cell = page.locator("table.pending.compact td.item").first();
   if (await cell.count()) expect((await cell.boundingBox())!.width).toBeGreaterThan(250);
 });
+
+test("scheduled jobs have Send now buttons (not clicked: they start real agent runs)", async ({ page }) => {
+  await openClean(page, "/reports");
+  await expect(page.getByRole("button", { name: "Send weekly report now" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send competitor brief now" })).toBeVisible();
+  await openClean(page, "/competitors");
+  await expect(page.getByRole("button", { name: "Send brief now" })).toBeVisible();
+});

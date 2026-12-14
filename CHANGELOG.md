@@ -4,6 +4,7 @@
 - **Competitor brief is monthly:** the schedule still fires on Wednesdays at 08:20 IST, but only the first Wednesday of the month runs; manual runs always go. Re-import `wf_feed_competitors`.
 - **Support inbox for the core unit:** `info@vividhaenterprise.com` read with the new n8n login **Vividha · Inbox**. Re-import `wf_feed_support_inbox`.
 - Outskill competitor link set to https://outskill.com/.
+- **Send now (US-27):** Reports and Competitors can run the weekly report and the competitor brief at once for the open unit (n8n webhooks `feed-weekly-report`, `feed-competitors`). Re-import `wf_feed_weekly_report` and `wf_feed_competitors`.
 
 ## 0.8.0 · in progress
 - **Core unit (US-24):** "Vividha Enterprise · Core (all modules)" is its own unit (`vividha`), a template copied from AccelPro's set-up with a Vividha profile and two sample posts. AccelPro Academy, AccelSmith and Affiqube are child units; AccelPro has every module on. Switched-off modules show as "Next phase" in the sidebar and on the page.

@@ -4,6 +4,7 @@ import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { saveCompetitors } from "../actions";
 import { Flash, Title, ist } from "../ui";
+import SendNow from "../SendNow";
 
 type Competitor = { name: string; url: string; tier?: string; note?: string; active?: boolean };
 const TIERS = ["direct", "mid-range", "aspirational", "watch"];
@@ -22,6 +23,7 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
   const brand = await currentBrand();
   const { data, error } = await db().from("brand_profiles").select("competitors,updated_at").eq("brand_id", brand).maybeSingle();
   const list = normalise(data?.competitors);
+  const unitName = (await db().from("brands").select("name").eq("id", brand).maybeSingle()).data?.name ?? brand;
   const tracked = list.filter((c) => c.active !== false).length;
   const rows: Competitor[] = [...list, ...Array.from({ length: BLANK_ROWS }, () => ({ name: "", url: "", tier: "mid-range", active: true }))];
   return (
@@ -31,7 +33,10 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
       <Flash ok={sp.ok} err={sp.err} />
       {error && <p className="err">{error.message}</p>}
       {!data && !error && <p className="err">This unit has no profile yet, so it has nowhere to keep competitors.</p>}
-      <p className="muted small">{tracked} tracked · {list.length - tracked} paused · last saved {ist(data?.updated_at)}</p>
+      <div className="row between">
+        <p className="muted small">{tracked} tracked · {list.length - tracked} paused · last saved {ist(data?.updated_at)} · brief runs on the first Wednesday of each month, 08:20 IST</p>
+        <SendNow job="competitor_brief" label="Send brief now" unit={unitName} />
+      </div>
       <form action={saveCompetitors} className="card form">
         <input type="hidden" name="count" value={rows.length} />
         <div className="comp-head muted small"><span>Track</span><span>Name</span><span>Public page (https://…)</span><span>Tier</span><span>Note</span><span>Remove</span></div>

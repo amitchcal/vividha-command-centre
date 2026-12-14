@@ -5,7 +5,7 @@
       "name": "Webhook (AG-05)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "webhookId": "2d7e2846-d62e-4e30-adcb-827504e59330",
+      "webhookId": "c3b32841-807b-4a41-a9d2-f627ce1d8ab2",
       "credentials": {
         "httpHeaderAuth": {
           "id": "",
@@ -19,7 +19,7 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "9c7b8a49-1da8-4ef8-a17f-0b84ae5dfab9",
+      "id": "ab81af04-10c8-4c3a-a96b-fc75451039f2",
       "position": [
         0,
         0
@@ -36,7 +36,7 @@
           "responseCode": 202
         }
       },
-      "id": "fa92fba0-a0a7-4497-862a-c756fbd5f7bb",
+      "id": "e4f0f889-28ac-413d-b2f8-4f8cee831413",
       "position": [
         240,
         0
@@ -47,7 +47,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "b607d013-44f7-4e7f-9a76-8a9dbeef80fe",
+      "id": "83b14e2a-1aad-4292-b5b4-6c359fb0cc04",
       "position": [
         0,
         200
@@ -60,7 +60,7 @@
       "parameters": {
         "jsCode": "// AG-05 · Test input — used only by \"Run test\" (manual). Paste the content item id to publish.\nreturn [{ json: { brand_id: 'accelpro', content_item_id: 'PASTE-CONTENT-ITEM-ID' } }];\n"
       },
-      "id": "5a8abc26-cb89-4752-b734-a833eddc64e0",
+      "id": "2c966c28-7060-43ad-b309-8b70d0770501",
       "position": [
         240,
         200
@@ -73,7 +73,7 @@
       "parameters": {
         "jsCode": "// AG-05 · Config — normalise the request and set run constants. Stories: US-04, US-06.\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst YT_API = 'https://www.googleapis.com/youtube/v3';\nconst YT_UPLOAD = 'https://www.googleapis.com/upload/youtube/v3';\nconst MAX_VIDEO_MB = 1024; // protects the server's memory; raise on a bigger VPS\n\nconst raw = $input.first().json;\nconst req = raw && typeof raw.body === 'object' && raw.body !== null ? raw.body : raw;\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\n\nconst brand = String(req.brand_id || '').trim();\nconst item = String(req.content_item_id || '').trim();\nconst errors = [];\nif (!/^[a-z0-9_]+$/.test(brand)) errors.push('brand_id is missing or invalid');\nif (!UUID.test(item)) errors.push('content_item_id is missing or not a UUID');\n\nconst now = new Date();\nconst ist = new Date(now.getTime() + 330 * 60000);\nconst todayStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60000);\n\nreturn [{\n  json: {\n    agent_id: 'AG-05',\n    ok: errors.length === 0,\n    error: errors.length ? errors.join('; ') : null,\n    brand_id: brand,\n    content_item_id: item,\n    work_order_id: UUID.test(String(req.work_order_id || '')) ? req.work_order_id : null,\n    supabase_url: SUPABASE_URL,\n    yt_api: YT_API,\n    yt_upload: YT_UPLOAD,\n    max_video_mb: MAX_VIDEO_MB,\n    started_at: now.toISOString(),\n    today_start: todayStart.toISOString(),\n  },\n}];\n"
       },
-      "id": "71fb8e8d-a2c6-4a74-9245-1cce10c4e031",
+      "id": "8f8eef30-545d-4de4-84ed-7ae868c41271",
       "position": [
         480,
         0
@@ -106,7 +106,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "e66bdd8c-17c7-49d5-af8c-516506f5315f",
+      "id": "16ba4882-3df4-4f3a-8542-2c88ed7f33b6",
       "position": [
         720,
         0
@@ -119,7 +119,7 @@
       "parameters": {
         "jsCode": "// Shared · Check claim — did claim_for_publish lock the item for us? (no double posts, brand check). US-04.\nconst cfg = $('Config').first().json;\nconst res = $input.first().json;\nconst short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 300);\n\nif (!cfg.ok) return [{ json: { claimed: false, reason: `Bad request: ${cfg.error}` } }];\nif (res.statusCode !== 200) {\n  return [{ json: { claimed: false, reason: `Claim failed: HTTP ${res.statusCode} ${short(res.body)}` } }];\n}\nconst rows = Array.isArray(res.body) ? res.body : [];\nif (!rows.length) {\n  return [{ json: { claimed: false, reason: 'Not claimable: item is not scheduled/failed, is already published, or belongs to another brand' } }];\n}\nreturn [{ json: { claimed: true, item: rows[0] } }];\n"
       },
-      "id": "30407641-035b-4d5f-83bb-d24c28073344",
+      "id": "b2a05234-60f4-486b-9d59-d794fc4746e3",
       "position": [
         960,
         0
@@ -139,7 +139,7 @@
           },
           "conditions": [
             {
-              "id": "ec42162a-f2fe-47f8-bad3-b09527f59356",
+              "id": "f5d10dcc-1174-4ddf-994b-6d2ff7ac002c",
               "leftValue": "={{ $json.claimed }}",
               "rightValue": "",
               "operator": {
@@ -154,7 +154,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "5bd115c3-87d0-4116-820b-6170dcec67b9",
+      "id": "ad678e5c-35c8-471f-9999-b72bc43f3f28",
       "position": [
         1200,
         0
@@ -196,7 +196,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "032dd900-8b9e-4814-b1ff-253249d8c2d6",
+      "id": "b4f0a6dd-50c0-4216-92ab-551c5394ae3e",
       "position": [
         1440,
         0
@@ -243,7 +243,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "dff1d541-f9c8-4298-866a-ce0540b3d501",
+      "id": "ffa2c906-3329-4df6-beb2-f2c08ba9e680",
       "position": [
         1440,
         200
@@ -298,7 +298,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "4c213dd0-e1bf-44f4-8156-8b2123b09fd8",
+      "id": "4f06b9cb-87bd-43a9-81f5-180216e5fad3",
       "position": [
         1680,
         0
@@ -311,7 +311,7 @@
       "parameters": {
         "jsCode": "// AG-05 · Preflight — channel set-up, daily limit and YouTube's metadata rules. US-04, NFR-Limits.\n// Privacy: \"public\" only when the channel row is \"connected\" (set after the API audit); otherwise \"private\",\n// because uploads from an unaudited project are locked to private anyway.\nconst { item } = $('Check claim').first().json;\nconst ch = $('Get YouTube channel').first().json;\nconst today = $input.first().json;\nconst fail = (error) => [{ json: { ok: false, error } }];\n\nif (item.channel !== 'youtube') return fail(`AG-05 publishes YouTube only; this item's channel is \"${item.channel}\"`);\nif (ch.statusCode !== 200 || !Array.isArray(ch.body)) return fail(`Could not read channels: HTTP ${ch.statusCode}`);\nconst yt = ch.body[0];\nif (!yt) return fail(`No youtube channel is set up for brand \"${item.brand_id}\"`);\nif (yt.status === 'disabled') return fail(`The youtube channel for \"${item.brand_id}\" is disabled`);\nif (!yt.account_ref || !/^UC[\\w-]{22}$/.test(yt.account_ref)) {\n  return fail('YouTube channel ID is missing or invalid: set channels.account_ref (starts with UC, 24 characters)');\n}\n\nconst used = today.statusCode === 200 && Array.isArray(today.body) ? today.body.length : 0;\nif (yt.daily_limit != null && used >= yt.daily_limit) {\n  return fail(`Daily limit reached for youtube: ${used} of ${yt.daily_limit} uploads already published today (IST)`);\n}\n\nconst media = (Array.isArray(item.media_refs) ? item.media_refs : []).filter((m) => m && m.url);\nconst video = media.find((m) => m.kind === 'video' || /\\.(mp4|mov|m4v|webm)(\\?|$)/i.test(m.url));\nif (!video) return fail('YouTube needs one video (media_refs entry with kind \"video\")');\nif (!/^https:\\/\\//i.test(video.url)) return fail('Video URL must be a public https link');\n\nconst clean = (s) => String(s || '').replace(/[<>]/g, '').trim();\nconst title = clean(item.title || String(item.body || '').split('\\n')[0]);\nif (!title) return fail('YouTube needs a title (content_items.title)');\nif (title.length > 100) return fail(`Title is ${title.length} characters; YouTube allows 100`);\n\nconst tags = [...new Set((Array.isArray(item.hashtags) ? item.hashtags : [])\n  .map((t) => clean(String(t).replace(/^#/, ''))).filter((t) => t.length > 1))];\nconst tagChars = tags.reduce((n, t) => n + t.length + (t.includes(' ') ? 2 : 0), 0) + Math.max(tags.length - 1, 0);\nif (tagChars > 500) return fail(`Tags total ${tagChars} characters; YouTube allows 500`);\n\nconst description = clean([item.body || '', tags.map((t) => `#${t.replace(/\\s+/g, '')}`).join(' ')].filter(Boolean).join('\\n\\n'));\nif (description.length > 5000) return fail(`Description is ${description.length} characters; YouTube allows 5,000`);\n\nconst privacy = yt.status === 'connected' ? 'public' : 'private';\nreturn [{\n  json: {\n    ok: true,\n    brand_id: item.brand_id,\n    channel_id: yt.account_ref,\n    video_url: video.url,\n    privacy,\n    metadata: {\n      snippet: { title, description, tags, categoryId: '27' }, // 27 = Education\n      status: { privacyStatus: privacy, selfDeclaredMadeForKids: false, containsSyntheticMedia: item.ai_label !== false },\n    },\n  },\n}];\n"
       },
-      "id": "6b1461d4-8b5e-4c41-9d18-4370c4eef0c8",
+      "id": "fb3c855e-0762-4cb9-80e2-5e668f1aba29",
       "position": [
         1920,
         0
@@ -331,7 +331,7 @@
           },
           "conditions": [
             {
-              "id": "8d5bf7ff-94a0-4deb-9147-6b965719bd81",
+              "id": "53189c93-491a-4c13-9778-1ee24c50b0d5",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -346,7 +346,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "e533dea4-ae9c-4150-812b-7085ff17b258",
+      "id": "5b729297-69f6-4858-a21d-d7a57cc2d6f8",
       "position": [
         2160,
         0
@@ -370,7 +370,7 @@
           }
         }
       },
-      "id": "121f3d6c-57c0-4eef-a196-9c98554bfbbb",
+      "id": "ac2dea92-2444-4316-a2d0-cd60e525b586",
       "position": [
         2400,
         0
@@ -383,7 +383,7 @@
       "parameters": {
         "jsCode": "// AG-05 · Video check — the video downloaded, is a video, and is within the size cap.\nconst cfg = $('Config').first().json;\nconst pre = $('Preflight').first().json;\nconst r = $input.first();\nconst fail = (error) => [{ json: { ok: false, brand_id: pre.brand_id, error } }];\n\nif (r.json.statusCode !== 200) return fail(`Could not download the video: HTTP ${r.json.statusCode} from ${pre.video_url}`);\nconst bin = r.binary && r.binary.data;\nif (!bin) return fail('The video download returned no file');\nconst mime = bin.mimeType || '';\nif (!/^video\\//.test(mime) && !/octet-stream/.test(mime)) return fail(`Downloaded file is not a video (type ${mime})`);\n\nconst len = Number((r.json.headers || {})['content-length'] || 0);\nif (len && len > cfg.max_video_mb * 1024 * 1024) {\n  return fail(`Video is ${(len / 1048576).toFixed(0)} MB; the limit on this server is ${cfg.max_video_mb} MB`);\n}\nreturn [{ json: { ok: true, brand_id: pre.brand_id, mime: /^video\\//.test(mime) ? mime : 'video/*' }, binary: r.binary }];\n"
       },
-      "id": "0f5fe87f-f108-494e-b18b-e8c4c93b962e",
+      "id": "e5e2c31e-3e84-4ff7-ad4a-ff6439296736",
       "position": [
         2640,
         0
@@ -403,7 +403,7 @@
           },
           "conditions": [
             {
-              "id": "6dfd2859-9ab2-497b-8794-374a1fd9fdd0",
+              "id": "704213b8-87bb-4eae-8fbe-77e15f58cf1e",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -418,7 +418,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "4284242e-2779-46d4-ac21-2e304bc236b4",
+      "id": "8f53fb0d-b82a-4e74-b042-2ba209e4b2e6",
       "position": [
         2880,
         0
@@ -441,7 +441,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "f003277f-f95b-4e42-97e8-de35b623eab5",
+                    "id": "051afafa-a6ba-4ad7-b113-7f3273e21946",
                     "leftValue": "={{ $json.brand_id }}",
                     "rightValue": "accelpro",
                     "operator": {
@@ -462,7 +462,7 @@
           "renameFallbackOutput": "no credential"
         }
       },
-      "id": "8e620220-f750-47d5-ab31-be5945bb73a1",
+      "id": "6668afbb-efd7-43da-b27d-107ce1fe587d",
       "position": [
         3120,
         0
@@ -475,7 +475,7 @@
       "parameters": {
         "jsCode": "// AG-05 · No credential — this brand has no YouTube credential in the workflow yet. US-06.\nconst j = $input.first().json;\nreturn [{\n  json: {\n    ok: false,\n    error: `No YouTube credential is set up for brand \"${j.brand_id}\". In n8n: copy the \"· AccelPro\" node group, `\n      + `set the credential on its three HTTP nodes to \"<Brand> · YouTube\", rename them, and add a rule for \"${j.brand_id}\" in \"Pick brand credential\".`,\n  },\n}];\n"
       },
-      "id": "98ed5891-7511-4f36-9d16-3c435090c909",
+      "id": "d1dc5fdd-0725-4660-9a7c-49d2d9a09e71",
       "position": [
         3360,
         0
@@ -518,7 +518,7 @@
           "name": "AccelPro · YouTube"
         }
       },
-      "id": "0d4ecbc2-bbbd-4692-9792-1ccdfea53f98",
+      "id": "e8ea1ecd-2012-4b81-bf49-f4249ce787ac",
       "position": [
         3360,
         200
@@ -531,7 +531,7 @@
       "parameters": {
         "jsCode": "// AG-05 · Verify channel — the brand's credential must be signed in to this exact channel.\n// Blocks a wrong credential from uploading to another brand's channel. US-04, US-06.\n// Brand-agnostic: uses only $input and shared nodes, so it can be copied into a new brand's group unchanged.\nconst pre = $('Preflight').first().json;\nconst r = $input.first().json;\nconst fail = (error) => [{ json: { ok: false, error } }];\nconst e = r.body && r.body.error;\n\nif (r.statusCode !== 200) {\n  return fail(`Could not read the YouTube channel for this credential: ${e ? `${e.code} ${e.message}` : `HTTP ${r.statusCode}`}`);\n}\nconst items = (r.body && r.body.items) || [];\nconst ids = items.map((i) => i.id);\nif (!ids.length) return fail('This Google sign-in has no YouTube channel. Reconnect the credential and choose the brand channel');\nif (!ids.includes(pre.channel_id)) {\n  return fail(`Brand check failed: the credential is signed in to channel ${ids.join(', ')}, but this brand's channel is ${pre.channel_id}`);\n}\nreturn [{ json: { ok: true }, binary: $('Video check').first().binary }];\n"
       },
-      "id": "f14921b3-348c-4d64-9f92-49bf0d86a4a1",
+      "id": "b1c6c1d1-4a6f-44f1-8478-5c00ea437035",
       "position": [
         3600,
         0
@@ -551,7 +551,7 @@
           },
           "conditions": [
             {
-              "id": "4ec8b670-7967-4d1f-88d5-af519eb844dd",
+              "id": "a3677272-6b28-4ac0-9861-ad28465b21bc",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -566,7 +566,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "7807fcf8-e228-415a-b782-83cba7a05110",
+      "id": "6beb3d0c-3923-46eb-b709-068d0d9ae9ee",
       "position": [
         3840,
         0
@@ -621,7 +621,7 @@
           "name": "AccelPro · YouTube"
         }
       },
-      "id": "091e4121-0073-4daf-b9c8-5f046a1b34ae",
+      "id": "9044fa15-248b-4e27-813a-c92ac8e9d79c",
       "position": [
         4080,
         0
@@ -634,7 +634,7 @@
       "parameters": {
         "jsCode": "// AG-05 · Upload session — YouTube returned a resumable upload address. Brand-agnostic (copy per brand unchanged).\nconst r = $input.first().json;\nconst e = r.body && r.body.error;\nconst location = (r.headers || {}).location;\nif (r.statusCode !== 200 || !location) {\n  return [{ json: { ok: false, error: e ? `YouTube error ${e.code}: ${e.message}` : `YouTube HTTP ${r.statusCode}: no upload address` } }];\n}\nreturn [{ json: { ok: true, upload_url: location }, binary: $('Video check').first().binary }];\n"
       },
-      "id": "848fa675-087e-4a9f-a846-b24f9bce32da",
+      "id": "53071aac-5780-41ce-ae0d-f28c1fbdfa7d",
       "position": [
         4320,
         0
@@ -654,7 +654,7 @@
           },
           "conditions": [
             {
-              "id": "6f7dd8f9-c5b8-421e-b14c-d2a891055caa",
+              "id": "ddf7ecd7-a1d9-40dd-9e7c-600a1114127b",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -669,7 +669,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "81b98a6b-b87e-463f-8d7c-25f5ff76789c",
+      "id": "b88e32b6-f9d1-421f-923f-e2f1ee610a5d",
       "position": [
         4560,
         0
@@ -702,7 +702,7 @@
           }
         }
       },
-      "id": "9151ee22-2cf7-434b-b6d3-9d79bd85bf4d",
+      "id": "4274ef5b-5372-42a1-ae9c-16ac5ebc6752",
       "position": [
         4800,
         0
@@ -715,7 +715,7 @@
       "parameters": {
         "jsCode": "// AG-05 · Upload result — the video is on YouTube. Notes when YouTube forced it to private (unaudited project).\nconst pre = $('Preflight').first().json;\nconst r = $input.first().json;\nconst e = r.body && r.body.error;\nif (![200, 201].includes(r.statusCode) || !r.body || !r.body.id) {\n  return [{ json: { ok: false, error: e ? `YouTube error ${e.code}: ${e.message}` : `YouTube HTTP ${r.statusCode}: upload did not return a video id` } }];\n}\nconst got = r.body.status && r.body.status.privacyStatus;\nreturn [{\n  json: {\n    ok: true,\n    post_id: r.body.id,\n    url: `https://www.youtube.com/watch?v=${r.body.id}`,\n    privacy: got || pre.privacy,\n    note: got && got !== pre.privacy ? `Requested ${pre.privacy}, YouTube set ${got}` : null,\n  },\n}];\n"
       },
-      "id": "90f02b12-d7d4-430d-bcbb-b96722d4615f",
+      "id": "1f0454be-8d43-4166-a3e4-361a4539467d",
       "position": [
         5040,
         0
@@ -728,7 +728,7 @@
       "parameters": {
         "jsCode": "// Shared · Result — every path (success or failure) ends here in one shape.\nconst j = $input.first().json;\nconst ok = j.ok === true;\nreturn [{\n  json: {\n    ok,\n    url: ok ? j.url || null : null,\n    post_id: ok ? j.post_id || null : null,\n    error: ok ? null : String(j.error || 'Unknown error').slice(0, 2000),\n  },\n}];\n"
       },
-      "id": "fb3f3c7a-b933-49cb-94a7-e288252d1e32",
+      "id": "3592236f-5069-462f-9629-98c7b02a8843",
       "position": [
         2400,
         200
@@ -761,7 +761,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "6655b2c7-7c06-4803-bb05-478d81463f5f",
+      "id": "0c835d19-d837-4332-95ab-0903e1cc6363",
       "position": [
         2640,
         200
@@ -774,7 +774,7 @@
       "parameters": {
         "jsCode": "// Shared · Run summary — rows for agent_runs and events (Agent Console, US-05).\nconst cfg = $('Config').first().json;\nconst item = $('Check claim').first().json.item;\nconst res = $('Result').first().json;\nconst fin = $input.first().json;\nconst finishOk = fin.statusCode >= 200 && fin.statusCode < 300;\nconst error = res.error || (finishOk ? null\n  : `Posted, but finish_publish failed (HTTP ${fin.statusCode}); the item is stuck in \"publishing\" — fix it by hand`);\n\nreturn [{\n  json: {\n    run: {\n      brand_id: cfg.brand_id,\n      work_order_id: cfg.work_order_id,\n      agent_id: cfg.agent_id,\n      status: res.ok && finishOk ? 'success' : 'error',\n      input: { content_item_id: item.id, channel: item.channel },\n      output: { url: res.url, post_id: res.post_id },\n      error,\n      started_at: cfg.started_at,\n      finished_at: new Date().toISOString(),\n    },\n    event: {\n      brand_id: cfg.brand_id,\n      source: cfg.agent_id,\n      work_order_id: cfg.work_order_id,\n      type: 'publish',\n      status: res.ok && finishOk ? 'success' : 'error',\n      payload: { content_item_id: item.id, channel: item.channel, url: res.url, error },\n    },\n  },\n}];\n"
       },
-      "id": "c18c96af-bba4-4026-9230-eba971c9a3d2",
+      "id": "9f570cb3-4c61-4736-aa53-56d20d7385ad",
       "position": [
         2880,
         200
@@ -816,7 +816,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "dae79f54-0cca-42ed-88c1-d75421ceec77",
+      "id": "14991496-11c0-463e-8f39-39a4bbc9b62c",
       "position": [
         3120,
         200
@@ -858,7 +858,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "0b6afdb8-144a-47ca-90e1-52dc2af8b424",
+      "id": "1ff905e9-90f0-45ad-ae95-e031922f119c",
       "position": [
         3360,
         400

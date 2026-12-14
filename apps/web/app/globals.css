@@ -199,3 +199,7 @@ label.bin { display: grid; place-items: center; width: 34px; height: 34px; borde
 label.bin input { position: absolute; opacity: 0; pointer-events: none; }
 label.bin:has(input:checked) { border-color: var(--bad); background: var(--bad-soft); filter: none; opacity: 1; }
 .comp-row select { min-width: 0; padding-right: 26px; }
+.send-now { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.send-now-row { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
+.ok-text { color: var(--ok, #6fcf97); }
+.send-now-card h2 { margin-bottom: 2px; }
