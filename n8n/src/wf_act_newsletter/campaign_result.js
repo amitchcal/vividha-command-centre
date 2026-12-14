@@ -3,6 +3,11 @@ const r = $input.first().json;
 if (r.statusCode === 201 && r.body && r.body.id) {
   return [{ json: { ok: true, post_id: String(r.body.id), url: `https://app.brevo.com/marketing-campaign/edit/${r.body.id}` } }];
 }
-if (r.statusCode === 401) return [{ json: { ok: false, error: 'Brevo refused the API key: check the "Core · Brevo" credential (header api-key).' } }];
+if (r.statusCode === 401) {
+  const why = String((r.body && (r.body.message || r.body.code)) || '').slice(0, 200);
+  const hint = /ip/i.test(why) ? 'Allow the n8n server IP in Brevo (Security → Authorized IPs), or turn IP blocking off.'
+    : 'Check the "Core · Brevo" credential: header api-key, value = a Brevo API key (starts xkeysib-, not an SMTP key).';
+  return [{ json: { ok: false, error: `Brevo refused the request${why ? `: ${why}` : ''}. ${hint}` } }];
+}
 const msg = r.body && (r.body.message || r.body.code) ? `${r.body.code || ''} ${r.body.message || ''}`.trim() : JSON.stringify(r.body || '').slice(0, 300);
 return [{ json: { ok: false, error: `Brevo could not create the campaign (HTTP ${r.statusCode}): ${msg}` } }];
