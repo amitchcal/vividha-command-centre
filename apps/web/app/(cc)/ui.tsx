@@ -6,8 +6,10 @@ export function Flash({ ok, err }: { ok?: string; err?: string }) {
   return <p className={`flash ${err ? "flash-err" : "flash-ok"}`}>{err || ok}</p>;
 }
 
-export function StatusPill({ status }: { status: string }) {
-  return <span className={`st st-${status}`}>{STATUS_LABEL[status] ?? status}</span>;
+// A newsletter that reached Brevo is a draft there, not a sent email: say so (CEO, 14 Dec 2026).
+export function StatusPill({ status, type }: { status: string; type?: string | null }) {
+  const label = status === "published" && type === "newsletter" ? "Draft in Brevo" : STATUS_LABEL[status] ?? status;
+  return <span className={`st st-${status}`}>{label}</span>;
 }
 
 export function Title({ eyebrow, title, em, sub }: { eyebrow: string; title: string; em?: string; sub?: string }) {

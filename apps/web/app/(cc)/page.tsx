@@ -21,7 +21,7 @@ export default async function Home() {
     db().from("content_items").select("id,channel,type,title,body,status,scheduled_at,updated_at,last_error").eq("brand_id", brand).order("updated_at", { ascending: false }).limit(200),
     db().from("channels").select("platform,status,account_ref,credential_name,daily_limit").eq("brand_id", brand),
     db().from("audit_log").select("id,actor,action,entity,entity_id,details,created_at").eq("brand_id", brand).order("created_at", { ascending: false }).limit(8),
-    db().from("content_items").select("id", { count: "exact", head: true }).eq("brand_id", brand).eq("status", "published").gte("published_at", since),
+    db().from("content_items").select("id", { count: "exact", head: true }).eq("brand_id", brand).eq("status", "published").neq("type", "newsletter").gte("published_at", since),   // Brevo drafts are not sent
     loadPending(200),
     listDivisions(),
     db().from("agents").select("division_id"),
@@ -116,7 +116,7 @@ function ItemList({ items, empty }: { items: Item[]; empty: string }) {
           <td><Link href={`/content/${i.id}`}>{(i.title || i.body || "(untitled)").slice(0, 70)}</Link>
             {i.last_error && <div className="err small">{i.last_error.slice(0, 120)}</div>}</td>
           <td className="muted small">{i.channel}</td>
-          <td><StatusPill status={i.status} /></td>
+          <td><StatusPill status={i.status} type={i.type} /></td>
         </tr>
       ))}
     </tbody></table>

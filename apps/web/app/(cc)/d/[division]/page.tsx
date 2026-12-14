@@ -60,7 +60,7 @@ export default async function DivisionPage({ params }: { params: Promise<{ divis
                   <tr key={i.id}>
                     <td><Link href={`/content/${i.id}`}>{(i.title || i.body || "(untitled)").slice(0, 70)}</Link><div className="muted small">{i.agent_id} · {i.channel} · {i.type}</div></td>
                     <td className="muted small">{ist(i.updated_at)}</td>
-                    <td><StatusPill status={i.status} /></td>
+                    <td><StatusPill status={i.status} type={i.type} /></td>
                   </tr>
                 ))}
               </tbody></table>
