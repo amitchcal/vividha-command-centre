@@ -94,7 +94,7 @@ async function main() {
     assert.ok(n >= 3 && n <= 5);
     assert.match(themes, /Source:/);
   });
-  await check("draft has the nine sections in order", async () => {
+  await check("draft has the eight sections in order", async () => {
     const draft = await fs.readFile(path.join(dir, "final_draft.md"), "utf8");
     const titles = [...draft.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
     assert.deepEqual(titles, [...SECTIONS]);

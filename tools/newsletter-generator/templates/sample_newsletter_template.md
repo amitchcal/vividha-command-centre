@@ -33,11 +33,5 @@
 
 [See the product →](URL from research)
 
-## Top Tweets
-### @handle
-(Paraphrase and why it is worth reading.)
-
-[See the post →](URL from research)
-
 ## Closing Notes
 (Sign-off plus a one-sentence teaser for next week.)

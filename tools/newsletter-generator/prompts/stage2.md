@@ -13,7 +13,7 @@ You are the editor of a weekly AI newsletter. Assemble this week's issue from th
 - Total length about 1,000 to 1,400 words.
 
 # Structure
-Use exactly these nine `##` headings, in this order, spelled exactly like this:
+Use exactly these eight `##` headings, in this order, spelled exactly like this:
 ## Introduction
 ## Big Story
 ## Quick Updates
@@ -21,7 +21,6 @@ Use exactly these nine `##` headings, in this order, spelled exactly like this:
 ## GitHub Repos
 ## Learning Corner
 ## Top AI Products
-## Top Tweets
 ## Closing Notes
 
 Section guidance:
@@ -32,10 +31,9 @@ Section guidance:
 - GitHub Repos: each repo as a `###` item with its star count and what it does.
 - Learning Corner: a 1 to 5 minute mini-tutorial tied to one focus theme or one researched item. Numbered steps or short paragraphs. Background explanation is fine, but make no new factual claims about named products or papers beyond the research, and add no new links.
 - Top AI Products: each product as a `###` item.
-- Top Tweets: each post as a `###` item with the author handle, a paraphrase and why it is worth reading.
 - Closing Notes: a short sign-off and a one-sentence teaser for next week, based on a focus theme.
 
 # Formatting (the email renderer depends on this)
-- Items use `###` headings. Use `##` only for the nine section headings. Do not use `#`.
+- Items use `###` headings. Use `##` only for the eight section headings. Do not use `#`.
 - Put each call-to-action on its own line as a Markdown link and nothing else, for example `[Read the paper →](https://...)`. These lines become buttons. Use at most one per item.
 - Use plain Markdown only: paragraphs, `-` lists, numbered lists, **bold**, *italic*, inline code and short fenced code blocks. No tables, no raw HTML, no images.

@@ -22,11 +22,15 @@ async function main() {
   const text = await readFile(join(dir, "newsletter.txt"), "utf8");
   const html = await readFile(join(dir, "newsletter.html"), "utf8");
 
+  // Subject line set by the CEO (15 Dec 2026): "AI brief this week: 17 Dec 2026". The model's subject is kept in meta.
+  const nice = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const subject = `AI brief this week: ${nice}`;
+
   // body = plain text, which the current Brevo step turns into the email; meta.html keeps the designed version.
   const row = {
     brand_id: env.CC_BRAND_ID, agent_id: "AG-08", channel: "email", type: "newsletter",
-    status: "needs_approval", title: meta.subject.slice(0, 120), body: text,
-    meta: { preheader: meta.preheader, html, source: "newsletter-generator", issue_date: date },
+    status: "needs_approval", title: subject, body: text,
+    meta: { preheader: meta.preheader, html, model_subject: meta.subject, source: "newsletter-generator", issue_date: date },
   };
 
   const res = await fetch(`${env.SUPABASE_URL}/rest/v1/content_items`, {

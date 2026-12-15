@@ -56,8 +56,5 @@ A dashboard that visualises agent runs and their costs. Handy alongside the trac
 
 [See the product →](https://example.org/producthunt/traceboard)
 
-## Top Tweets
-Posts from the AI voices we follow are not available this week, so we are skipping this section.
-
 ## Closing Notes
 That is the issue. Next week: how teams keep agent costs predictable. Reply and tell us what you want covered.

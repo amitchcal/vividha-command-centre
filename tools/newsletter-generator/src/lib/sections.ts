@@ -1,4 +1,4 @@
-/** The nine newsletter sections, in required order. Headings in final_draft.md must match exactly. */
+/** The eight newsletter sections (Top Tweets dropped while X is off, CEO 15 Dec 2026), in required order. Headings in final_draft.md must match exactly. */
 export const SECTIONS = [
   "Introduction",
   "Big Story",
@@ -7,7 +7,6 @@ export const SECTIONS = [
   "GitHub Repos",
   "Learning Corner",
   "Top AI Products",
-  "Top Tweets",
   "Closing Notes",
 ] as const;
 
