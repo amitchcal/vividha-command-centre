@@ -69,3 +69,9 @@ As the CEO, I want to run any scheduled job at once, so that I can show it in a 
 - **AC2** The schedule is unchanged; a Send now run ignores the first-Wednesday rule.
 - **AC3** The result arrives as a Telegram card and on the Reports page within about 2 minutes; the press is in the audit trail.
 - **AC4** Only the CEO or the head of the job's department can press it.
+
+## US-28 · Researched weekly newsletter
+As the CEO, I want a newsletter researched from the week's AI developments and sent to the Vividha list after I approve it, so that the list hears from us every week without my writing it.
+- **AC1** Weekly (Monday 07:17 IST) or on demand, the generator researches, drafts and designs the issue and puts it in Pending actions as AG-08.
+- **AC2** Nothing is sent before the CEO approves; approval creates the Brevo campaign with the designed HTML.
+- **AC3** For a brand with `extras.brevo.auto_send = true` the campaign is sent to its list at once; the item shows "Sent to list" with the Brevo report link. Other brands keep "Draft in Brevo".
