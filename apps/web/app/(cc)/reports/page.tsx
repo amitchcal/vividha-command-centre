@@ -14,7 +14,7 @@ export default async function ReportsPage() {
   return (
     <>
       <Title eyebrow="All divisions · all units" title="Reports" em="to read"
-        sub={`${unread} unread. Weekly numbers every Monday 08:10, competitor brief on the first Wednesday of each month at 08:20 (IST). Also sent to Telegram.`} />
+        sub={`${unread} unread. Weekly numbers every Monday 08:10, competitor brief on the first Wednesday of each month at 08:20 (IST).`} />
       <section className="card send-now-card">
         <h2>Run a scheduled job now</h2>
         <p className="muted small">Runs at once for {unit}; the regular schedule stays as it is.</p>

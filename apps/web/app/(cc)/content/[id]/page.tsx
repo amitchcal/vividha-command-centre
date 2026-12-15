@@ -32,7 +32,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const canReset = ["failed", "publishing"].includes(item.status) && !item.published_url;
   const isReport = item.channel === "internal";
   const CHANNEL_NAME: Record<string, string> = { linkedin: "LinkedIn", linkedin_personal: "LinkedIn (personal)", facebook: "Facebook", instagram: "Instagram", youtube: "YouTube", email: "Email", web: "Web page" };
-  const publisherText = isReport ? "Internal: read in the Command Centre and Telegram"
+  const publisherText = isReport ? "Internal: read in the Command Centre"
     : pub.live ? pub.agent : `${CHANNEL_NAME[item.channel] ?? item.channel} (connects after API approval)`;
   const media = (Array.isArray(item.media_refs) ? item.media_refs : []) as { url: string; kind: string }[];
 

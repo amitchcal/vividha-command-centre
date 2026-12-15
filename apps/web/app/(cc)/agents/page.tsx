@@ -33,7 +33,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
       <Flash ok={sp.ok} err={sp.err} />
       <section className="card">
         <h2>Run an agent</h2>
-        <p className="muted small">Runs for the unit selected at the top left. Drafts arrive in Content and on Telegram for your approval; nothing is published without it.</p>
+        <p className="muted small">Runs for the unit selected at the top left. Drafts arrive in Pending actions for your approval; nothing is published without it.</p>
         <form action={runAgent} className="form">
           <label>Agent
             <select name="agent" required defaultValue={pick}>

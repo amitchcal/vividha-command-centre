@@ -16,7 +16,7 @@ export default function SendNow({ job, label, unit }: { job: Job; label: string;
         setNote(r.note);
         setState(r.ok ? "sent" : "err");
       }}>{state === "sending" ? "Sending…" : label}</button>
-      {state === "sent" && <span className="ok-text small">Started for {unit}. The card reaches Telegram and this page in 1–2 minutes.</span>}
+      {state === "sent" && <span className="ok-text small">Started for {unit}. The report appears on the Reports page in 1–2 minutes.</span>}
       {state === "err" && <span className="err small">{note}</span>}
     </span>
   );

@@ -316,5 +316,5 @@ export async function runAgent(f: FormData) {
   if (a.webhook_path !== "ag-run") return back("/agents", `${agent} is a publisher; publish from a post instead`, "err");
   const r = await callAgent("ag-run", { brand_id: brand, agent_id: agent, task, payload });
   await audit(brand, "agent_run_requested", "agent", agent, { task: task.slice(0, 200), ok: r.ok, note: r.note });
-  back("/agents", r.ok ? `${agent} started. Drafts arrive in Content and on Telegram for approval.` : r.note, r.ok ? "ok" : "err");
+  back("/agents", r.ok ? `${agent} started. Its draft arrives in Pending actions for your approval.` : r.note, r.ok ? "ok" : "err");
 }
