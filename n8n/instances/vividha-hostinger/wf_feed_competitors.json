@@ -15,7 +15,7 @@
           ]
         }
       },
-      "id": "6eb10145-eeeb-45da-8d0d-b7e82b5ddd00",
+      "id": "add79444-cbf0-44b2-ae05-8c79d2bdc69b",
       "position": [
         0,
         0
@@ -26,7 +26,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "543ebbff-5ff8-445b-a940-2c49c3683944",
+      "id": "8b7fda85-7f80-4926-93bc-e4366c32b82f",
       "position": [
         0,
         200
@@ -36,7 +36,7 @@
       "name": "Send now",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "webhookId": "532d6206-191f-44ab-b191-4de5a0fa3dd1",
+      "webhookId": "9408fd2c-e112-49ae-a2b6-552dd1a9736c",
       "credentials": {
         "httpHeaderAuth": {
           "id": "zqjInjHeLCN3nIAz",
@@ -50,7 +50,7 @@
         "responseMode": "onReceived",
         "options": {}
       },
-      "id": "05d1467a-385f-4774-8184-3dc3a7aac089",
+      "id": "706097fd-c9c6-40ef-85ca-f5b3045e2a15",
       "position": [
         0,
         400
@@ -63,7 +63,7 @@
       "parameters": {
         "jsCode": "// Send now — the Command Centre's \"Send now\" button (UX for the live demo, US-27). Runs the job at once for one unit.\n// Body: { brand_id }. The schedule keeps running as before; a Send now run is treated like \"Run test\" (no first-Wednesday rule).\nconst body = ($input.first() && $input.first().json.body) || {};\nconst brand_id = String(body.brand_id || '').trim();\nreturn [{ json: brand_id ? { brand_id, send_now: true } : { send_now: true } }];\n"
       },
-      "id": "93a8248a-45e7-4662-89cf-a6c5665829c0",
+      "id": "55ab433e-dcca-449b-9b0c-d6dc9865c187",
       "position": [
         240,
         0
@@ -76,7 +76,7 @@
       "parameters": {
         "jsCode": "// Competitors · Config — monthly competitor pages → AG-13 (Competitive Intelligence) brief. Story: US-19.\n// The schedule fires every Wednesday; only the first Wednesday of the month runs (CEO, 13 Dec 2026). Manual runs always go.\n// Competitors live in brand_profiles.competitors: [\"https://…\"] or [{ \"name\", \"url\", \"tier\", \"note\", \"active\" }], edited at /competitors.\nconst BRANDS = ['vividha', 'accelpro'];   // core first, then live child units\nconst MAX_SOURCES = 8;          // pages fetched per brand per run (keep in step with MAX_TRACKED in the web app)\nconst MAX_CHARS = 3500;         // text kept per page (keeps the Claude request small)\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst RUNNER_URL = 'https://radiant-snapdragon-793869.hostingersite.com/webhook/ag-run';\n\nconst j = ($input.first() && $input.first().json) || {};\nconst scheduled = 'Day of month' in j || 'timestamp' in j;\nconst dayIST = Number(new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(8, 10));\nif (scheduled && dayIST > 7) return [];   // not the first Wednesday: skip quietly\nconst only = String(j.brand_id || '').trim();\nreturn (only ? [only] : BRANDS).map((brand_id) => ({\n  json: { brand_id, agent_id: 'AG-13', max_sources: MAX_SOURCES, max_chars: MAX_CHARS,\n    supabase_url: SUPABASE_URL, runner_url: RUNNER_URL, started_at: new Date().toISOString() },\n}));\n"
       },
-      "id": "2487d974-0fbf-4474-98e7-bcb1c12788f4",
+      "id": "7fbf7239-6d91-40b1-9b76-818207470bf0",
       "position": [
         240,
         200
@@ -119,7 +119,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "7276f503-7ebe-4278-a999-001e2666934a",
+      "id": "105f4053-ecad-49fa-beda-cae8cbff84e3",
       "position": [
         480,
         0
@@ -132,7 +132,7 @@
       "parameters": {
         "jsCode": "// Competitors · Plan sources — one item per competitor page to fetch; brands without competitors are reported, not run.\nconst cfgs = $('Config').all().map((i) => i.json);\nconst out = [];\n$input.all().forEach((res, i) => {\n  const c = cfgs[i] || cfgs[0];\n  const row = res.json.statusCode === 200 && Array.isArray(res.json.body) ? res.json.body[0] : null;\n  const list = row && Array.isArray(row.competitors) ? row.competitors : [];\n  const sources = list\n    .filter((x) => !(x && typeof x === 'object' && x.active === false))\n    .map((x) => (typeof x === 'string' ? { name: x, url: x } : { name: x && (x.name || x.url), url: x && x.url, tier: x && x.tier, note: x && x.note }))\n    .filter((x) => x.url && /^https?:\\/\\/[^\\s]+$/i.test(x.url))\n    .slice(0, c.max_sources);\n  if (!sources.length) {\n    out.push({ json: { fetch: false, brand_id: c.brand_id, agent_id: c.agent_id,\n      note: row ? 'No tracked competitors for this brand. Add them on the Competitors page of the Command Centre.' : `Could not read the brand profile (HTTP ${res.json.statusCode})` } });\n    return;\n  }\n  sources.forEach((s) => out.push({ json: { fetch: true, brand_id: c.brand_id, agent_id: c.agent_id, name: String(s.name).slice(0, 80), url: s.url, tier: s.tier || null, note: s.note || null } }));\n});\nreturn out;\n"
       },
-      "id": "7c538ba7-943e-44ef-b61f-6d90c40326ab",
+      "id": "d04dc213-3233-4a6d-a6a8-e0b37d3166d8",
       "position": [
         720,
         0
@@ -152,7 +152,7 @@
           },
           "conditions": [
             {
-              "id": "53f368b7-7ea3-4717-a447-b3648ce91751",
+              "id": "fad7ed14-3b10-4f28-8cfb-3d6e03a646bc",
               "leftValue": "={{ $json.fetch }}",
               "rightValue": "",
               "operator": {
@@ -167,7 +167,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "cccf29f4-9413-4282-a2f5-32be40fc0583",
+      "id": "820a06f6-c72e-4c56-a333-6a8ead79049c",
       "position": [
         960,
         0
@@ -210,7 +210,7 @@
           }
         }
       },
-      "id": "eb19a1fe-631d-4f0e-a878-a1847da07474",
+      "id": "eeee10c9-1fce-4a11-ab38-b12f69586928",
       "position": [
         1200,
         0
@@ -223,7 +223,7 @@
       "parameters": {
         "jsCode": "// Competitors · Build run — fetched pages → plain text excerpts → one AG-13 request per brand, with citations. US-19.\nconst cfgs = Object.fromEntries($('Config').all().map((i) => [i.json.brand_id, i.json]));\nconst toText = (html) => String(html || '')\n  .replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>|<noscript[\\s\\S]*?<\\/noscript>|<svg[\\s\\S]*?<\\/svg>/gi, ' ')\n  .replace(/<\\/(p|div|li|h[1-6]|section|br|tr)>/gi, '\\n')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '\"').replace(/&#39;|&rsquo;/g, \"'\").replace(/&[a-z]+;/g, ' ')\n  .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\nconst titleOf = (html) => ((String(html || '').match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i) || [])[1] || '').trim().slice(0, 150);\n\nconst byBrand = {};\n$input.all().forEach((res, i) => {\n  const src = $('Plan sources').itemMatching(i).json;\n  const r = res.json;\n  const html = typeof r.body === 'string' ? r.body : typeof r.data === 'string' ? r.data : null;   // text responses land in body or data\n  const ok = r.statusCode >= 200 && r.statusCode < 300 && html !== null;\n  const b = (byBrand[src.brand_id] ??= { sources: [], failed: [] });\n  if (!ok) { b.failed.push(`${src.url} (HTTP ${r.statusCode || 'no answer'})`); return; }\n  const c = cfgs[src.brand_id];\n  const text = toText(html).slice(0, c ? c.max_chars : 3500);\n  if (text.length < 200) { b.failed.push(`${src.url} (page had almost no readable text)`); return; }\n  b.sources.push({ name: src.name, title: titleOf(html) || src.name, url: src.url, ...(src.tier ? { tier: src.tier } : {}), ...(src.note ? { note: src.note } : {}), text });\n});\n\nconst today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);\nreturn Object.entries(byBrand).map(([brand_id, b]) => {\n  const c = cfgs[brand_id] || {};\n  if (!b.sources.length) {\n    return { json: { skip: true, brand_id, agent_id: c.agent_id || 'AG-13', note: `No competitor page could be read: ${b.failed.join('; ')}` } };\n  }\n  return { json: { skip: false, brand_id, agent_id: c.agent_id, url: c.runner_url, body: {\n    brand_id, agent_id: c.agent_id,\n    task: `Competitor brief for the week of ${today}, from ${b.sources.length} competitor pages.`,\n    payload: { sources: b.sources, unreadable: b.failed },\n  } } };\n});\n"
       },
-      "id": "7881e4ca-c546-424d-9b53-b1b66a79d2d7",
+      "id": "d6af0b08-257b-4b7f-8f38-b4c663841e59",
       "position": [
         1440,
         0
@@ -243,7 +243,7 @@
           },
           "conditions": [
             {
-              "id": "409fe9e5-e2c3-4b31-932e-6bd5f3ea8242",
+              "id": "abda5102-75ba-483a-aceb-8eaacf3451b1",
               "leftValue": "={{ $json.skip }}",
               "rightValue": "",
               "operator": {
@@ -258,7 +258,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "9d6a20e5-710b-4cde-be97-12e6d7ad59b3",
+      "id": "9695ee90-dd24-4ec2-8bc8-0c25ad7131c5",
       "position": [
         1680,
         0
@@ -291,7 +291,7 @@
           "name": "Core · Command Centre secret"
         }
       },
-      "id": "6b22933a-969c-4a20-807b-c5d538665ed8",
+      "id": "727b39f5-23c6-43af-9bbd-769719e95276",
       "position": [
         1920,
         0
@@ -304,7 +304,7 @@
       "parameters": {
         "jsCode": "// Shared · Feed result — what each feeder asked the Agent Runner to do, as events rows (Agent Console, US-05).\n// Input: the \"Start agent\" responses, one per job; each is matched back to its request from \"Build run\".\nconst events = $input.all().map((res, i) => {\n  const p = $('Build run').itemMatching(i).json;\n  const a = res.json;\n  const ok = a.statusCode >= 200 && a.statusCode < 300;\n  return {\n    brand_id: p.brand_id, source: p.agent_id, type: 'feed_started', status: ok ? 'success' : 'error',\n    payload: { feeder: $workflow.name, task: String(p.body.task).slice(0, 300),\n      note: ok ? 'Agent Runner accepted the job' : `Agent Runner answered HTTP ${a.statusCode}` },\n  };\n});\nreturn [{ json: { events, started: events.filter((e) => e.status === 'success').length, failed: events.filter((e) => e.status !== 'success').length } }];\n"
       },
-      "id": "fbd53d35-a975-4132-a94c-85bf004defbf",
+      "id": "575a68fb-9b7a-4950-aed6-8b9dceb38483",
       "position": [
         2160,
         0
@@ -317,7 +317,7 @@
       "parameters": {
         "jsCode": "// Shared · Feed skipped — jobs a feeder could not start (no data, no sources), as events rows. US-05.\nconst events = $input.all().map((i) => ({\n  brand_id: i.json.brand_id, source: i.json.agent_id, type: 'feed_skipped', status: 'skipped',\n  payload: { feeder: $workflow.name, note: i.json.note },\n}));\nreturn [{ json: { events } }];\n"
       },
-      "id": "0e56a809-57ae-47b4-b83b-70fdaa030f87",
+      "id": "6ab3e86c-26f2-41af-b709-3db556bdd0b4",
       "position": [
         1200,
         200
@@ -359,7 +359,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "1d203c1d-e37f-47ab-b414-78834b9aab78",
+      "id": "3f8b3314-462b-4d50-878b-10125c2ec180",
       "position": [
         2400,
         0
@@ -401,7 +401,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "e19d2338-39d0-490f-8905-0754f3fc1289",
+      "id": "d5da0720-d32e-425b-b8b3-4777e108fdb9",
       "position": [
         1440,
         200

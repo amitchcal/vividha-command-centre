@@ -1,0 +1,35 @@
+{
+  "name": "ai-newsletter-generator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Automated weekly AI newsletter generator: research, editorial assembly and email design with a human review dashboard.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "tsx src/server/index.ts",
+    "stage": "tsx src/cli.ts",
+    "mcp:tools": "tsx src/cli.ts mcp-tools",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx scripts/test-pipeline.ts",
+    "handoff": "tsx scripts/handoff.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "fast-xml-parser": "^5.12.1",
+    "marked": "^12.0.2",
+    "nodemailer": "^10.6.7",
+    "tsx": "^4.23.16",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "typescript": "^7.0.2"
+  }
+}

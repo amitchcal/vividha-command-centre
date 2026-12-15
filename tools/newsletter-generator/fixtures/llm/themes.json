@@ -1,0 +1,5 @@
+{"themes":[
+ {"title":"Agents in production","reason":"Top idea and the highest-opening past subject","source_type":"metric","source_ref":"Agents in production: 5 lessons (51% open)"},
+ {"title":"Evaluating LLM outputs","reason":"Subscribers asked for more hands-on evals tutorials","source_type":"feedback","source_ref":"feedback_01.txt"},
+ {"title":"Cutting inference cost","reason":"A subscriber asked for caching and small-model tips","source_type":"feedback","source_ref":"feedback_02.txt"}
+]}

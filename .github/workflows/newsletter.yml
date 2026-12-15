@@ -1,0 +1,47 @@
+# Researched newsletter (US-28): research -> editorial -> design, then hand-off to Pending actions.
+# Never sends email itself: the CEO approves in the Command Centre, which hands it to Brevo (sent to the list when the brand sets auto_send).
+name: Researched newsletter
+on:
+  schedule:
+    - cron: "47 1 * * 1"   # Mondays 07:17 IST
+  workflow_dispatch:
+    inputs:
+      brand_id:
+        description: "Business unit (brand_id)"
+        default: "vividha"
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tools/newsletter-generator
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      CC_BRAND_ID: ${{ inputs.brand_id || 'vividha' }}
+      NEWSLETTER_NAME: The Vividha AI Brief
+      UNSUBSCRIBE_URL: "{{ unsubscribe }}"
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/newsletter-generator/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run stage -- all
+      - run: npm run handoff
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: newsletter-output
+          path: tools/newsletter-generator/output/

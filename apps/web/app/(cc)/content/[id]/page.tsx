@@ -46,11 +46,11 @@ export default async function PostPage({ params, searchParams }: { params: Promi
       <div className="grid">
         <div className="col-left">
           <section className="card">
-            <div className="row between"><h2>Status</h2><StatusPill status={item.status} type={item.type} /></div>
+            <div className="row between"><h2>Status</h2><StatusPill status={item.status} type={item.type} url={item.published_url} /></div>
             <dl className="facts">
               <dt>{isReport ? "Delivered" : "Publisher"}</dt><dd>{publisherText}</dd>
               {!isReport && <><dt>Planned for</dt><dd>{ist(item.scheduled_at)}</dd></>}
-              {!isReport && <><dt>{item.type === "newsletter" ? "Brevo draft" : "Published"}</dt><dd>{item.published_url ? <a href={item.published_url} target="_blank">{item.published_url}</a> : "–"}</dd></>}
+              {!isReport && <><dt>{item.type === "newsletter" ? (item.published_url?.includes("/report/") ? "Brevo report" : "Brevo draft") : "Published"}</dt><dd>{item.published_url ? <a href={item.published_url} target="_blank">{item.published_url}</a> : "–"}</dd></>}
               {item.publish_attempts > 0 && <><dt>Attempts</dt><dd>{item.publish_attempts}</dd></>}
             </dl>
             {item.last_error && <p className="flash flash-err">Last error: {item.last_error}</p>}

@@ -1,7 +1,8 @@
 // Newsletter · Campaign result — Brevo answers 201 { id } for a new draft campaign. Story: US-20.
 const r = $input.first().json;
 if (r.statusCode === 201 && r.body && r.body.id) {
-  return [{ json: { ok: true, post_id: String(r.body.id), url: `https://app.brevo.com/marketing-campaign/edit/${r.body.id}` } }];
+  const send = $('Preflight').first().json.send === true;
+  return [{ json: { ok: true, send, post_id: String(r.body.id), url: `https://app.brevo.com/marketing-campaign/edit/${r.body.id}` } }];
 }
 if (r.statusCode === 401) {
   const why = String((r.body && (r.body.message || r.body.code)) || '').slice(0, 200);

@@ -7,8 +7,10 @@ export function Flash({ ok, err }: { ok?: string; err?: string }) {
 }
 
 // A newsletter that reached Brevo is a draft there, not a sent email: say so (CEO, 14 Dec 2026).
-export function StatusPill({ status, type }: { status: string; type?: string | null }) {
-  const label = status === "published" && type === "newsletter" ? "Draft in Brevo" : STATUS_LABEL[status] ?? status;
+// When the brand sends after approval (US-28) the link is Brevo's campaign report: then it was sent to the list.
+export function StatusPill({ status, type, url }: { status: string; type?: string | null; url?: string | null }) {
+  const nl = status === "published" && type === "newsletter";
+  const label = nl ? (url?.includes("/report/") ? "Sent to list" : "Draft in Brevo") : STATUS_LABEL[status] ?? status;
   return <span className={`st st-${status}`}>{label}</span>;
 }
 
