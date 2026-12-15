@@ -1,0 +1,3 @@
+Subject: Cost question
+
+We are trying to cut our API bill. Any practical tips on caching or choosing smaller models would be great.

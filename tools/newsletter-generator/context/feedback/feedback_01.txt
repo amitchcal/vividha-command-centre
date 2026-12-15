@@ -1,0 +1,3 @@
+Subject: Love the evals guide
+
+The LLM evals issue was the most useful one so far. Could you do more hands-on tutorials like that, especially for small teams without ML engineers?
