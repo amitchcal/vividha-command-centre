@@ -80,7 +80,7 @@ label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
 
 /* ---- Command Centre shell (v0.4) ---- */
 .cc { display: grid; grid-template-columns: 264px 1fr; min-height: 100vh; }
-.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 18px; padding: 20px 16px; border-right: 1px solid var(--line-soft); background: rgba(255,255,255,.015); }
+.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 18px; padding: 20px 16px; border-right: 1px solid var(--line-soft); background: rgba(255,255,255,.015); overflow-y: auto; overscroll-behavior: contain; }
 .brand-switch { display: grid; gap: 8px; }
 .brand-switch select, select { width: 100%; font: inherit; color: var(--ivory); padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--ink2); }
 .small-btn { min-height: 30px; padding: 5px 14px; font-size: 12.5px; }
