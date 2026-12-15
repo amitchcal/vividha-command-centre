@@ -1,7 +1,7 @@
 // Mock Supabase REST + Meta Graph API for end-to-end tests of wf_pub_meta (AG-06).
 // SCENARIO env: fb_photo | ig_image | ig_mismatch | daily_limit | not_claimable | yt_upload | yt_mismatch | yt_no_video
 //               run_ok | run_landing | run_bad_json | run_claude_error | run_agent_off | run_force (wf_agent_runner)
-//               feed_weekly | feed_comp | feed_comp_none | feed_inbox (feeders) | nl_ok | nl_no_settings (wf_act_newsletter)
+//               feed_weekly | feed_comp | feed_comp_none | feed_inbox (feeders) | nl_ok | nl_send | nl_no_settings (wf_act_newsletter)
 import { createServer } from 'node:http';
 import { writeFileSync } from 'node:fs';
 
@@ -16,13 +16,15 @@ const NL = SCENARIO.startsWith('nl');
 const nlItem = { id: '11111111-1111-4111-8111-111111111111', brand_id: 'accelpro', channel: 'email', type: 'newsletter', status: 'publishing',
   title: 'Three AI habits for busy managers', ai_label: true,
   body: '## This week\n\nMost managers lose **two hours** a day to status work.\n\n- Draft the agenda with AI\n- Summarise the thread\n\nRead more on [our site](https://accelpro.academy).',
-  meta: { preheader: 'Save two hours a week', cta_label: 'Book a fit conversation', cta_url: 'https://accelpro.academy/fit' } };
+  meta: { preheader: 'Save two hours a week', cta_label: 'Book a fit conversation', cta_url: 'https://accelpro.academy/fit',
+    ...(SCENARIO === 'nl_send' ? { html: '<!DOCTYPE html><html><body><table><tr><td>Designed issue</td></tr></table><a href="{{ unsubscribe }}">Unsubscribe</a></body></html>' } : {}) } };
 const MOCK = 'http://127.0.0.1:4010';
 const page = (title, text) => `<html><head><title>${title}</title><style>.x{color:red}</style><script>var secret="do not read";</script></head>`
   + `<body><nav>Home | Courses</nav><h1>${title}</h1><p>${text}</p><p>${'Our programme helps leaders adopt AI with confidence. '.repeat(12)}</p></body></html>`;
 const profileRow = () => {
   if (SCENARIO === 'feed_comp') return [{ brand_id: 'accelpro', competitors: [{ name: 'Rival A', url: `${MOCK}/site/a` }, `${MOCK}/site/b`, 'not a url', { name: 'Dead', url: `${MOCK}/site/dead` }] }];
   if (SCENARIO === 'feed_comp_none') return [{ brand_id: 'accelpro', competitors: [] }];
+  if (SCENARIO === 'nl_send') return [{ extras: { brevo: { sender_name: 'Vividha Enterprise', sender_email: 'info@vividhaenterprise.com', list_ids: [4], auto_send: true } } }];
   if (SCENARIO === 'nl_ok') return [{ extras: { tone_note: 'x', brevo: { sender_name: 'AccelPro Academy', sender_email: 'hello@accelpro.academy', list_ids: [2] } } }];
   return [{ extras: {} }];
 };
@@ -80,6 +82,7 @@ const routes = {
   'GET /site/b': () => [200, page('Rival B Academy', 'Self-paced AI course for managers at Rs 9,999 with a certificate.'), { 'content-type': 'text/html' }],
   'GET /site/dead': () => [404, { error: 'gone' }],
   'POST /brevo/v3/emailCampaigns': () => [201, { id: 77 }],
+  'POST /brevo/v3/emailCampaigns/77/sendNow': () => [204, null],
   'POST /rest/v1/rpc/get_agent_context': () => [200, ctx],
   'POST /v1/messages': () => claudeReply(),
   'POST /botTGTOKEN/sendMessage': () => [200, { ok: true, result: { message_id: ++seq } }],

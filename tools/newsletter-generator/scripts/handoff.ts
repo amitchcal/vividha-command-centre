@@ -8,7 +8,7 @@ import { assertDate, todayLocal } from "../src/lib/paths";
 const env = z.object({
   SUPABASE_URL: z.string().url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
-  CC_BRAND_ID: z.string().regex(/^[a-z0-9_-]{2,40}$/).default("accelpro"),
+  CC_BRAND_ID: z.string().regex(/^[a-z0-9_-]{2,40}$/).default("vividha"),
   OUTPUT_DIR: z.string().default("output"),
 }).parse(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v)));
 

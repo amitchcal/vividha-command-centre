@@ -552,6 +552,10 @@ const sendNow = (W, path) => [
     http('Create Brevo draft', { method: 'POST', url: `={{ ${cfg('brevo_url')} }}/emailCampaigns`, credType: 'httpHeaderAuth',
       cred: { httpHeaderAuth: { id: '', name: 'Core · Brevo' } }, headers: [['accept', 'application/json']], body: '$json.campaign' }),
     js('Campaign result', N, 'campaign_result'),
+    ifNode('Send to list?', cond('={{ $json.ok && $json.send }}', TRUE)),
+    http('Send campaign', { method: 'POST', url: `={{ ${cfg('brevo_url')} }}/emailCampaigns/{{ $json.post_id }}/sendNow`, credType: 'httpHeaderAuth',
+      cred: { httpHeaderAuth: { id: '', name: 'Core · Brevo' } }, headers: [['accept', 'application/json']] }),
+    js('Send result', N, 'send_result'),
     js('Result', N, 'result'),
     supa('Finish publish', { method: 'POST', url: `={{ ${SBN} }}/rest/v1/rpc/finish_publish`,
       body: `{ p_item: ${ITEMN}.id, p_ok: $json.ok, p_url: $json.url, p_post_id: $json.post_id, p_error: $json.error }` }),
@@ -565,9 +569,10 @@ const sendNow = (W, path) => [
     ['Claimed?', 'Get Brevo settings', 0], ['Claimed?', 'Log skipped', 1],
     ['Get Brevo settings', 'Preflight'], ['Preflight', 'Preflight ok?'],
     ['Preflight ok?', 'Create Brevo draft', 0], ['Preflight ok?', 'Result', 1],
-    ['Create Brevo draft', 'Campaign result'], ['Campaign result', 'Result'],
+    ['Create Brevo draft', 'Campaign result'], ['Campaign result', 'Send to list?'],
+    ['Send to list?', 'Send campaign', 0], ['Send to list?', 'Result', 1], ['Send campaign', 'Send result'], ['Send result', 'Result'],
     ['Result', 'Finish publish'], ['Finish publish', 'Run summary'], ['Run summary', 'Log agent run'], ['Log agent run', 'Log event'],
   ];
-  emit(N, 'wf_act_newsletter · Approved newsletters to Brevo drafts (00_Core)', nodes, edges, ['Webhook (act-newsletter)', 'Run test'],
-    'US-20 newsletter as a Brevo draft campaign, sent only by the CEO in Brevo; US-03 nothing sent without approval');
+  emit(N, 'wf_act_newsletter · Approved newsletters to Brevo (00_Core)', nodes, edges, ['Webhook (act-newsletter)', 'Run test'],
+    'US-20 newsletter as a Brevo campaign; US-28 sent to the list after CEO approval when the brand sets auto_send; US-03 nothing sent without approval');
 }

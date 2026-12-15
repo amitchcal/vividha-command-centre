@@ -1,6 +1,7 @@
 // Newsletter · Preflight — check the item and the brand's Brevo settings, then build the draft campaign.
 // Settings: brand_profiles.extras.brevo = { "sender_name": "", "sender_email": "", "list_ids": [2], "reply_to": "" }.
-// sender_email must be a verified sender in Brevo. Story: US-20.
+// sender_email must be a verified sender in Brevo. auto_send: true sends the campaign to the list right after
+// the CEO's approval (CEO decision 15 Dec 2026); otherwise it stays a Brevo draft. Stories: US-20, US-28.
 const item = $('Check claim').first().json.item;
 const res = $input.first().json;
 const row = res.statusCode === 200 && Array.isArray(res.body) ? res.body[0] : null;
@@ -33,14 +34,18 @@ const html = blocks.map((b) => {
 }).join('\n');
 const cta = meta.cta_url && /^https?:\/\//.test(meta.cta_url)
   ? `<p style="margin:24px 0"><a href="${esc(meta.cta_url)}" style="background:#111;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none">${esc(meta.cta_label || 'Learn more')}</a></p>` : '';
-const htmlContent = `<!DOCTYPE html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:#222;max-width:600px;margin:0 auto;padding:16px">
+const built = `<!DOCTYPE html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:#222;max-width:600px;margin:0 auto;padding:16px">
 ${html}
 ${cta}
 <p style="font-size:12px;color:#777;margin-top:32px">You are receiving this because you subscribed. <a href="{{ unsubscribe }}">Unsubscribe</a></p>
 </body></html>`;
+// A designed issue from the newsletter generator (meta.html) is used as it is; otherwise the body is converted.
+const designed = typeof meta.html === 'string' && /^\s*<!DOCTYPE html>/i.test(meta.html) && meta.html.length < 900000
+  && meta.html.includes('{{ unsubscribe }}') && !/<script/i.test(meta.html);
+const htmlContent = designed ? meta.html : built;
 
 const stamp = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 16).replace('T', ' ');
-return [{ json: { ok: true, brand_id: item.brand_id, campaign: {
+return [{ json: { ok: true, brand_id: item.brand_id, send: bv.auto_send === true, campaign: {
   name: `${item.title} · ${stamp} IST · cc-${String(item.id).slice(0, 8)}`.slice(0, 250),
   subject: item.title,
   previewText: meta.preheader || undefined,

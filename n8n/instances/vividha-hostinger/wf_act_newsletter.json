@@ -1,11 +1,11 @@
 {
-  "name": "wf_act_newsletter · Approved newsletters to Brevo drafts (00_Core)",
+  "name": "wf_act_newsletter · Approved newsletters to Brevo (00_Core)",
   "nodes": [
     {
       "name": "Webhook (act-newsletter)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "webhookId": "7d7903d8-3d19-4095-9879-61d832c9c500",
+      "webhookId": "7e98126a-ab6f-443c-a7c1-b43e626ccb46",
       "credentials": {
         "httpHeaderAuth": {
           "id": "zqjInjHeLCN3nIAz",
@@ -19,7 +19,7 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "08494063-1696-4695-a685-2a9274a63b2a",
+      "id": "85072e7f-3b92-4ae9-8666-00055cf3bb49",
       "position": [
         0,
         0
@@ -36,7 +36,7 @@
           "responseCode": 202
         }
       },
-      "id": "c804aa10-0e26-4791-8243-663d1e5a905b",
+      "id": "d7c9dedc-db19-4a13-92fd-1cc27415cc15",
       "position": [
         240,
         0
@@ -47,7 +47,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "parameters": {},
-      "id": "03310fb7-7daa-4e1a-b3dd-47bcecb38f7a",
+      "id": "7a0b21fb-7465-4b3f-b5cc-1c16b1c5776b",
       "position": [
         0,
         200
@@ -60,7 +60,7 @@
       "parameters": {
         "jsCode": "// Newsletter · Test input — used only by \"Run test\". Paste the id of an approved newsletter item.\nreturn [{ json: { brand_id: 'accelpro', content_item_id: 'PASTE-CONTENT-ITEM-ID' } }];\n"
       },
-      "id": "84411072-fb98-40b2-8b5e-ccadbbd80a2a",
+      "id": "7dbfdaa3-c450-4983-96cd-f66f70d56090",
       "position": [
         240,
         200
@@ -73,7 +73,7 @@
       "parameters": {
         "jsCode": "// Newsletter · Config — an approved AG-08 newsletter becomes a Brevo DRAFT campaign. Nothing is ever sent from here:\n// the CEO reviews and sends (or schedules) it in Brevo. Request: { brand_id, content_item_id }. Story: US-20.\nconst SUPABASE_URL = 'https://crxhjbilasvmemawgcsb.supabase.co';\nconst BREVO_URL = 'https://api.brevo.com/v3';\nconst raw = $input.first().json;\nconst req = raw && typeof raw.body === 'object' && raw.body !== null ? raw.body : raw;\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst brand = String(req.brand_id || '').trim();\nconst item = String(req.content_item_id || '').trim();\nconst errors = [];\nif (!/^[a-z0-9_]+$/.test(brand)) errors.push('brand_id is missing or invalid');\nif (!UUID.test(item)) errors.push('content_item_id is missing or not a UUID');\nreturn [{ json: {\n  agent_id: 'AG-08', ok: errors.length === 0, error: errors.length ? errors.join('; ') : null,\n  brand_id: brand, content_item_id: item, work_order_id: null,\n  supabase_url: SUPABASE_URL, brevo_url: BREVO_URL, started_at: new Date().toISOString(),\n} }];\n"
       },
-      "id": "2e6eab3f-0e1a-4207-89de-1b9a9a28800a",
+      "id": "75aeeb85-cde5-4a86-9c73-c7780d79d6c3",
       "position": [
         480,
         0
@@ -106,7 +106,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "41fd473c-6e37-4766-9e2c-deae0ebfe16a",
+      "id": "6ce506a9-6e42-43ab-b07d-38de957dcac2",
       "position": [
         720,
         0
@@ -119,7 +119,7 @@
       "parameters": {
         "jsCode": "// Shared · Check claim — did claim_for_publish lock the item for us? (no double posts, brand check). US-04.\nconst cfg = $('Config').first().json;\nconst res = $input.first().json;\nconst short = (b) => (typeof b === 'string' ? b : JSON.stringify(b || '')).slice(0, 300);\n\nif (!cfg.ok) return [{ json: { claimed: false, reason: `Bad request: ${cfg.error}` } }];\nif (res.statusCode !== 200) {\n  return [{ json: { claimed: false, reason: `Claim failed: HTTP ${res.statusCode} ${short(res.body)}` } }];\n}\nconst rows = Array.isArray(res.body) ? res.body : [];\nif (!rows.length) {\n  return [{ json: { claimed: false, reason: 'Not claimable: item is not scheduled/failed, is already published, or belongs to another brand' } }];\n}\nreturn [{ json: { claimed: true, item: rows[0] } }];\n"
       },
-      "id": "bf768d03-794d-4ba7-ac52-6db1f7d93b6d",
+      "id": "c714d0a3-f063-4007-8d76-cf6f937ae5f8",
       "position": [
         960,
         0
@@ -139,7 +139,7 @@
           },
           "conditions": [
             {
-              "id": "5a0d0492-4ea6-4baa-a630-084b43525c1e",
+              "id": "de1d8657-183c-476c-ae85-a5383e8b047d",
               "leftValue": "={{ $json.claimed }}",
               "rightValue": "",
               "operator": {
@@ -154,7 +154,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "a709d82d-fd34-4ae8-810e-a445ccbd4b03",
+      "id": "8bc90edd-600a-4f1b-8753-c1c1424b6731",
       "position": [
         1200,
         0
@@ -196,7 +196,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "5ec6ce58-9125-40cc-8c85-d77d01724a2b",
+      "id": "faa29b07-e133-4983-b5ef-e903286f6d60",
       "position": [
         1440,
         0
@@ -239,7 +239,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "df8706af-f64d-413b-b7cc-ee9b450f3422",
+      "id": "789e95b9-0f7b-4151-bb0f-e348afc45727",
       "position": [
         1440,
         200
@@ -250,9 +250,9 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "// Newsletter · Preflight — check the item and the brand's Brevo settings, then build the draft campaign.\n// Settings: brand_profiles.extras.brevo = { \"sender_name\": \"\", \"sender_email\": \"\", \"list_ids\": [2], \"reply_to\": \"\" }.\n// sender_email must be a verified sender in Brevo. Story: US-20.\nconst item = $('Check claim').first().json.item;\nconst res = $input.first().json;\nconst row = res.statusCode === 200 && Array.isArray(res.body) ? res.body[0] : null;\nconst bv = (row && row.extras && row.extras.brevo) || {};\nconst meta = item.meta || {};\nconst EMAIL = /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/;\nconst lists = (Array.isArray(bv.list_ids) ? bv.list_ids : [bv.list_ids]).map(Number).filter((n) => Number.isInteger(n) && n > 0);\n\nconst errors = [];\nif (item.channel !== 'email' || item.type !== 'newsletter') errors.push(`item is ${item.channel} · ${item.type}, not email · newsletter`);\nif (!row) errors.push(`could not read the brand profile (HTTP ${res.statusCode})`);\nif (!EMAIL.test(String(bv.sender_email || ''))) errors.push('extras.brevo.sender_email is not set in the brand profile');\nif (!lists.length) errors.push('extras.brevo.list_ids is not set in the brand profile');\nif (!item.title) errors.push('the newsletter has no subject line (title)');\nif (errors.length) return [{ json: { ok: false, error: errors.join('; '), brand_id: item.brand_id } }];\n\n// Minimal, safe markdown → HTML (headings, bold, italic, links, lists, paragraphs).\nconst esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst inline = (s) => esc(s)\n  .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n  .replace(/(^|[^*])\\*(?!\\s)(.+?)\\*/g, '$1<em>$2</em>')\n  .replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g, '<a href=\"$2\">$1</a>');\nconst blocks = String(item.body).replace(/\\r/g, '').split(/\\n\\s*\\n/);\nconst html = blocks.map((b) => {\n  const lines = b.split('\\n');\n  if (/^#{1,3}\\s/.test(b)) { const n = b.match(/^#+/)[0].length; return `<h${n + 1}>${inline(b.replace(/^#+\\s*/, ''))}</h${n + 1}>`; }\n  if (lines.every((l) => /^\\s*[-*]\\s+/.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\\s*[-*]\\s+/, ''))}</li>`).join('')}</ul>`;\n  if (lines.every((l) => /^\\s*\\d+[.)]\\s+/.test(l))) return `<ol>${lines.map((l) => `<li>${inline(l.replace(/^\\s*\\d+[.)]\\s+/, ''))}</li>`).join('')}</ol>`;\n  return `<p>${lines.map(inline).join('<br>')}</p>`;\n}).join('\\n');\nconst cta = meta.cta_url && /^https?:\\/\\//.test(meta.cta_url)\n  ? `<p style=\"margin:24px 0\"><a href=\"${esc(meta.cta_url)}\" style=\"background:#111;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none\">${esc(meta.cta_label || 'Learn more')}</a></p>` : '';\nconst htmlContent = `<!DOCTYPE html><html><body style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:#222;max-width:600px;margin:0 auto;padding:16px\">\n${html}\n${cta}\n<p style=\"font-size:12px;color:#777;margin-top:32px\">You are receiving this because you subscribed. <a href=\"{{ unsubscribe }}\">Unsubscribe</a></p>\n</body></html>`;\n\nconst stamp = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 16).replace('T', ' ');\nreturn [{ json: { ok: true, brand_id: item.brand_id, campaign: {\n  name: `${item.title} · ${stamp} IST · cc-${String(item.id).slice(0, 8)}`.slice(0, 250),\n  subject: item.title,\n  previewText: meta.preheader || undefined,\n  sender: { name: bv.sender_name || undefined, email: bv.sender_email },\n  replyTo: EMAIL.test(String(bv.reply_to || '')) ? bv.reply_to : undefined,\n  htmlContent,\n  recipients: { listIds: lists },\n  // No \"tag\": Brevo's free plan refuses campaign tags (HTTP 405, 14 Dec 2026). The item id is in the campaign name instead.\n} } }];\n"
+        "jsCode": "// Newsletter · Preflight — check the item and the brand's Brevo settings, then build the draft campaign.\n// Settings: brand_profiles.extras.brevo = { \"sender_name\": \"\", \"sender_email\": \"\", \"list_ids\": [2], \"reply_to\": \"\" }.\n// sender_email must be a verified sender in Brevo. auto_send: true sends the campaign to the list right after\n// the CEO's approval (CEO decision 15 Dec 2026); otherwise it stays a Brevo draft. Stories: US-20, US-28.\nconst item = $('Check claim').first().json.item;\nconst res = $input.first().json;\nconst row = res.statusCode === 200 && Array.isArray(res.body) ? res.body[0] : null;\nconst bv = (row && row.extras && row.extras.brevo) || {};\nconst meta = item.meta || {};\nconst EMAIL = /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/;\nconst lists = (Array.isArray(bv.list_ids) ? bv.list_ids : [bv.list_ids]).map(Number).filter((n) => Number.isInteger(n) && n > 0);\n\nconst errors = [];\nif (item.channel !== 'email' || item.type !== 'newsletter') errors.push(`item is ${item.channel} · ${item.type}, not email · newsletter`);\nif (!row) errors.push(`could not read the brand profile (HTTP ${res.statusCode})`);\nif (!EMAIL.test(String(bv.sender_email || ''))) errors.push('extras.brevo.sender_email is not set in the brand profile');\nif (!lists.length) errors.push('extras.brevo.list_ids is not set in the brand profile');\nif (!item.title) errors.push('the newsletter has no subject line (title)');\nif (errors.length) return [{ json: { ok: false, error: errors.join('; '), brand_id: item.brand_id } }];\n\n// Minimal, safe markdown → HTML (headings, bold, italic, links, lists, paragraphs).\nconst esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst inline = (s) => esc(s)\n  .replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>')\n  .replace(/(^|[^*])\\*(?!\\s)(.+?)\\*/g, '$1<em>$2</em>')\n  .replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g, '<a href=\"$2\">$1</a>');\nconst blocks = String(item.body).replace(/\\r/g, '').split(/\\n\\s*\\n/);\nconst html = blocks.map((b) => {\n  const lines = b.split('\\n');\n  if (/^#{1,3}\\s/.test(b)) { const n = b.match(/^#+/)[0].length; return `<h${n + 1}>${inline(b.replace(/^#+\\s*/, ''))}</h${n + 1}>`; }\n  if (lines.every((l) => /^\\s*[-*]\\s+/.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\\s*[-*]\\s+/, ''))}</li>`).join('')}</ul>`;\n  if (lines.every((l) => /^\\s*\\d+[.)]\\s+/.test(l))) return `<ol>${lines.map((l) => `<li>${inline(l.replace(/^\\s*\\d+[.)]\\s+/, ''))}</li>`).join('')}</ol>`;\n  return `<p>${lines.map(inline).join('<br>')}</p>`;\n}).join('\\n');\nconst cta = meta.cta_url && /^https?:\\/\\//.test(meta.cta_url)\n  ? `<p style=\"margin:24px 0\"><a href=\"${esc(meta.cta_url)}\" style=\"background:#111;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none\">${esc(meta.cta_label || 'Learn more')}</a></p>` : '';\nconst built = `<!DOCTYPE html><html><body style=\"font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:#222;max-width:600px;margin:0 auto;padding:16px\">\n${html}\n${cta}\n<p style=\"font-size:12px;color:#777;margin-top:32px\">You are receiving this because you subscribed. <a href=\"{{ unsubscribe }}\">Unsubscribe</a></p>\n</body></html>`;\n// A designed issue from the newsletter generator (meta.html) is used as it is; otherwise the body is converted.\nconst designed = typeof meta.html === 'string' && /^\\s*<!DOCTYPE html>/i.test(meta.html) && meta.html.length < 900000\n  && meta.html.includes('{{ unsubscribe }}') && !/<script/i.test(meta.html);\nconst htmlContent = designed ? meta.html : built;\n\nconst stamp = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 16).replace('T', ' ');\nreturn [{ json: { ok: true, brand_id: item.brand_id, send: bv.auto_send === true, campaign: {\n  name: `${item.title} · ${stamp} IST · cc-${String(item.id).slice(0, 8)}`.slice(0, 250),\n  subject: item.title,\n  previewText: meta.preheader || undefined,\n  sender: { name: bv.sender_name || undefined, email: bv.sender_email },\n  replyTo: EMAIL.test(String(bv.reply_to || '')) ? bv.reply_to : undefined,\n  htmlContent,\n  recipients: { listIds: lists },\n  // No \"tag\": Brevo's free plan refuses campaign tags (HTTP 405, 14 Dec 2026). The item id is in the campaign name instead.\n} } }];\n"
       },
-      "id": "fecc6967-af86-4eb3-bb53-e8611bfa93b8",
+      "id": "8f706d11-cee1-4e53-9616-14dab96b683a",
       "position": [
         1680,
         0
@@ -272,7 +272,7 @@
           },
           "conditions": [
             {
-              "id": "dfcd8093-7b2d-41c7-b481-2a9bc63d1949",
+              "id": "0e2c8ddf-7a4b-4217-a538-b84d88ec9c19",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -287,7 +287,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "56a73eb1-14c9-43a3-9e87-5331aa5d6f8b",
+      "id": "93f4ebd6-8557-4895-aeb8-d3c1e3c5a522",
       "position": [
         1920,
         0
@@ -329,7 +329,7 @@
           "name": "Core · Brevo"
         }
       },
-      "id": "b4d086c7-7de4-4228-b81b-31115be1a9e3",
+      "id": "3f5b2bab-80fe-4529-90b5-8c005c4025d6",
       "position": [
         2160,
         0
@@ -340,11 +340,98 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "// Newsletter · Campaign result — Brevo answers 201 { id } for a new draft campaign. Story: US-20.\nconst r = $input.first().json;\nif (r.statusCode === 201 && r.body && r.body.id) {\n  return [{ json: { ok: true, post_id: String(r.body.id), url: `https://app.brevo.com/marketing-campaign/edit/${r.body.id}` } }];\n}\nif (r.statusCode === 401) {\n  const why = String((r.body && (r.body.message || r.body.code)) || '').slice(0, 200);\n  const hint = /ip/i.test(why) ? 'Allow the n8n server IP in Brevo (Security → Authorized IPs), or turn IP blocking off.'\n    : 'Check the \"Core · Brevo\" credential: header api-key, value = a Brevo API key (starts xkeysib-, not an SMTP key).';\n  return [{ json: { ok: false, error: `Brevo refused the request${why ? `: ${why}` : ''}. ${hint}` } }];\n}\nconst msg = r.body && (r.body.message || r.body.code) ? `${r.body.code || ''} ${r.body.message || ''}`.trim() : JSON.stringify(r.body || '').slice(0, 300);\nreturn [{ json: { ok: false, error: `Brevo could not create the campaign (HTTP ${r.statusCode}): ${msg}` } }];\n"
+        "jsCode": "// Newsletter · Campaign result — Brevo answers 201 { id } for a new draft campaign. Story: US-20.\nconst r = $input.first().json;\nif (r.statusCode === 201 && r.body && r.body.id) {\n  const send = $('Preflight').first().json.send === true;\n  return [{ json: { ok: true, send, post_id: String(r.body.id), url: `https://app.brevo.com/marketing-campaign/edit/${r.body.id}` } }];\n}\nif (r.statusCode === 401) {\n  const why = String((r.body && (r.body.message || r.body.code)) || '').slice(0, 200);\n  const hint = /ip/i.test(why) ? 'Allow the n8n server IP in Brevo (Security → Authorized IPs), or turn IP blocking off.'\n    : 'Check the \"Core · Brevo\" credential: header api-key, value = a Brevo API key (starts xkeysib-, not an SMTP key).';\n  return [{ json: { ok: false, error: `Brevo refused the request${why ? `: ${why}` : ''}. ${hint}` } }];\n}\nconst msg = r.body && (r.body.message || r.body.code) ? `${r.body.code || ''} ${r.body.message || ''}`.trim() : JSON.stringify(r.body || '').slice(0, 300);\nreturn [{ json: { ok: false, error: `Brevo could not create the campaign (HTTP ${r.statusCode}): ${msg}` } }];\n"
       },
-      "id": "c8b27138-9df0-4fb9-9bc1-d2d6149b5150",
+      "id": "67bdd8a0-7d92-44de-8ffe-893ebd257414",
       "position": [
         2400,
+        0
+      ]
+    },
+    {
+      "name": "Send to list?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c57d70de-2942-4eb0-aa26-4819f77fbe88",
+              "leftValue": "={{ $json.ok && $json.send }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "6300ca8f-4c59-47a6-94c1-eff7e412189f",
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "name": "Send campaign",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.brevo_url }}/emailCampaigns/{{ $json.post_id }}/sendNow",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "5XDwEFgJKn34VoA1",
+          "name": "Core · Brevo"
+        }
+      },
+      "id": "b9e73dc2-06e1-44e9-bd30-830a5af8dbba",
+      "position": [
+        2880,
+        0
+      ]
+    },
+    {
+      "name": "Send result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Newsletter · Send result — Brevo answers 204 when the campaign is queued for sending to its list. Story: US-28.\nconst r = $input.first().json;\nconst c = $('Campaign result').first().json;\nif (r.statusCode === 204 || r.statusCode === 200) {\n  return [{ json: { ok: true, post_id: c.post_id, url: `https://app.brevo.com/marketing-campaign/report/${c.post_id}` } }];\n}\nconst msg = r.body && (r.body.message || r.body.code) ? `${r.body.code || ''} ${r.body.message || ''}`.trim() : JSON.stringify(r.body || '').slice(0, 300);\nreturn [{ json: { ok: false, error: `Campaign ${c.post_id} was created in Brevo but not sent (HTTP ${r.statusCode}): ${msg}. Open it in Brevo to send it.` } }];\n"
+      },
+      "id": "f5ca0595-5a0a-4c02-8f6c-150492ddb501",
+      "position": [
+        3120,
         0
       ]
     },
@@ -355,7 +442,7 @@
       "parameters": {
         "jsCode": "// Shared · Result — every path (success or failure) ends here in one shape.\nconst j = $input.first().json;\nconst ok = j.ok === true;\nreturn [{\n  json: {\n    ok,\n    url: ok ? j.url || null : null,\n    post_id: ok ? j.post_id || null : null,\n    error: ok ? null : String(j.error || 'Unknown error').slice(0, 2000),\n  },\n}];\n"
       },
-      "id": "c9ce2e98-122d-4197-bf90-d16da2da7f55",
+      "id": "9c8dc974-73c8-4289-beb7-9a8538f8eefb",
       "position": [
         2160,
         200
@@ -388,7 +475,7 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "e6107703-5d0f-42dc-ba37-03def428337d",
+      "id": "92cea180-f5ca-4dcf-a01a-5046531ade8f",
       "position": [
         2400,
         200
@@ -401,10 +488,10 @@
       "parameters": {
         "jsCode": "// Shared · Run summary — rows for agent_runs and events (Agent Console, US-05).\nconst cfg = $('Config').first().json;\nconst item = $('Check claim').first().json.item;\nconst res = $('Result').first().json;\nconst fin = $input.first().json;\nconst finishOk = fin.statusCode >= 200 && fin.statusCode < 300;\nconst error = res.error || (finishOk ? null\n  : `Posted, but finish_publish failed (HTTP ${fin.statusCode}); the item is stuck in \"publishing\" — fix it by hand`);\n\nreturn [{\n  json: {\n    run: {\n      brand_id: cfg.brand_id,\n      work_order_id: cfg.work_order_id,\n      agent_id: cfg.agent_id,\n      status: res.ok && finishOk ? 'success' : 'error',\n      input: { content_item_id: item.id, channel: item.channel },\n      output: { url: res.url, post_id: res.post_id },\n      error,\n      started_at: cfg.started_at,\n      finished_at: new Date().toISOString(),\n    },\n    event: {\n      brand_id: cfg.brand_id,\n      source: cfg.agent_id,\n      work_order_id: cfg.work_order_id,\n      type: 'publish',\n      status: res.ok && finishOk ? 'success' : 'error',\n      payload: { content_item_id: item.id, channel: item.channel, url: res.url, error },\n    },\n  },\n}];\n"
       },
-      "id": "adb1ac90-17a6-4ad5-98ed-da3df2024716",
+      "id": "dd5748cb-5982-4791-9101-b421165f3a55",
       "position": [
         2640,
-        0
+        200
       ]
     },
     {
@@ -443,10 +530,10 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "1c7cd6be-7d26-4140-91c2-09492c785da4",
+      "id": "b728c7ff-1ec5-41b5-aacb-ffc5ae77401c",
       "position": [
         2880,
-        0
+        200
       ]
     },
     {
@@ -485,10 +572,10 @@
           "name": "Core · Supabase"
         }
       },
-      "id": "d44ef276-0f59-420f-af2d-c151b8d1d4d9",
+      "id": "9e68ca97-8cba-4f37-a2ac-b504ea42336c",
       "position": [
         3120,
-        0
+        200
       ]
     }
   ],
@@ -643,6 +730,46 @@
       "main": [
         [
           {
+            "node": "Send to list?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to list?": {
+      "main": [
+        [
+          {
+            "node": "Send campaign",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send campaign": {
+      "main": [
+        [
+          {
+            "node": "Send result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send result": {
+      "main": [
+        [
+          {
             "node": "Result",
             "type": "main",
             "index": 0
@@ -703,6 +830,6 @@
     "timezone": "Asia/Kolkata"
   },
   "meta": {
-    "traceability": "US-20 newsletter as a Brevo draft campaign, sent only by the CEO in Brevo; US-03 nothing sent without approval"
+    "traceability": "US-20 newsletter as a Brevo campaign; US-28 sent to the list after CEO approval when the brand sets auto_send; US-03 nothing sent without approval"
   }
 }

@@ -52,7 +52,7 @@ export default async function ContentPage({ searchParams }: { searchParams: SP }
               <tr key={i.id}>
                 <td><Link href={`/content/${i.id}`}>{(i.title || i.body || "(untitled)").slice(0, 80)}</Link><div className="muted small">{i.type}</div></td>
                 <td>{i.channel}</td>
-                <td><StatusPill status={i.status} type={i.type} /></td>
+                <td><StatusPill status={i.status} type={i.type} url={i.published_url} /></td>
                 <td className="muted small">{ist(i.published_at || i.scheduled_at || i.updated_at)}</td>
                 <td>{i.published_url ? <a href={i.published_url} target="_blank">Open</a> : <span className="muted">–</span>}</td>
               </tr>

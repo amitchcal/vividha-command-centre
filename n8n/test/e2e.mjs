@@ -202,6 +202,11 @@ const checks = {
         && c.every((x) => !x.key.includes('sendNow')); })()],
     ['finish_publish ok with the Brevo edit link', finish(c)?.p_ok === true && finish(c)?.p_url === 'https://app.brevo.com/marketing-campaign/edit/77'],
   ],
+  nl_send: (c) => [
+    ['Designed HTML used as it is', (has(c, 'POST /brevo/v3/emailCampaigns')[0]?.body?.htmlContent || '').includes('Designed issue')],
+    ['Campaign sent to the list after approval', has(c, 'POST /brevo/v3/emailCampaigns/77/sendNow').length === 1],
+    ['finish_publish ok with the Brevo report link', finish(c)?.p_ok === true && finish(c)?.p_url === 'https://app.brevo.com/marketing-campaign/report/77'],
+  ],
   nl_no_settings: (c) => [
     ['No Brevo call', has(c, 'POST /brevo/v3/emailCampaigns').length === 0],
     ['finish_publish failed naming the missing settings', finish(c)?.p_ok === false && /sender_email/.test(finish(c)?.p_error || '') && /list_ids/.test(finish(c)?.p_error || '')],
