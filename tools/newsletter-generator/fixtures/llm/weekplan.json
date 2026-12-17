@@ -1,0 +1,44 @@
+{
+ "hook": "Agents just got easier to try at work.",
+ "voiceover": "Agents just got easier to try at work. This week a new open agent framework was released that plans multi-step tasks and checks its own results. Why does that matter for you? Teams can now test an agent on a real workflow, such as preparing a weekly report, without signing a vendor contract first. Start small, keep a person in the loop, and measure the hours saved. Follow for a daily AI update that matters at work.",
+ "scenes": [
+  {
+   "seconds": 8,
+   "visual": "Calm modern office desk at dawn, a laptop screen glowing with abstract flowing lines, vertical framing",
+   "on_screen_text": "Agents got easier"
+  },
+  {
+   "seconds": 12,
+   "visual": "Abstract animated boxes connecting in sequence like a checklist being completed, soft blue palette",
+   "on_screen_text": "Plans, acts, checks"
+  },
+  {
+   "seconds": 12,
+   "visual": "A manager's hands reviewing a printed report with a green tick appearing, warm light",
+   "on_screen_text": "Try it on one report"
+  },
+  {
+   "seconds": 8,
+   "visual": "Slow zoom on a sunrise city skyline seen through an office window",
+   "on_screen_text": "Follow for daily AI"
+  }
+ ],
+ "youtube": {
+  "title": "A free agent framework you can test at work",
+  "description": "A new open agent framework plans and checks multi-step work.\nTry it on one weekly task first.\nSource: https://example.org/news/agent-framework\nContact: info@vividhaenterprise.com",
+  "hashtags": [
+   "#Shorts",
+   "#AI",
+   "#Productivity"
+  ]
+ },
+ "instagram": {
+  "caption": "Agents just got easier to try at work. A new open framework plans and checks multi-step tasks. Start with one weekly report. #AI #Productivity #WorkSmarter"
+ },
+ "facebook": {
+  "caption": "Agents just got easier to try at work. Would you test one on your weekly report? #AI"
+ },
+ "linkedin": {
+  "post": "This week a new open agent framework caught my attention. It plans a multi-step task, does it, and then checks its own work before handing it back.\n\nWhat I like is the low barrier. A team can try it on one real, boring task, like the weekly status report, without a vendor contract or a big budget.\n\nMy suggestion: pick one task, keep a person reviewing every output, and count the hours saved for a month. That number will tell you more than any demo.\n\n[YouTube link]\n\nWhich weekly task in your team would you hand to an agent first?"
+ }
+}

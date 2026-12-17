@@ -1,6 +1,6 @@
 // Hands a finished issue to the Vividha Command Centre as a newsletter awaiting CEO approval.
 // After approval the Command Centre creates it in Brevo as a draft; nothing is ever sent from here.
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { assertDate, todayLocal } from "../src/lib/paths";
@@ -45,6 +45,7 @@ async function main() {
   });
   if (!res.ok) throw new Error(`Hand-off failed: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
   const [saved] = (await res.json()) as { id: string }[];
+  await writeFile(join(dir, "handoff.json"), JSON.stringify({ newsletter_item_id: saved.id, brand_id: env.CC_BRAND_ID, date }));
   console.log(`Newsletter ${saved.id} is waiting in Pending actions (${env.CC_BRAND_ID}).`);
 }
 

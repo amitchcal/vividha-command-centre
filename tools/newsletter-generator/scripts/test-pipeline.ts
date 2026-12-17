@@ -20,6 +20,7 @@ import { ROOT } from "../src/lib/paths";
 import { UnavailableError } from "../src/lib/types";
 import { SECTIONS } from "../src/lib/sections";
 import { runTopics } from "../src/agents/topics";
+import { dayRows, draftDay } from "../src/agents/weekplan";
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -36,6 +37,7 @@ class FixtureLLM implements LLM {
     if (purpose === "draft") return fx("llm", "draft.md");
     if (purpose === "design") return fx("llm", "design.json");
     if (purpose === "topics") return fx("llm", "topics.json");
+    if (purpose === "weekplan") return fx("llm", "weekplan.json");
     throw new Error(`Unexpected LLM purpose in fixture test: ${purpose}`);
   }
   async webSearch(): Promise<never> {
@@ -107,6 +109,20 @@ async function main() {
     assert.ok(topics.every((t) => !/dropped|must not/i.test(t.title)));
     const saved = JSON.parse(await fs.readFile(path.join(dir, "top_topics.json"), "utf8"));
     assert.equal(saved.topics.length, 4);
+  });
+  await check("week plan: day drafts valid; LinkedIn only on days 1, 3, 5", async () => {
+    const topics = JSON.parse(await fs.readFile(path.join(dir, "top_topics.json"), "utf8")).topics;
+    const brand = { id: "vividha", name: "Vividha Enterprise", contactEmail: "info@vividhaenterprise.com" };
+    const d1 = await draftDay(deps.llm, brand, topics[0], 1, "newsletter");
+    const d2 = await draftDay(deps.llm, brand, topics[1], 2, "newsletter");
+    assert.ok(d1.linkedin && d1.linkedin.post.includes("[YouTube link]"));
+    assert.equal(d2.linkedin, null);
+    const r1 = dayRows("plan-1", brand, topics[0], 1, d1, "2026-12-22T10:00:00+05:30");
+    const r2 = dayRows("plan-1", brand, topics[1], 2, d2, "2026-12-23T10:00:00+05:30");
+    assert.deepEqual(r1.map((r) => r.channel), ["youtube", "instagram", "facebook", "linkedin_personal"]);
+    assert.deepEqual(r2.map((r) => r.channel), ["youtube", "instagram", "facebook"]);
+    assert.ok(r1.every((r) => r.status === "needs_approval" && r.week_plan_id === "plan-1" && r.plan_day === 1));
+    assert.match(String((r1[0].meta as any).description), /Contact: info@vividhaenterprise\.com/);
   });
   await check("link report has no failures or ungrounded links", async () => {
     const summary = JSON.parse(await fs.readFile(path.join(dir, "link_report.json"), "utf8"));

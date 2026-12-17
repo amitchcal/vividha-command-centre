@@ -41,6 +41,7 @@ jobs:
       - run: npm run stage -- all
       - run: npm run topics
       - run: npm run handoff
+      - run: npm run weekplan
       - uses: actions/upload-artifact@v4
         if: always()
         with:

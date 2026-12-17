@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx scripts/test-pipeline.ts",
     "handoff": "tsx scripts/handoff.ts",
-    "topics": "tsx scripts/topics.ts"
+    "topics": "tsx scripts/topics.ts",
+    "weekplan": "tsx scripts/weekplan.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
