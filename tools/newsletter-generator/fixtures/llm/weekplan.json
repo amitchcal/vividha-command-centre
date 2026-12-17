@@ -1,42 +1,26 @@
 {
- "hook": "Agents just got easier to try at work.",
- "voiceover": "Agents just got easier to try at work. This week a new open agent framework was released that plans multi-step tasks and checks its own results. Why does that matter for you? Teams can now test an agent on a real workflow, such as preparing a weekly report, without signing a vendor contract first. Start small, keep a person in the loop, and measure the hours saved. Follow for a daily AI update that matters at work.",
+ "hook": "Your next weekly report could be drafted by an agent.",
+ "hook_pattern": "surprise",
+ "voiceover": "Your next weekly report could be drafted by an agent. On 14 December, an open agent framework was released that plans a task in steps and checks its own results. Its makers say it can draft a report from your spreadsheets and flag the numbers it is unsure about. It is free to try, but it still needs a person to review every output. If you prepare a weekly report, test it on one report first, keep reviewing each draft, and count the hours saved over a month. The full story is in this week's AI brief. Link in our profile.",
+ "style": "A",
+ "recurring_element": "small rounded teal helper figure with no face",
  "scenes": [
-  {
-   "seconds": 8,
-   "visual": "Calm modern office desk at dawn, a laptop screen glowing with abstract flowing lines, vertical framing",
-   "on_screen_text": "Agents got easier"
-  },
-  {
-   "seconds": 12,
-   "visual": "Abstract animated boxes connecting in sequence like a checklist being completed, soft blue palette",
-   "on_screen_text": "Plans, acts, checks"
-  },
-  {
-   "seconds": 12,
-   "visual": "A manager's hands reviewing a printed report with a green tick appearing, warm light",
-   "on_screen_text": "Try it on one report"
-  },
-  {
-   "seconds": 8,
-   "visual": "Slow zoom on a sunrise city skyline seen through an office window",
-   "on_screen_text": "Follow for daily AI"
-  }
+  {"seconds": 6, "voiceover_line": "Your next weekly report could be drafted by an agent.", "on_screen_text": "Your report, drafted by an agent", "description": "A blank report sheet slides onto an empty desk and the helper figure steps beside it", "setting": "a tidy office desk with a chai cup", "camera_move": "slow push-in", "mood": "calm, curious"},
+  {"seconds": 8, "voiceover_line": "On 14 December, an open agent framework was released that plans a task in steps and checks its own results.", "on_screen_text": "Plans, does, checks", "description": "The helper figure ticks three boxes on a large checklist card one after another", "setting": "a plain desk surface", "camera_move": "static, slight drift", "mood": "steady"},
+  {"seconds": 8, "voiceover_line": "Its makers say it can draft a report from your spreadsheets and flag the numbers it is unsure about.", "on_screen_text": "Flags numbers it is unsure of", "description": "Coloured blocks flow from a small spreadsheet card into the report and one block glows amber", "setting": "a desk with a generic laptop showing abstract colour blocks", "camera_move": "gentle parallax", "mood": "focused"},
+  {"seconds": 8, "voiceover_line": "It is free to try, but it still needs a person to review every output.", "on_screen_text": "A person still reviews", "description": "A faceless figure seen from behind reads the report while the helper waits", "setting": "an open-plan office corner", "camera_move": "slow push-in", "mood": "careful"},
+  {"seconds": 8, "voiceover_line": "If you prepare a weekly report, test it on one report first, and count the hours saved.", "on_screen_text": "Test on one report first", "description": "A small clock on the desk winds back as a finished report stacks up", "setting": "a tidy office desk at evening light", "camera_move": "static, slight drift", "mood": "practical"}
  ],
  "youtube": {
-  "title": "A free agent framework you can test at work",
-  "description": "A new open agent framework plans and checks multi-step work.\nTry it on one weekly task first.\nSource: https://example.org/news/agent-framework\nContact: info@vividhaenterprise.com",
-  "hashtags": [
-   "#Shorts",
-   "#AI",
-   "#Productivity"
-  ]
+  "title": "An open agent that drafts your weekly report | AI brief",
+  "description": "On 14 December 2026, an open agent framework was released that plans multi-step work and checks its own results.\nFor your work: test it on one weekly report first and keep a person reviewing every draft.\nSource: https://example.org/news/agent-framework",
+  "hashtags": ["#AI", "#Shorts"]
  },
  "instagram": {
-  "caption": "Agents just got easier to try at work. A new open framework plans and checks multi-step tasks. Start with one weekly report. #AI #Productivity #WorkSmarter"
+  "caption": "Your next weekly report could be drafted by an agent.\nA new open framework plans the work, does it and checks its results. Try it on one report and keep reviewing every draft.\nThe full story is in this week's AI brief. Link in bio.\n#AIatWork #Productivity #AIagents"
  },
  "facebook": {
-  "caption": "Agents just got easier to try at work. Would you test one on your weekly report? #AI"
+  "caption": "A new open agent framework can draft a weekly report and flag the numbers it is unsure about.\nIt still needs a person to review each draft, so start with one report. Our weekly newsletter has the full story; the link is on our Page.\n#AIatWork"
  },
  "linkedin": {
   "post": "This week a new open agent framework caught my attention. It plans a multi-step task, does it, and then checks its own work before handing it back.\n\nWhat I like is the low barrier. A team can try it on one real, boring task, like the weekly status report, without a vendor contract or a big budget.\n\nMy suggestion: pick one task, keep a person reviewing every output, and count the hours saved for a month. That number will tell you more than any demo.\n\n[YouTube link]\n\nWhich weekly task in your team would you hand to an agent first?"

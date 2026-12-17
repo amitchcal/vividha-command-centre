@@ -69,10 +69,12 @@ export default async function WeekPage({ params, searchParams }: { params: Promi
                 <summary>Video script and scene prompts (make the video in Gemini / Flow)</summary>
                 <Copy label="Hook (first 3 seconds)" text={m.hook ?? ""} rows={2} />
                 <Copy label="Voice-over" text={yt.body ?? ""} rows={6} />
-                {(m.scenes ?? []).map((sc: { seconds: number; visual: string; on_screen_text: string }, n: number) => (
-                  <Copy key={n} label={`Scene ${n + 1} · ${sc.seconds}s · on-screen text: "${sc.on_screen_text}"`}
-                    text={`${sc.visual}. Vertical 9:16, no text in the image, no real people's likeness, no logos.`} rows={3} />
+                {m.anchor_prompt && <Copy label={`Step 0 · style anchor image (style ${m.style ?? "A"}): make it first in Flow, save it as asset "anchor"`} text={m.anchor_prompt} rows={3} />}
+                {(m.scenes ?? []).map((sc: { seconds: number; visual: string; on_screen_text: string; voiceover_line?: string }, n: number) => (
+                  <Copy key={n} label={`Scene ${n + 1} · ${sc.seconds}s · on-screen text: "${sc.on_screen_text}"${sc.voiceover_line ? ` · says: "${sc.voiceover_line}"` : ""}`}
+                    text={m.anchor_prompt ? sc.visual : `${sc.visual}. Vertical 9:16, no text in the image, no real people's likeness, no logos.`} rows={4} />
                 ))}
+                <p className="small muted">Before posting: switch on the AI label on Instagram ("Label as made with AI") and Facebook, and answer "AI use: Yes" in YouTube Studio. Music only from the YouTube Audio Library or Meta Sound Collection, or none.</p>
                 {(m.source_urls ?? []).length > 0 && <p className="small muted">Sources: {(m.source_urls as string[]).map((u) => <a key={u} href={u} target="_blank">{u}</a>)}</p>}
               </details>
             )}

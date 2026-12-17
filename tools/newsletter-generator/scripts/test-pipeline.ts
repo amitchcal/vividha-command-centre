@@ -20,7 +20,7 @@ import { ROOT } from "../src/lib/paths";
 import { UnavailableError } from "../src/lib/types";
 import { SECTIONS } from "../src/lib/sections";
 import { runTopics } from "../src/agents/topics";
-import { dayRows, draftDay } from "../src/agents/weekplan";
+import { dayProblems, dayRows, draftDay, DaySchema } from "../src/agents/weekplan";
 import { fallbackSubject, subjectProblems } from "../src/lib/subject";
 
 const realFetch = globalThis.fetch;
@@ -118,12 +118,25 @@ async function main() {
     const d2 = await draftDay(deps.llm, brand, topics[1], 2, "newsletter");
     assert.ok(d1.linkedin && d1.linkedin.post.includes("[YouTube link]"));
     assert.equal(d2.linkedin, null);
-    const r1 = dayRows("plan-1", brand, topics[0], 1, d1, "2026-12-22T10:00:00+05:30");
-    const r2 = dayRows("plan-1", brand, topics[1], 2, d2, "2026-12-23T10:00:00+05:30");
+    const r1 = dayRows("plan-1", brand, topics[0], 1, d1, "2026-12-22T19:30:00+05:30");
+    const r2 = dayRows("plan-1", brand, topics[1], 2, d2, "2026-12-23T19:30:00+05:30");
     assert.deepEqual(r1.map((r) => r.channel), ["youtube", "instagram", "facebook", "linkedin_personal"]);
     assert.deepEqual(r2.map((r) => r.channel), ["youtube", "instagram", "facebook"]);
     assert.ok(r1.every((r) => r.status === "needs_approval" && r.week_plan_id === "plan-1" && r.plan_day === 1));
-    assert.match(String((r1[0].meta as any).description), /Contact: info@vividhaenterprise\.com/);
+    const m = r1[0].meta as any;
+    assert.match(String(m.description), /Made with AI-generated visuals and an AI voice\.[\s\S]*\nContact: info@vividhaenterprise\.com$/);
+    assert.equal((String(m.description).match(/Contact:/g) ?? []).length, 1);
+    assert.ok(m.anchor_prompt.includes("Save as asset") && m.scenes.every((s: any) => s.visual.includes("@anchor") && s.visual.includes("No text")));
+    assert.equal(m.cta, "newsletter");
+    assert.equal(r1[0].scheduled_at, "2026-12-22T19:30:00+05:30");
+  });
+  await check("week plan: rule checks catch hype, bad lengths and missing link lines", async () => {
+    const good = DaySchema.parse(JSON.parse(await fs.readFile(path.join(ROOT, "fixtures", "llm", "weekplan.json"), "utf8")));
+    assert.deepEqual(dayProblems(good, 1), []);
+    const bad = { ...good, hook: "Hi", voiceover: good.voiceover + " This game-changer will unlock everything today.",
+      instagram: { caption: "No pointer #a #b #c #d #e #f" }, facebook: { caption: "No tags" } };
+    const p = dayProblems(bad, 2).join(" | ");
+    for (const want of ["hook must be", "banned phrases", "at most 5 hashtags", "Link in bio", "1 to 3 hashtags", "on our Page", "dates"]) assert.ok(p.includes(want), `missing: ${want} in ${p}`);
   });
   await check("link report has no failures or ungrounded links", async () => {
     const summary = JSON.parse(await fs.readFile(path.join(dir, "link_report.json"), "utf8"));

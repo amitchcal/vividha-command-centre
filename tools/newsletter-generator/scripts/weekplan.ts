@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { dayRows, draftDay, type PlanBrand } from "../src/agents/weekplan";
+import { dayRows, draftDay, POST_TIME_IST, type PlanBrand } from "../src/agents/weekplan";
 import type { Topic } from "../src/agents/topics";
 import { AnthropicLLM } from "../src/lib/llm";
 import { loadEnv } from "../src/lib/env";
@@ -52,7 +52,7 @@ async function main() {
   const errors: string[] = [];
   results.forEach((r, i) => {
     const day = i + 1;
-    if (r.status === "fulfilled") rows.push(...dayRows(plan.id, brand, topics[i], day, r.value, `${addDays(date, day)}T10:00:00+05:30`));
+    if (r.status === "fulfilled") rows.push(...dayRows(plan.id, brand, topics[i], day, r.value, `${addDays(date, day)}T${POST_TIME_IST}+05:30`));
     else errors.push(`Day ${day}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`.slice(0, 400));
   });
   if (rows.length) await rest("content_items", "POST", rows);
