@@ -21,6 +21,7 @@ import { UnavailableError } from "../src/lib/types";
 import { SECTIONS } from "../src/lib/sections";
 import { runTopics } from "../src/agents/topics";
 import { dayRows, draftDay } from "../src/agents/weekplan";
+import { fallbackSubject, subjectProblems } from "../src/lib/subject";
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -140,6 +141,17 @@ async function main() {
     assert.match(html, /<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:6px 0 18px 0;">/); // bulletproof button
     assert.match(html, /meet &amp; made|prices for hosted open models &amp; made/); // ampersand escaped once
     assert.doesNotMatch(html, /&amp;amp;/);
+  });
+  await check("subject rules accept real headlines and reject gimmicks", async () => {
+    assert.deepEqual(subjectProblems("OpenAI cuts API prices · Hindi lands in Sheets"), []);
+    assert.ok(subjectProblems("You won't believe this · AI is huge!").length >= 2);
+    assert.ok(subjectProblems("Game-changer from Google · New model").length > 0);
+    assert.ok(subjectProblems("Only one headline about something").length > 0);
+    assert.ok(subjectProblems("A very long first headline that keeps going · and a second one too").length > 0);
+    assert.ok(subjectProblems("What is next for agents? · Repos to try").length > 0);
+    assert.equal(fallbackSubject("2026-12-21"), "AI brief this week: 21 Dec 2026");
+    const meta = JSON.parse(await fs.readFile(path.join(dir, "newsletter_meta.json"), "utf8"));
+    assert.deepEqual(subjectProblems(meta.subject), []);
   });
   await check("plain text is clean", async () => {
     const txt = await fs.readFile(path.join(dir, "newsletter.txt"), "utf8");

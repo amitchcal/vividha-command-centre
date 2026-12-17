@@ -1,9 +1,10 @@
 // Hands a finished issue to the Vividha Command Centre as a newsletter awaiting CEO approval.
-// After approval the Command Centre creates it in Brevo as a draft; nothing is ever sent from here.
+// After approval the Command Centre sends it through Brevo (Vividha: straight to the list); nothing is sent from here.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { assertDate, todayLocal } from "../src/lib/paths";
+import { fallbackSubject, subjectProblems } from "../src/lib/subject";
 
 const env = z.object({
   SUPABASE_URL: z.string().url(),
@@ -24,15 +25,17 @@ async function main() {
   // Ranked topics for the week plan (US-29); optional so an issue can still be handed over without them.
   const topics = await readFile(join(dir, "top_topics.json"), "utf8").then((t) => JSON.parse(t).topics).catch(() => []);
 
-  // Subject line set by the CEO (15 Dec 2026): "AI brief this week: 17 Dec 2026". The model's subject is kept in meta.
-  const nice = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-  const subject = `AI brief this week: ${nice}`;
+  // Subject (CEO, 17 Dec 2026): two real headlines from the issue, e.g. "OpenAI cuts API prices · Hindi lands in Sheets".
+  // If the model's subject breaks the rules, fall back to "AI brief this week: <date>" and record why.
+  const problems = subjectProblems(meta.subject);
+  const subject = problems.length ? fallbackSubject(date) : meta.subject.trim();
+  if (problems.length) console.warn(`Subject "${meta.subject}" not used (${problems.join("; ")}); using "${subject}".`);
 
   // body = plain text, which the current Brevo step turns into the email; meta.html keeps the designed version.
   const row = {
     brand_id: env.CC_BRAND_ID, agent_id: "AG-08", channel: "email", type: "newsletter",
     status: "needs_approval", title: subject, body: text,
-    meta: { preheader: meta.preheader, html, model_subject: meta.subject, top_topics: topics, source: "newsletter-generator", issue_date: date },
+    meta: { preheader: meta.preheader, html, model_subject: meta.subject, subject_problems: problems, top_topics: topics, source: "newsletter-generator", issue_date: date },
   };
 
   const res = await fetch(`${env.SUPABASE_URL}/rest/v1/content_items`, {

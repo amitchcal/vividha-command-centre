@@ -8,6 +8,7 @@ import { parseJsonFrom } from "../lib/json";
 import { ROOT, runDir } from "../lib/paths";
 import { readPrompt } from "../lib/prompts";
 import type { Log } from "../lib/types";
+import { subjectProblems } from "../lib/subject";
 
 const DesignSchema = z.object({ subject: z.string().min(5).max(120), preheader: z.string().min(10).max(160) });
 
@@ -19,12 +20,17 @@ export async function runStage3(deps: Deps, date: string, log: Log): Promise<voi
   // The model writes only the subject line and preheader; layout is rendered deterministically
   // from a fixed, email-client-tested template.
   log("Writing subject line and preheader");
-  const reply = await deps.llm.complete({
-    purpose: "design", system: readPrompt("stage3"),
-    user: `Newsletter name: ${deps.env.NEWSLETTER_NAME}\nDate: ${date}\n\n<final_draft>\n${md}\n</final_draft>`,
-    maxTokens: 500,
-  });
-  const { subject, preheader } = parseJsonFrom(reply, DesignSchema);
+  const user = `Newsletter name: ${deps.env.NEWSLETTER_NAME}\nDate: ${date}\n\n<final_draft>\n${md}\n</final_draft>`;
+  let { subject, preheader } = parseJsonFrom(await deps.llm.complete({ purpose: "design", system: readPrompt("stage3"), user, maxTokens: 500 }), DesignSchema);
+  // One retry if the subject breaks the CEO's rules; if it still fails, the hand-off uses the fixed date subject.
+  const problems = subjectProblems(subject);
+  if (problems.length) {
+    log(`Subject "${subject}" rejected (${problems.join("; ")}); asking once more`);
+    ({ subject, preheader } = parseJsonFrom(await deps.llm.complete({
+      purpose: "design", system: readPrompt("stage3"), maxTokens: 500,
+      user: `${user}\n\nYour previous subject "${subject}" broke these rules: ${problems.join("; ")}. Write it again.`,
+    }), DesignSchema));
+  }
 
   const shell = await fs.readFile(path.join(ROOT, "templates", "email_shell.html"), "utf8");
   const unsubscribe = deps.env.UNSUBSCRIBE_URL;
