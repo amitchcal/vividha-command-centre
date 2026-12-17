@@ -1,0 +1,8 @@
+{"topics":[
+{"rank":1,"title":"A new open agent framework","angle":"Agents that plan multi-step work are now free to try.","why_it_matters":"Teams can test agent workflows without a vendor contract.","section":"Big Story","source_urls":["https://example.org/news/agent-framework"]},
+{"rank":2,"title":"A small model that runs on a laptop","angle":"Useful AI no longer needs the cloud for simple tasks.","why_it_matters":"Private documents can stay on your machine.","section":"Quick Updates","source_urls":["https://example.org/news/small-model"]},
+{"rank":3,"title":"API prices cut again","angle":"Running AI on everyday work got cheaper this week.","why_it_matters":"Pilots that looked expensive may now pay back.","section":"Quick Updates","source_urls":["https://example.org/news/price-cut"]},
+{"rank":4,"title":"Invented source should be dropped","angle":"x x x x x","why_it_matters":"x x x x x","section":"Quick Updates","source_urls":["https://example.org/not-in-draft"]},
+{"rank":5,"title":"Tracing what your agents did","angle":"An open tool shows each step an agent took.","why_it_matters":"Managers can audit AI work before trusting it.","section":"GitHub Repos","source_urls":["https://example.org/github/agent-tracer"]},
+{"rank":6,"title":"Learning corner must not be picked","angle":"x x x x x","why_it_matters":"x x x x x","section":"Learning Corner","source_urls":["https://example.org/github/eval-kit"]}
+]}

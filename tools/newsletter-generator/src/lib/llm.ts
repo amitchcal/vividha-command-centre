@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Env } from "./env";
 
-export type Purpose = "themes" | "structure" | "arxiv_pick" | "web" | "draft" | "design";
+export type Purpose = "themes" | "structure" | "arxiv_pick" | "web" | "draft" | "design" | "topics";
 
 export interface CompleteRequest {
   purpose: Purpose;

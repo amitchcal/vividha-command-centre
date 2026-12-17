@@ -21,6 +21,8 @@ async function main() {
     .parse(JSON.parse(await readFile(join(dir, "newsletter_meta.json"), "utf8")));
   const text = await readFile(join(dir, "newsletter.txt"), "utf8");
   const html = await readFile(join(dir, "newsletter.html"), "utf8");
+  // Ranked topics for the week plan (US-29); optional so an issue can still be handed over without them.
+  const topics = await readFile(join(dir, "top_topics.json"), "utf8").then((t) => JSON.parse(t).topics).catch(() => []);
 
   // Subject line set by the CEO (15 Dec 2026): "AI brief this week: 17 Dec 2026". The model's subject is kept in meta.
   const nice = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -30,7 +32,7 @@ async function main() {
   const row = {
     brand_id: env.CC_BRAND_ID, agent_id: "AG-08", channel: "email", type: "newsletter",
     status: "needs_approval", title: subject, body: text,
-    meta: { preheader: meta.preheader, html, model_subject: meta.subject, source: "newsletter-generator", issue_date: date },
+    meta: { preheader: meta.preheader, html, model_subject: meta.subject, top_topics: topics, source: "newsletter-generator", issue_date: date },
   };
 
   const res = await fetch(`${env.SUPABASE_URL}/rest/v1/content_items`, {

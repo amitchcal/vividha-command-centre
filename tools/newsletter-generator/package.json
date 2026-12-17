@@ -13,7 +13,8 @@
     "mcp:tools": "tsx src/cli.ts mcp-tools",
     "typecheck": "tsc --noEmit",
     "test": "tsx scripts/test-pipeline.ts",
-    "handoff": "tsx scripts/handoff.ts"
+    "handoff": "tsx scripts/handoff.ts",
+    "topics": "tsx scripts/topics.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

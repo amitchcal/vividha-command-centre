@@ -19,6 +19,7 @@ import { McpManager } from "../src/lib/mcp";
 import { ROOT } from "../src/lib/paths";
 import { UnavailableError } from "../src/lib/types";
 import { SECTIONS } from "../src/lib/sections";
+import { runTopics } from "../src/agents/topics";
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -34,6 +35,7 @@ class FixtureLLM implements LLM {
     if (purpose === "themes") return fx("llm", "themes.json");
     if (purpose === "draft") return fx("llm", "draft.md");
     if (purpose === "design") return fx("llm", "design.json");
+    if (purpose === "topics") return fx("llm", "topics.json");
     throw new Error(`Unexpected LLM purpose in fixture test: ${purpose}`);
   }
   async webSearch(): Promise<never> {
@@ -98,6 +100,13 @@ async function main() {
     const draft = await fs.readFile(path.join(dir, "final_draft.md"), "utf8");
     const titles = [...draft.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
     assert.deepEqual(titles, [...SECTIONS]);
+  });
+  await check("top topics: ranked, grounded, no Learning Corner", async () => {
+    const topics = await runTopics(deps, date, (m) => logs.push(m));
+    assert.deepEqual(topics.map((t) => t.rank), [1, 2, 3, 4]);
+    assert.ok(topics.every((t) => !/dropped|must not/i.test(t.title)));
+    const saved = JSON.parse(await fs.readFile(path.join(dir, "top_topics.json"), "utf8"));
+    assert.equal(saved.topics.length, 4);
   });
   await check("link report has no failures or ungrounded links", async () => {
     const summary = JSON.parse(await fs.readFile(path.join(dir, "link_report.json"), "utf8"));
