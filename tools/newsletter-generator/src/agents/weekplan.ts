@@ -74,7 +74,19 @@ export type DayDraft = z.infer<typeof DaySchema> & { cta: CtaKey; anchor_prompt:
 
 export interface PlanBrand { id: string; name: string; contactEmail: string }
 
-const LINKEDIN_RULE = `5. linkedin: a post for the personal profile of Amit Chakraborty (25 years in IT, about 15 in project and product management, banking and fintech background; now runs AI automation, consulting and training in Kolkata). 120 to 220 words, first person, humble and human, informal but professional, no stiff words, no hype, no emoji walls; short paragraphs; share what is useful about the topic, end with one honest question to the reader; put the line "[YouTube link]" where the day's video link goes; at most 2 hashtags. Do not invent personal stories; where one would fit write [my experience: ...].`;
+// W4 (Duet's LinkedIn style guide, 17 Dec 2026), after the CEO's humanize review.
+const LINKEDIN_RULE = `5. linkedin: a post for the personal profile of Amit Chakraborty (25 years in IT, about 15 in project and product management, banking and fintech background; now runs AI automation, consulting and training in Kolkata). One practitioner talking to another, not a news anchor or a coach. First person, humble ("I noticed", "I may be wrong here"), Indian English (organise, programme; INR with lakh or crore for Indian money).
+   Structure, in this order, with a blank line between paragraphs of 1 to 3 sentences:
+   a) opening line: one concrete fact from the news, under 15 words, that makes sense on its own; not a question, not "Big news";
+   b) what happened: 2 or 3 short sentences, naming the source in the sentence ("Google said on its Workspace blog on 9 December..."); a company's claim is its claim ("Meta says"); a price or date not officially confirmed is "reported";
+   c) what I noticed: why it matters for people at work, tied where it fits to Amit's background (projects, banking, training, automation); put at most one "[my experience: ...]" gap here, describing what kind of example would fit; never invent a story, client or number about Amit;
+   d) one practical takeaway the reader can act on, stated plainly, not as a slogan; one honest doubt or counter-view where it fits;
+   e) one line with the video, e.g. "I explain this in about a minute here: [YouTube link]" (keep the text [YouTube link] exactly);
+   f) one genuine question people can answer from their own work;
+   g) a line "Source: <name>, <date>: <url>" for each source used;
+   h) 0 to 3 hashtags specific to the topic, on the last line.
+   Length 120 to 220 words before the source line (up to about 300 only when the topic needs it). Sentence lengths must vary. No bold, headings, bullet lists, thread numbering or emoji. Never: delve, tapestry, landscape, realm, unlock, unleash, elevate, empower, harness, leverage, seamless, robust, cutting-edge, game-changer, paradigm shift, revolutionise, "let's dive in", "here's the thing", "ever wondered", "imagine a world", "it's important to note", "at the end of the day", "in conclusion", "most people get this wrong", "here are", "agree?", "tag someone", "comment yes", "DM me", "It's not X, it's Y" contrasts, tidy groups of three, a rhetorical question followed by a short punchline, a closing moral line, more than one dash.
+   Tone example (do not copy facts): "Google now lets a team give its AI helper a work account of its own." ... "The account part is what caught my attention. [my experience: an access or audit-trail issue from a banking project] An AI helper with its own login is easier to track than one working quietly inside someone's personal account." ... "It is a much easier talk to have before the first mini goes live."`;
 const NO_LINKEDIN = "5. Do not write a LinkedIn post for this day; set linkedin to null.";
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
@@ -102,6 +114,33 @@ export function dayProblems(d: z.infer<typeof DaySchema>, day: number): string[]
   const hit = BANNED.filter((b) => all.includes(b));
   if (hit.length) p.push(`banned phrases: ${hit.join(", ")}`);
   if (LINKEDIN_DAYS.includes(day) && !d.linkedin) p.push("linkedin is required on this day");
+  if (d.linkedin) p.push(...linkedinProblems(d.linkedin.post));
+  return p;
+}
+
+const LI_BANNED = ["tapestry", "realm", "unleash", "elevate", "empower", "harness", "cutting-edge", "paradigm shift", "revolutionise",
+  "let's dive in", "here's the thing", "ever wondered", "imagine a world", "it's important to note", "at the end of the day", "in conclusion",
+  "most people get this wrong", "agree?", "tag someone", "comment yes", "dm me", "read till the end"];
+
+/** W4 checks for the LinkedIn post. */
+export function linkedinProblems(post: string): string[] {
+  const p: string[] = [];
+  const body = post.split(/\n\s*Sources?:/i)[0];
+  const w = words(body.replace(/#[\p{L}\p{N}_]+/gu, "").replace("[YouTube link]", ""));
+  if (w < 110 || w > 310) p.push(`linkedin post must be 120 to 220 words (up to about 300); it has ${w}`);
+  if (!post.includes("[YouTube link]")) p.push('linkedin post must contain "[YouTube link]"');
+  if (!/\bSources?:/i.test(post)) p.push('linkedin post must end with a "Source:" line');
+  if (tags(post) > 3) p.push("linkedin post may have at most 3 hashtags");
+  const first = post.trim().split("\n")[0];
+  if (words(first) > 15) p.push("linkedin opening line must be under 15 words");
+  if (first.trim().endsWith("?")) p.push("linkedin opening line must not be a question");
+  if ((post.match(/\[my experience:/gi) ?? []).length > 1) p.push("at most one [my experience: ...] gap");
+  if (/\*\*|^#{1,3} |^\s*[-•*] |^\s*\d+\//m.test(post)) p.push("no bold, headings, bullet lists or thread numbering");
+  if (/\p{Extended_Pictographic}/u.test(post)) p.push("no emoji");
+  if ((post.match(/[—–]| - /g) ?? []).length > 1) p.push("at most one dash");
+  const low = post.toLowerCase();
+  const hit = LI_BANNED.filter((b) => low.includes(b));
+  if (hit.length) p.push(`linkedin banned phrases: ${hit.join(", ")}`);
   return p;
 }
 

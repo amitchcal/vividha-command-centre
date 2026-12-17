@@ -89,6 +89,7 @@ export default async function WeekPage({ params, searchParams }: { params: Promi
                         ? <Copy label="Title, description and hashtags" text={`${it.title}\n\n${it.meta?.description ?? ""}\n\n${(it.hashtags ?? []).join(" ")}`} rows={5} />
                         : <Copy label="Caption" text={it.body ?? ""} rows={it.channel === "linkedin_personal" ? 8 : 4} />}
                       {it.channel === "linkedin_personal" && it.body?.includes("[YouTube link]") && <p className="small muted">Mark the day's YouTube Short as posted first; its link is filled in here.</p>}
+                      {it.channel === "linkedin_personal" && <p className="small muted">Fill or delete the [my experience: ...] gap. Upload the short as a native LinkedIn video or attach a still from it; never post with only a link preview card.</p>}
                     </td>
                     <td><StatusPill status={it.status} type={it.type} url={it.published_url} /></td>
                     <td className="small">

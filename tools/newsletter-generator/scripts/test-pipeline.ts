@@ -20,7 +20,7 @@ import { ROOT } from "../src/lib/paths";
 import { UnavailableError } from "../src/lib/types";
 import { SECTIONS } from "../src/lib/sections";
 import { runTopics } from "../src/agents/topics";
-import { dayProblems, dayRows, draftDay, DaySchema } from "../src/agents/weekplan";
+import { dayProblems, dayRows, draftDay, DaySchema, linkedinProblems } from "../src/agents/weekplan";
 import { fallbackSubject, subjectProblems } from "../src/lib/subject";
 
 const realFetch = globalThis.fetch;
@@ -137,6 +137,13 @@ async function main() {
       instagram: { caption: "No pointer #a #b #c #d #e #f" }, facebook: { caption: "No tags" } };
     const p = dayProblems(bad, 2).join(" | ");
     for (const want of ["hook must be", "banned phrases", "at most 5 hashtags", "Link in bio", "1 to 3 hashtags", "on our Page", "dates"]) assert.ok(p.includes(want), `missing: ${want} in ${p}`);
+  });
+  await check("week plan: LinkedIn checks follow the W4 style guide", async () => {
+    const good = JSON.parse(await fs.readFile(path.join(ROOT, "fixtures", "llm", "weekplan.json"), "utf8")).linkedin.post;
+    assert.deepEqual(linkedinProblems(good), []);
+    const bad = "Big news! Have you ever wondered what AI agents can really do for your team today?\n\n**Here's the thing.** Agree? #a #b #c #d";
+    const p = linkedinProblems(bad).join(" | ");
+    for (const want of ["120 to 220", "[YouTube link]", "Source:", "at most 3 hashtags", "under 15 words", "bold", "banned"]) assert.ok(p.includes(want), `missing: ${want} in ${p}`);
   });
   await check("link report has no failures or ungrounded links", async () => {
     const summary = JSON.parse(await fs.readFile(path.join(dir, "link_report.json"), "utf8"));
