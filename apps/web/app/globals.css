@@ -203,3 +203,10 @@ label.bin:has(input:checked) { border-color: var(--bad); background: var(--bad-s
 .send-now-row { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
 .ok-text { color: var(--ok, #6fcf97); }
 .send-now-card h2 { margin-bottom: 2px; }
+/* Week plan (US-29) */
+.copy-block { display: block; margin: 8px 0; }
+.copy-block textarea { width: 100%; margin-top: 4px; font: inherit; font-size: 13px; line-height: 1.45; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; resize: vertical; }
+.pill.needs_approval, .pill.drafting { background: var(--work-soft); color: var(--work); border-color: transparent; }
+.pill.approved, .pill.done { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.pill.rejected, .pill.failed { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+details > summary { cursor: pointer; margin: 6px 0; }

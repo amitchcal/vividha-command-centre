@@ -4,7 +4,7 @@ import { agentDivisions, listDivisions } from "./divisions";
 import { canSeeBrand, canSeeDivision, currentUser } from "./session";
 
 export type PendingRow = {
-  id: string; division_id: string; kind: "approval" | "failed";
+  id: string; division_id: string; kind: "approval" | "failed" | "week"; href?: string;
   division: string; brand: string; agent: string;
   what: string; preview: string; channel: string; type: string;
   requested_at: string; error: string | null;
@@ -13,7 +13,8 @@ export type PendingRow = {
 export async function loadPending(limit = 50): Promise<PendingRow[]> {
   const [{ data: items }, { data: brands }, agentDiv, divisions, { data: agents }] = await Promise.all([
     db().from("content_items").select("id,brand_id,agent_id,channel,type,title,body,status,created_at,updated_at,last_error")
-      .in("status", ["needs_approval", "failed"]).neq("channel", "internal").order("created_at", { ascending: true }).limit(limit),
+      .in("status", ["needs_approval", "failed"]).neq("channel", "internal").is("week_plan_id", null)
+      .order("created_at", { ascending: true }).limit(limit),
     db().from("brands").select("id,name"),
     agentDivisions(),
     listDivisions(),
@@ -25,7 +26,16 @@ export async function loadPending(limit = 50): Promise<PendingRow[]> {
   const firstLine = (s: string | null) => (s || "").split("\n").map((l) => l.trim()).find(Boolean)?.slice(0, 140) ?? "";
 
   const user = await currentUser();
-  return (items ?? []).filter((i) => canSeeBrand(user, i.brand_id) && canSeeDivision(user, agentDiv[i.agent_id ?? ""] ?? "marketing")).map((i) => ({
+  // A week plan shows as one row (US-29); its items are approved together on the week page.
+  const { data: weeks } = await db().from("week_plans").select("id,brand_id,issue_date,start_date,created_at,topics").eq("status", "needs_approval");
+  const weekRows: PendingRow[] = (weeks ?? []).filter((w) => canSeeBrand(user, w.brand_id) && canSeeDivision(user, "marketing")).map((w) => ({
+    id: w.id, division_id: "marketing", kind: "week", href: `/week/${w.id}`, division: divName.marketing ?? "Marketing",
+    brand: brandName[w.brand_id] ?? w.brand_id, agent: "AG-03 Video Producer, AG-02 Content Writer",
+    what: `week plan · ${(w.topics as unknown[]).length} days from the ${w.issue_date} issue`,
+    preview: `Week from ${w.start_date}: ${(w.topics as { title: string }[])[0]?.title ?? "seven topics"} …`,
+    channel: "week", type: "week_plan", requested_at: w.created_at, error: null,
+  }));
+  const itemRows: PendingRow[] = (items ?? []).filter((i) => canSeeBrand(user, i.brand_id) && canSeeDivision(user, agentDiv[i.agent_id ?? ""] ?? "marketing")).map((i) => ({
     id: i.id, division_id: agentDiv[i.agent_id ?? ""] ?? "marketing",
     kind: i.status === "failed" ? "failed" : "approval",
     division: divName[agentDiv[i.agent_id ?? ""] ?? "marketing"] ?? "Marketing",   // manual posts belong to Marketing
@@ -37,6 +47,7 @@ export async function loadPending(limit = 50): Promise<PendingRow[]> {
     requested_at: i.status === "failed" ? i.updated_at : i.created_at,
     error: i.last_error,
   }));
+  return [...itemRows, ...weekRows].sort((a, b) => a.requested_at.localeCompare(b.requested_at));
 }
 
 // Internal reports (weekly report, competitor brief): read, not decided (UX review M2). Unread = still "needs approval".

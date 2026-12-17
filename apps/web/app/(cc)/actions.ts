@@ -318,3 +318,49 @@ export async function runAgent(f: FormData) {
   await audit(brand, "agent_run_requested", "agent", agent, { task: task.slice(0, 200), ok: r.ok, note: r.note });
   back("/agents", r.ok ? `${agent} started. Its draft arrives in Pending actions for your approval.` : r.note, r.ok ? "ok" : "err");
 }
+
+// Week plan (US-29, W9): approve or reject a whole week in one step. Each item still gets its own approval row
+// through decide_item, so history and audit read the same as single approvals. Nothing is posted here.
+export async function decideWeek(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  const decision = s(f, "decision");
+  if (!UUID.test(id) || !["approved", "rejected"].includes(decision)) return back("/week", "Bad request", "err");
+  const path = `/week/${id}`;
+  if (!(await mayApprove("AG-02"))) return back(path, "Only the Marketing head or the CEO can decide this", "err");
+  const reason = s(f, "reason").slice(0, 1000) || (decision === "rejected" ? "Week rejected from the week plan" : null);
+  const { data: items } = await db().from("content_items").select("id").eq("week_plan_id", id).eq("brand_id", brand).eq("status", "needs_approval");
+  let done = 0;
+  for (const it of items ?? []) {
+    const { data } = await db().rpc("decide_item", { p_item: it.id, p_decision: decision, p_via: "web", p_reason: reason });
+    if (data) done++;
+  }
+  await db().from("week_plans").update({ status: decision, updated_at: new Date().toISOString() }).eq("id", id).eq("brand_id", brand);
+  await audit(brand, `week_${decision}`, "week_plan", id, { items: done, reason });
+  revalidatePath("/", "layout");
+  back(path, decision === "approved" ? `Week approved: ${done} items ready to publish` : `Week rejected: ${done} items`);
+}
+
+// Posting pack (US-29, W10): week 1 is posted by hand; this records the live link so History and reports see it.
+export async function markPosted(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  const plan = s(f, "plan");
+  const url = s(f, "url");
+  const path = UUID.test(plan) ? `/week/${plan}` : "/week";
+  if (!UUID.test(id)) return back(path, "Bad id", "err");
+  if (url && !/^https:\/\/\S{4,500}$/.test(url)) return back(path, "The link must start with https://", "err");
+  const { data, error } = await db().from("content_items")
+    .update({ status: "published", published_at: new Date().toISOString(), published_url: url || null })
+    .eq("id", id).eq("brand_id", brand).in("status", ["approved", "scheduled"]).select("id,channel,plan_day,week_plan_id").maybeSingle();
+  if (error || !data) return back(path, error?.message || "Only an approved item can be marked as posted", "err");
+  // The day's YouTube link goes into that day's LinkedIn draft, replacing the [YouTube link] placeholder.
+  if (data.channel === "youtube" && url && data.week_plan_id) {
+    const { data: li } = await db().from("content_items").select("id,body").eq("week_plan_id", data.week_plan_id)
+      .eq("plan_day", data.plan_day).eq("channel", "linkedin_personal").maybeSingle();
+    if (li?.body?.includes("[YouTube link]")) await db().from("content_items").update({ body: li.body.replaceAll("[YouTube link]", url) }).eq("id", li.id);
+  }
+  await audit(brand, "marked_posted", "content_item", id, { url: url || null, via: "posting_pack" });
+  revalidatePath("/", "layout");
+  back(path, "Marked as posted");
+}

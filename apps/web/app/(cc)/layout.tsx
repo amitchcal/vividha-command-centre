@@ -28,11 +28,12 @@ export default async function CcLayout({ children }: { children: React.ReactNode
     divisions = divisions.filter((d) => canSeeDivision(user, d.id));
     // Pending actions across every brand and division: approvals waiting + failed publishes (US-22).
     // Counts cover every unit: Pending is the company-wide approval inbox; internal reports are counted separately (UX M2, M3).
-    const [p, r] = await Promise.all([
-      db().from("content_items").select("id", { count: "exact", head: true }).in("status", ["needs_approval", "failed"]).neq("channel", "internal"),
+    const [p, r, w] = await Promise.all([
+      db().from("content_items").select("id", { count: "exact", head: true }).in("status", ["needs_approval", "failed"]).neq("channel", "internal").is("week_plan_id", null),
       db().from("content_items").select("id", { count: "exact", head: true }).eq("status", "needs_approval").eq("channel", "internal"),
+      db().from("week_plans").select("id", { count: "exact", head: true }).eq("status", "needs_approval"),
     ]);
-    pending = p.count ?? 0;
+    pending = (p.count ?? 0) + (w.count ?? 0);
     reports = r.count ?? 0;
   } catch (e) { dbError = e instanceof Error ? e.message : String(e); }
 

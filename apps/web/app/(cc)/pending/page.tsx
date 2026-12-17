@@ -5,7 +5,7 @@ import PendingActions from "../PendingActions";
 
 export default async function PendingPage() {
   const rows = await loadPending(200);
-  const approvals = rows.filter((r) => r.kind === "approval").length;
+  const approvals = rows.filter((r) => r.kind !== "failed").length;
   const failed = rows.length - approvals;
   return (
     <>

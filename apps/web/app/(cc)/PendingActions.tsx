@@ -65,7 +65,7 @@ function Row({ r, compact }: { r: PendingRow; compact: boolean }) {
       {!compact && <td className="small">{r.division}</td>}
       {!compact && <td className="small">{r.brand}</td>}
       <td className="item">
-        <a href={`/api/open/${r.id}`}>{r.preview}</a>
+        <a href={r.href ?? `/api/open/${r.id}`}>{r.preview}</a>
         <div className="muted small">{compact ? `${r.brand} · ${r.division} · ${r.what} · waiting ${age(r.requested_at)}` : r.what}</div>
         {r.kind === "failed" && r.error && <div className="err small">{r.error.slice(0, 140)}</div>}
       </td>
@@ -73,7 +73,8 @@ function Row({ r, compact }: { r: PendingRow; compact: boolean }) {
       {!compact && <td className="small muted nowrap">{istTime(r.requested_at)}</td>}
       {!compact && <td className="small nowrap">{age(r.requested_at)}</td>}
       <td className="act">
-        {r.kind === "failed" ? <a className="btn small-btn" href={`/api/open/${r.id}`}>Open to retry</a>
+        {r.kind === "week" ? <a className="btn small-btn primary" href={r.href}>Review week</a>
+          : r.kind === "failed" ? <a className="btn small-btn" href={`/api/open/${r.id}`}>Open to retry</a>
           : mode === "idle" ? (
             <div className="act-btns">
               <button className="btn small-btn primary" onClick={() => start("approved")}>{approveLabel(r)}</button>
