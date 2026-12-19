@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CONSENT_TEXT, signUp } from "@/lib/subscribe";
+import { ConsentSubmit } from "./ConsentSubmit";
 
 export const metadata: Metadata = {
   title: "AI brief this week · Subscribe",
@@ -21,7 +22,7 @@ async function subscribe(f: FormData) {
     brand: BRAND, email: String(f.get("email") || ""), firstName: String(f.get("first_name") || ""), role: String(f.get("role") || ""),
     consent: f.get("consent") === "yes", ip: (h.get("x-forwarded-for") || "").split(",")[0], ua: h.get("user-agent") || "",
   });
-  redirect(r.ok ? "/subscribe?done=1" : `/subscribe?err=${encodeURIComponent(r.message)}`);
+  redirect(r.already ? "/subscribe?already=1" : r.ok ? "/subscribe?done=1" : `/subscribe?err=${encodeURIComponent(r.message)}`);
 }
 
 const gold = "#c9a227", black = "#111111";
@@ -29,7 +30,7 @@ const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial
 const input: React.CSSProperties = { width: "100%", padding: "11px 12px", border: "1px solid #d9d2bd", borderRadius: 6, fontSize: 16, fontFamily: font, boxSizing: "border-box", background: "#fff", color: "#1f2937" };
 const label: React.CSSProperties = { display: "block", fontSize: 14, fontWeight: 600, margin: "16px 0 6px", color: black };
 
-export default async function Subscribe({ searchParams }: { searchParams: Promise<{ done?: string; err?: string }> }) {
+export default async function Subscribe({ searchParams }: { searchParams: Promise<{ done?: string; already?: string; err?: string }> }) {
   const sp = await searchParams;
   return (
     <main style={{ minHeight: "100vh", background: "#f4f1e8", fontFamily: font, padding: "32px 14px" }}>
@@ -44,7 +45,15 @@ export default async function Subscribe({ searchParams }: { searchParams: Promis
         </div>
         <div style={{ height: 4, background: gold }} />
         <div style={{ padding: "8px 30px 30px" }}>
-          {sp.done ? (
+          {sp.already ? (
+            <div style={{ padding: "26px 0 6px" }}>
+              <h2 style={{ fontSize: 22, margin: "0 0 10px", color: black }}>You&apos;re already registered.</h2>
+              <p style={{ fontSize: 16, lineHeight: 1.6, color: "#1f2937", margin: 0 }}>
+                This email address is already on the list, so there is nothing more to do. Your next issue arrives on Sunday.
+                Can&apos;t find our emails? Check your Promotions or Spam folder.
+              </p>
+            </div>
+          ) : sp.done ? (
             <div style={{ padding: "26px 0 6px" }}>
               <h2 style={{ fontSize: 22, margin: "0 0 10px", color: black }}>You&apos;re in. Thank you.</h2>
               <p style={{ fontSize: 16, lineHeight: 1.6, color: "#1f2937", margin: 0 }}>
@@ -63,13 +72,7 @@ export default async function Subscribe({ searchParams }: { searchParams: Promis
               <div style={{ position: "absolute", left: "-9999px" }} aria-hidden="true">
                 <label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
               </div>
-              <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 20, fontSize: 15, lineHeight: 1.5, color: "#1f2937", cursor: "pointer" }}>
-                <input type="checkbox" name="consent" value="yes" required style={{ marginTop: 4, width: 18, height: 18, accentColor: black }} />
-                <span>{CONSENT_TEXT}</span>
-              </label>
-              <button type="submit" style={{ marginTop: 22, width: "100%", background: black, color: gold, border: 0, borderRadius: 6, padding: "14px 18px", fontSize: 16, fontWeight: 700, fontFamily: font, cursor: "pointer" }}>
-                Subscribe
-              </button>
+              <ConsentSubmit consentText={CONSENT_TEXT} />
               <p style={{ fontSize: 13, lineHeight: 1.6, color: "#6b7280", margin: "16px 0 0" }}>
                 You can unsubscribe at any time by clicking the unsubscribe link at the bottom of every email. We never share your email address.
               </p>

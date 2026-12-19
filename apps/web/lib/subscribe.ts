@@ -50,7 +50,7 @@ You are receiving this because you signed up for AI brief this week. Every issue
 </table></td></tr></table></body></html>`;
 }
 
-export async function signUp(s: SignUp): Promise<{ ok: boolean; message: string }> {
+export async function signUp(s: SignUp): Promise<{ ok: boolean; already?: boolean; message: string }> {
   const email = s.email.trim().toLowerCase();
   const firstName = s.firstName.trim().slice(0, 60);
   const role = s.role.trim().slice(0, 80);
@@ -63,6 +63,19 @@ export async function signUp(s: SignUp): Promise<{ ok: boolean; message: string 
   const listId = bv.list_ids?.[0];
   if (!listId || !bv.sender_email) return { ok: false, message: "Sign-up is not set up for this newsletter yet." };
 
+  // Already on the list? Say so and send nothing (CEO, 19 Dec). Checks our record and Brevo (the list also holds
+  // contacts added before this page existed). Someone who unsubscribed earlier is allowed to sign up again.
+  const { data: known } = await db().from("newsletter_subscribers").select("brevo_ok").eq("brand_id", s.brand).eq("email", email).maybeSingle();
+  let inList = !!known?.brevo_ok;
+  if (!inList) {
+    const r = await fetch(`${BREVO}/contacts/${encodeURIComponent(email)}`, { headers: { "api-key": cfg.brevoKey, accept: "application/json" }, cache: "no-store" });
+    if (r.ok) {
+      const c = (await r.json()) as { listIds?: number[]; emailBlacklisted?: boolean };
+      inList = !!c.listIds?.includes(listId) && !c.emailBlacklisted;
+    }
+  }
+  if (inList) return { ok: true, already: true, message: "You're already registered with this email address. Your next issue arrives on Sunday." };
+
   // Our consent record first, so it exists even if Brevo is unreachable.
   const now = new Date().toISOString();
   await db().from("newsletter_subscribers").upsert({
@@ -70,7 +83,7 @@ export async function signUp(s: SignUp): Promise<{ ok: boolean; message: string 
     ip: s.ip?.slice(0, 64) ?? null, user_agent: s.ua?.slice(0, 300) ?? null, updated_at: now,
   }, { onConflict: "brand_id,email" });
 
-  const add = await brevo("/contacts", { email, attributes: firstName ? { FIRSTNAME: firstName } : {}, listIds: [listId], updateEnabled: true });
+  const add = await brevo("/contacts", { email, attributes: firstName ? { FIRSTNAME: firstName } : {}, listIds: [listId], updateEnabled: true, emailBlacklisted: false });
   let welcome = { ok: false, status: 0, text: "" };
   if (add.ok) {
     welcome = await brevo("/smtp/email", {
