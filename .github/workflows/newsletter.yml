@@ -3,7 +3,7 @@
 name: Researched newsletter
 on:
   schedule:
-    - cron: "47 4 * * 0"   # Sundays 10:17 IST: ready for approval before noon (CEO, 19 Dec)
+    - cron: "47 4 * * 6"   # Saturdays 10:17 IST: built a day early so the CEO can review and show it; approve Sunday noon (CEO, 20 Dec)
   workflow_dispatch:
     inputs:
       brand_id:
