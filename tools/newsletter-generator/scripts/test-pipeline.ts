@@ -130,6 +130,9 @@ async function main() {
     assert.ok(m.anchor_prompt.includes("Save as asset") && m.scenes.every((s: any) => s.visual.includes("@anchor") && s.visual.includes("No text")));
     assert.equal(m.cta, "newsletter");
     assert.equal(r1[0].scheduled_at, "2026-12-22T19:30:00+05:30");
+    // PostgREST bulk insert needs every row to have the same keys (first live run, 19 Dec)
+    const keys = (r: Record<string, unknown>) => Object.keys(r).sort().join(",");
+    assert.ok([...r1, ...r2].every((r) => keys(r) === keys(r1[0])), "all rows must share keys");
   });
   await check("week plan: rule checks catch hype, bad lengths and missing link lines", async () => {
     const good = DaySchema.parse(JSON.parse(await fs.readFile(path.join(ROOT, "fixtures", "llm", "weekplan.json"), "utf8")));

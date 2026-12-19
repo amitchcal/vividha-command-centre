@@ -176,7 +176,7 @@ export async function draftDay(llm: LLM, brand: PlanBrand, topic: Topic, day: nu
   const user = `<topic day="${day}">\n${JSON.stringify(topic, null, 2)}\n</topic>\n<newsletter>\n${newsletter.slice(0, 20000)}\n</newsletter>`;
   let last = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const reply = await llm.complete({ purpose: "weekplan", system, maxTokens: 4000,
+    const reply = await llm.complete({ purpose: "weekplan", system, maxTokens: 10000,
       user: attempt ? `${user}\n\nYour previous answer broke these rules: ${last}. Return corrected JSON only.` : user });
     try {
       const d = parseJsonFrom(reply, DaySchema);
@@ -195,7 +195,7 @@ export async function draftDay(llm: LLM, brand: PlanBrand, topic: Topic, day: nu
 
 /** The content_items rows for one day (written by the CLI after the newsletter hand-off). */
 export function dayRows(planId: string, brand: PlanBrand, topic: Topic, day: number, d: DayDraft, publishAt: string) {
-  const base = { brand_id: brand.id, week_plan_id: planId, plan_day: day, status: "needs_approval", scheduled_at: publishAt, ai_label: true };
+  const base = { brand_id: brand.id, week_plan_id: planId, plan_day: day, status: "needs_approval", scheduled_at: publishAt, ai_label: true, hashtags: [] as string[] };
   const shared = { topic: topic.title, angle: topic.angle, source_urls: topic.source_urls, day };
   const rows: Record<string, unknown>[] = [
     { ...base, agent_id: "AG-03", channel: "youtube", type: "short", title: d.youtube.title, body: d.voiceover,
