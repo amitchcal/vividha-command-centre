@@ -5,10 +5,17 @@ import { redirect } from "next/navigation";
 import { CONSENT_TEXT, signUp } from "@/lib/subscribe";
 import { ConsentSubmit } from "./ConsentSubmit";
 
+// Link preview (WhatsApp, LinkedIn, email): shows an invitation card instead of a bare address.
+const TITLE = "Invitation to join my weekly AI newsletter";
+const DESC = "AI brief this week: one short email every Sunday from Amit Chakraborty on the AI news that matters at work, in plain words. Free.";
 export const metadata: Metadata = {
-  title: "AI brief this week · Subscribe",
-  description: "A short weekly email from Amit Chakraborty on the AI news that matters at work, explained in plain words.",
+  metadataBase: new URL("https://vividha-command-centre.vercel.app"),
+  title: TITLE,
+  description: DESC,
   robots: { index: true, follow: true },
+  openGraph: { type: "website", url: "/subscribe", siteName: "Vividha Enterprise", title: TITLE, description: DESC,
+    images: [{ url: "/og-subscribe.png", width: 1200, height: 630, alt: "You're invited: AI brief this week" }] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESC, images: ["/og-subscribe.png"] },
 };
 export const dynamic = "force-dynamic";
 
