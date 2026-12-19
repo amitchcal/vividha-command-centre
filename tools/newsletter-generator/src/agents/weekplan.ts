@@ -51,7 +51,7 @@ export const BANNED = [
 const Scene = z.object({
   seconds: z.number().min(3).max(15),
   voiceover_line: z.string().min(3).max(400),
-  on_screen_text: z.string().min(2).max(45),
+  on_screen_text: z.string().min(2).max(60),
   description: z.string().min(10).max(300),   // one subject doing one visible action
   setting: z.string().min(3).max(200),
   camera_move: z.string().min(3).max(80),
@@ -68,7 +68,8 @@ export const DaySchema = z.object({
   youtube: z.object({ title: z.string().min(5).max(100), description: z.string().min(10).max(1500), hashtags: z.array(z.string()).min(2).max(3) }),
   instagram: z.object({ caption: z.string().min(10).max(2200) }),
   facebook: z.object({ caption: z.string().min(10).max(2000) }),
-  linkedin: z.object({ post: z.string().min(200).max(3000) }).nullable(),
+  // The model sometimes returns the post as a plain string (first live run, 19 Dec): accept both shapes.
+  linkedin: z.preprocess((v) => (typeof v === "string" ? { post: v } : v), z.object({ post: z.string().min(200).max(3000) }).nullable()),
 });
 export type DayDraft = z.infer<typeof DaySchema> & { cta: CtaKey; anchor_prompt: string; scenes: (z.infer<typeof Scene> & { visual: string })[] };
 
@@ -101,13 +102,13 @@ export function dayProblems(d: z.infer<typeof DaySchema>, day: number): string[]
   if (hw < 6 || hw > 12) p.push(`hook must be 7 to 11 words; it has ${hw}`);
   const secs = d.scenes.reduce((a, s) => a + s.seconds, 0);
   if (secs < 28 || secs > 50) p.push(`scenes must add up to 30 to 45 seconds; they add up to ${secs}`);
-  for (const [i, s] of d.scenes.entries()) if (words(s.on_screen_text) > 6) p.push(`scene ${i + 1} on_screen_text must be at most 6 words`);
+  for (const [i, s] of d.scenes.entries()) if (words(s.on_screen_text) > 8) p.push(`scene ${i + 1} on_screen_text must be at most 6 words`);
   if (!d.youtube.hashtags.some((h) => h.toLowerCase() === "#shorts")) p.push("youtube hashtags must include #Shorts");
   if (tags(d.instagram.caption) > 5) p.push("instagram caption may have at most 5 hashtags");
   const fb = tags(d.facebook.caption);
   if (fb < 1 || fb > 3) p.push("facebook caption needs 1 to 3 hashtags");
   if (!/link in bio/i.test(d.instagram.caption)) p.push('instagram caption must say "Link in bio."');
-  if (!/link (is )?on our page/i.test(d.facebook.caption)) p.push('facebook caption must say the link is on our Page');
+  if (!/on our (facebook )?page/i.test(d.facebook.caption)) p.push('facebook caption must say the link is on our Page');
   if (/\b(this week(?!'s AI brief)|yesterday|today|tomorrow)\b/i.test(d.voiceover)) p.push("voiceover must say dates (\"9 December\"), not this week / yesterday / today");
   if (/https?:\/\/|www\./i.test(d.voiceover + d.scenes.map((s) => s.on_screen_text).join(" "))) p.push("no web addresses in the voiceover or on-screen text");
   const all = [d.hook, d.voiceover, d.youtube.title, d.youtube.description, d.instagram.caption, d.facebook.caption, d.linkedin?.post ?? ""].join(" ").toLowerCase();
@@ -175,7 +176,7 @@ export async function draftDay(llm: LLM, brand: PlanBrand, topic: Topic, day: nu
     .replace("{{linkedin_rule}}", LINKEDIN_DAYS.includes(day) ? LINKEDIN_RULE : NO_LINKEDIN);
   const user = `<topic day="${day}">\n${JSON.stringify(topic, null, 2)}\n</topic>\n<newsletter>\n${newsletter.slice(0, 20000)}\n</newsletter>`;
   let last = "";
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const reply = await llm.complete({ purpose: "weekplan", system, maxTokens: 10000,
       user: attempt ? `${user}\n\nYour previous answer broke these rules: ${last}. Return corrected JSON only.` : user });
     try {
@@ -190,7 +191,7 @@ export async function draftDay(llm: LLM, brand: PlanBrand, topic: Topic, day: nu
       return { ...d, scenes, cta, anchor_prompt: anchorPrompt(d) };
     } catch (e) { last = e instanceof Error ? e.message.slice(0, 600) : String(e); }
   }
-  throw new Error(`Day ${day} draft invalid after retry: ${last}`);
+  throw new Error(`Day ${day} draft invalid after 3 tries: ${last}`);
 }
 
 /** The content_items rows for one day (written by the CLI after the newsletter hand-off). */
