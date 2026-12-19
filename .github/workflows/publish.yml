@@ -1,0 +1,69 @@
+# Phase 3 automatic posting (P3-06). Posts only CEO-approved, due items whose channel has Auto-publish ON.
+# OFF by default: nothing happens until the repository variable PUBLISH_ENABLED is "true", and posts stay
+# dry runs until PUBLISH_DRY_RUN is "false". Go-live only after ~2 months of steady manual running (CEO, 20 Dec).
+name: Automatic posting
+on:
+  schedule:
+    - cron: "2,32 14 * * *"   # 19:32 and 20:02 IST, just after the 7:30 PM posting slot
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = list connections only; dry_run = show what would post; post = really post"
+        type: choice
+        options: [check, dry_run, post]
+        default: check
+      item_id:
+        description: "Post only this item (manual test; time window ignored)"
+        required: false
+        default: ""
+      youtube_privacy:
+        description: "YouTube visibility for this run"
+        type: choice
+        options: [private, unlisted, public]
+        default: private
+permissions:
+  contents: read
+concurrency:
+  group: automatic-posting
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: tools/publisher
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
+      CC_BRAND_ID: vividha
+      # Scheduled runs follow the repository variables; a manual run in dry_run/post mode is switched on for that run only.
+      PUBLISH_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'check' && 'true' || vars.PUBLISH_ENABLED }}
+      PUBLISH_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'post' && 'false' || 'true') || vars.PUBLISH_DRY_RUN }}
+      PUBLISH_ITEM_ID: ${{ inputs.item_id }}
+      PUBLISH_YOUTUBE_PRIVACY: ${{ github.event_name == 'workflow_dispatch' && inputs.youtube_privacy || vars.PUBLISH_YOUTUBE_PRIVACY || 'public' }}
+    steps:
+      - name: Stop early when switched off
+        id: gate
+        working-directory: .
+        run: |
+          if [ "$PUBLISH_ENABLED" != "true" ] && [ "${{ inputs.mode }}" != "check" ]; then
+            echo "Automatic posting is switched off (repository variable PUBLISH_ENABLED is not true)."; echo "off=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.off != '1'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.off != '1'
+        with:
+          node-version: 20
+      - run: npm ci
+        if: steps.gate.outputs.off != '1'
+      - run: npm test
+        if: steps.gate.outputs.off != '1'
+      - name: Check connections
+        if: steps.gate.outputs.off != '1' && inputs.mode == 'check'
+        run: npm run check
+      - name: Publish
+        if: steps.gate.outputs.off != '1' && inputs.mode != 'check'
+        run: npm run publish

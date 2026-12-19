@@ -6,9 +6,10 @@ import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { cancelWeekRest, decideWeek, markPosted } from "../../actions";
 import { Flash, StatusPill, Title } from "../../ui";
+import DayVideo from "./DayVideo";
 
 type Item = { id: string; channel: string; type: string; title: string | null; body: string | null; status: string; plan_day: number;
-  hashtags: string[]; meta: Record<string, any>; published_url: string | null; scheduled_at: string | null };
+  hashtags: string[]; meta: Record<string, any>; published_url: string | null; scheduled_at: string | null; media_refs: { url?: string }[] | null };
 const ORDER = ["youtube", "instagram", "facebook", "linkedin_personal"];
 const NAME: Record<string, string> = { youtube: "YouTube Short", instagram: "Instagram Reel", facebook: "Facebook Reel", linkedin_personal: "LinkedIn post" };
 const fmtDay = (start: string, day: number) =>
@@ -29,7 +30,7 @@ export default async function WeekPage({ params, searchParams }: { params: Promi
   const { data: plan } = await db().from("week_plans").select("*").eq("id", id).eq("brand_id", brand).maybeSingle();
   if (!plan) notFound();
   const { data: rows } = await db().from("content_items")
-    .select("id,channel,type,title,body,status,plan_day,hashtags,meta,published_url,scheduled_at").eq("week_plan_id", id).order("plan_day");
+    .select("id,channel,type,title,body,status,plan_day,hashtags,meta,published_url,scheduled_at,media_refs").eq("week_plan_id", id).order("plan_day");
   const items = (rows ?? []) as Item[];
   const waiting = items.filter((i) => i.status === "needs_approval").length;
   const days = [...new Set(items.map((i) => i.plan_day))].sort((a, b) => a - b);
@@ -68,6 +69,7 @@ export default async function WeekPage({ params, searchParams }: { params: Promi
           <section className="card" key={day}>
             <div className="row between"><h2>Day {day} · {fmtDay(plan.start_date, day)}</h2><span className="small muted">{m.topic}</span></div>
             {m.angle && <p className="small">{m.angle}</p>}
+            {yt && <DayVideo plan={id} day={day} current={(list.find((i) => i.media_refs?.[0]?.url)?.media_refs?.[0]?.url) ?? null} />}
             {yt && (
               <details open={day === days[0]}>
                 <summary>Video script and scene prompts (make the video in Gemini / Flow)</summary>

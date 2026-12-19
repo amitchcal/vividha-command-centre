@@ -251,7 +251,12 @@ export async function saveChannel(f: FormData) {
     daily_limit: limit === "" ? null : Math.max(0, Math.min(100, parseInt(limit, 10) || 0)),
     auto_publish: f.get("auto_publish") === "on",
     quota_note: s(f, "quota_note").slice(0, 500) || null,
+    composio_account_id: s(f, "composio_account_id") || null,
   };
+  // Phase 3 safety: automatic posting needs a working Composio connection and a Connected status.
+  if (row.composio_account_id && !/^[\w-]{4,80}$/.test(row.composio_account_id)) return back("/channels", "Composio connection ID looks wrong (copy it from Composio › Connected accounts)", "err");
+  if (row.auto_publish && (status !== "connected" || !row.composio_account_id))
+    return back("/channels", `${platform}: Auto-publish needs status Connected and a Composio connection ID`, "err");
   const { error } = await db().from("channels").upsert(row, { onConflict: "brand_id,platform" });
   if (error) return back("/channels", error.message, "err");
   await audit(brand, "channel_update", "channel", platform, { status, account_ref: row.account_ref });
@@ -366,6 +371,25 @@ export async function markPosted(f: FormData) {
   await audit(brand, "marked_posted", "content_item", id, { url: url || null, via: "posting_pack" });
   revalidatePath("/", "layout");
   back(path, "Marked as posted");
+}
+
+// P3-04: attach one uploaded video to every item of a week-plan day (YouTube, Instagram, Facebook, LinkedIn).
+// Only this brand's own media bucket is accepted, and only items not yet posted are changed.
+export async function attachDayVideo(input: { plan: string; day: number; url: string }): Promise<{ ok: boolean; count?: number; error?: string }> {
+  const brand = await guard();
+  const { cfg } = await import("@/lib/config");
+  const prefix = `${cfg.supabaseUrl}/storage/v1/object/public/${cfg.mediaBucket}/${brand}/`;
+  if (!UUID.test(input.plan) || !Number.isInteger(input.day) || input.day < 1 || input.day > 7) return { ok: false, error: "Bad plan or day" };
+  if (!input.url.startsWith(prefix)) return { ok: false, error: "The video must be uploaded here first" };
+  const ref = { kind: "video", url: input.url, path: input.url.slice(prefix.length - brand.length - 1), attached_at: new Date().toISOString() };
+  const { data, error } = await db().from("content_items").update({ media_refs: [ref] })
+    .eq("brand_id", brand).eq("week_plan_id", input.plan).eq("plan_day", input.day)
+    .in("status", ["needs_approval", "approved", "scheduled", "failed"]).select("id");
+  if (error) return { ok: false, error: error.message };
+  await db().from("media_assets").update({ meta: { week_plan_id: input.plan, plan_day: input.day } }).eq("brand_id", brand).eq("url", input.url);
+  await audit(brand, "day_video_attached", "week_plan", input.plan, { day: input.day, items: data?.length ?? 0 });
+  revalidatePath(`/week/${input.plan}`);
+  return { ok: true, count: data?.length ?? 0 };
 }
 
 // Newsletter review (CEO, 20 Dec): mail the CEO a proof of the issue exactly as readers will get it.

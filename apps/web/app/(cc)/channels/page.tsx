@@ -6,7 +6,8 @@ import { saveChannel } from "../actions";
 import { Flash, Title, ist } from "../ui";
 
 const PLATFORMS = ["facebook", "instagram", "youtube", "linkedin", "linkedin_personal", "email", "telegram"];
-const STATUSES = ["not_connected", "pending_approval", "limited", "connected", "error", "disabled"];
+const AUTO = ["facebook", "instagram", "youtube", "linkedin_personal"]; // channels the Phase 3 publisher can post to
+const STATUSES =["not_connected", "pending_approval", "limited", "connected", "error", "disabled"];
 
 // What goes in "Account ID" for each platform, and where to find it.
 const HELP: Record<string, string> = {
@@ -34,6 +35,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <Title eyebrow="Channels" title="Channel" em="set-up" sub="Set each channel to Connected only after a real test post works. Uploads use these values; nothing here is a secret." />
+      <p className="muted small">Automatic posting runs at 7:32 and 8:02 PM IST and posts only items you approved. It stays off until a channel's Auto-publish is ticked and the GitHub variable PUBLISH_ENABLED is true. Results are on the Health page.</p>
       <Flash ok={sp.ok} err={sp.err} />
       {error && <p className="err">{error.message}</p>}
       <div className="chan-grid">
@@ -52,7 +54,13 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
                 </label>
                 <label>Daily limit<input name="daily_limit" type="number" min={0} max={100} defaultValue={c?.daily_limit ?? ""} /></label>
               </div>
-              <label className="check"><input type="checkbox" name="auto_publish" defaultChecked={!!c?.auto_publish} /> Auto-publish approved posts at their planned time</label>
+              {AUTO.includes(p) && (
+                <>
+                  <label>Composio connection ID<input name="composio_account_id" defaultValue={c?.composio_account_id ?? ""} placeholder="ca_…" /></label>
+                  <p className="muted small">From Composio › Connected accounts, after you sign in to {p.replace("_", " ")} there. Not a secret.</p>
+                  <label className="check"><input type="checkbox" name="auto_publish" defaultChecked={!!c?.auto_publish} /> Auto-publish approved posts at their planned time (needs status Connected; plan: switch on only after ~2 months of manual posting)</label>
+                </>
+              )}
               <label>Note<input name="quota_note" defaultValue={c?.quota_note ?? ""} /></label>
               {c?.last_error && <p className="err small">Last error: {c.last_error}</p>}
               <div className="row between"><span className="muted small">Updated {ist(c?.updated_at)}</span><button className="btn primary">Save</button></div>

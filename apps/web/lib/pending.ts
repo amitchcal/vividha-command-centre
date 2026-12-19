@@ -13,7 +13,8 @@ export type PendingRow = {
 export async function loadPending(limit = 50): Promise<PendingRow[]> {
   const [{ data: items }, { data: brands }, agentDiv, divisions, { data: agents }] = await Promise.all([
     db().from("content_items").select("id,brand_id,agent_id,channel,type,title,body,status,created_at,updated_at,last_error")
-      .in("status", ["needs_approval", "failed"]).neq("channel", "internal").is("week_plan_id", null)
+      // Week-plan drafts are approved as a week, but a failed automatic post from a week plan still shows here (P3).
+      .in("status", ["needs_approval", "failed"]).neq("channel", "internal").or("week_plan_id.is.null,status.eq.failed")
       .order("created_at", { ascending: true }).limit(limit),
     db().from("brands").select("id,name"),
     agentDivisions(),

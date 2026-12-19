@@ -1,0 +1,16 @@
+{
+  "name": "cc-publisher",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Phase 3 automatic posting: posts CEO-approved, due items through Composio. Off and dry-run by default.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "publish": "tsx src/run.ts",
+    "check": "tsx src/check.ts",
+    "test": "tsx scripts/test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": { "tsx": "^4.23.16" },
+  "devDependencies": { "@types/node": "^26.6.12", "typescript": "^7.0.2" }
+}
