@@ -101,5 +101,22 @@ export async function signUp(s: SignUp): Promise<{ ok: boolean; already?: boolea
   }).eq("brand_id", s.brand).eq("email", email);
 
   if (!add.ok) return { ok: false, message: "Something went wrong on our side. Please try again in a few minutes." };
+
+  // Tell the owner straight away (CEO, 19 Dec): a short note to the brand mailbox for every new subscriber.
+  const owner = bv.reply_to || bv.sender_email;
+  const when = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  await brevo("/smtp/email", {
+    sender: { name: "Command Centre", email: bv.sender_email },
+    to: [{ email: owner }],
+    subject: `New subscriber: ${firstName || email}`,
+    htmlContent: `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;">A new reader joined <b>AI brief this week</b>.</p>
+<table style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;" cellpadding="4">
+<tr><td><b>Name</b></td><td>${escHtml(firstName || "(not given)")}</td></tr>
+<tr><td><b>Email</b></td><td>${escHtml(email)}</td></tr>
+<tr><td><b>Role</b></td><td>${escHtml(role || "(not given)")}</td></tr>
+<tr><td><b>Joined</b></td><td>${escHtml(when)} IST</td></tr>
+<tr><td><b>Welcome email</b></td><td>${welcome.ok ? "sent" : "not sent (see Command Centre)"}</td></tr></table>`,
+    tags: ["new-subscriber"],
+  }).catch(() => undefined);
   return { ok: true, message: "You're in. A welcome email with this week's issue is on its way." };
 }
