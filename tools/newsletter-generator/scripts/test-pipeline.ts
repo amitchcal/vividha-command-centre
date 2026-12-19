@@ -22,6 +22,7 @@ import { SECTIONS } from "../src/lib/sections";
 import { runTopics } from "../src/agents/topics";
 import { dayProblems, dayRows, draftDay, DaySchema, linkedinProblems } from "../src/agents/weekplan";
 import { fallbackSubject, subjectProblems } from "../src/lib/subject";
+import { fallbackPreheader } from "../src/agents/stage3";
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -170,6 +171,8 @@ async function main() {
     assert.ok(subjectProblems("A very long first headline that keeps going · and a second one too").length > 0);
     assert.ok(subjectProblems("What is next for agents? · Repos to try").length > 0);
     assert.equal(fallbackSubject("2026-12-21"), "AI brief this week: 21 Dec 2026");
+    const ph = fallbackPreheader("## Introduction\nHi.\n\n## Big Story\nGoogle added AI helpers called minis to Workspace on 9 December, each with its own email address and calendar. More text.\n\n## Quick Updates\nx");
+    assert.ok(ph.startsWith("Google added AI helpers") && ph.length <= 90, ph);
     const meta = JSON.parse(await fs.readFile(path.join(dir, "newsletter_meta.json"), "utf8"));
     assert.deepEqual(subjectProblems(meta.subject), []);
   });

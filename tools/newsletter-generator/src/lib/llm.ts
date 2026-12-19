@@ -32,13 +32,25 @@ export class AnthropicLLM implements LLM {
   }
 
   async complete({ system, user, maxTokens = 4096 }: CompleteRequest): Promise<string> {
-    const res = await this.api.messages.create({
-      model: this.model,
-      max_tokens: maxTokens,
-      system,
-      messages: [{ role: "user", content: user }],
-    });
-    return res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    // If the reply is cut off by the token limit (first live run, 19 Dec: stage 2 draft cut short and an empty
+    // stage 3 reply), ask again once with three times the room before giving up.
+    let limit = maxTokens;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await this.api.messages.create({
+        model: this.model,
+        max_tokens: limit,
+        system,
+        messages: [{ role: "user", content: user }],
+      });
+      const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+      if (res.stop_reason !== "max_tokens" || attempt === 1) {
+        if (!text.trim()) console.warn(`Model returned no text (stop_reason ${res.stop_reason}, blocks: ${res.content.map((b) => b.type).join(",") || "none"})`);
+        return text;
+      }
+      console.warn(`Reply hit the ${limit}-token limit; retrying with ${Math.min(limit * 3, 32000)}`);
+      limit = Math.min(limit * 3, 32000);
+    }
+    return "";
   }
 
   async webSearch({ system, user, maxUses }: { system: string; user: string; maxUses: number }) {

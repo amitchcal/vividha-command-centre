@@ -8,7 +8,16 @@ import { parseJsonFrom } from "../lib/json";
 import { ROOT, runDir } from "../lib/paths";
 import { readPrompt } from "../lib/prompts";
 import type { Log } from "../lib/types";
-import { subjectProblems } from "../lib/subject";
+import { fallbackSubject, subjectProblems } from "../lib/subject";
+
+/** First sentence of the Big Story, cut to 90 characters, for when the model gives no preheader. */
+export function fallbackPreheader(md: string): string {
+  const big = md.split(/^## /m).find((s) => s.startsWith("Big Story")) ?? md;
+  const body = big.split("\n").slice(1).join(" ").replace(/[#*_>`\[\]]|\(https?:[^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  const first = (body.match(/^.*?[.!?](\s|$)/)?.[0] ?? body).trim();
+  const out = first.length > 90 ? first.slice(0, 87).replace(/\s+\S*$/, "") + "..." : first;
+  return out.length >= 10 ? out : "This week in AI, explained in plain words.";
+}
 
 const DesignSchema = z.object({ subject: z.string().min(5).max(120), preheader: z.string().min(10).max(160) });
 
@@ -21,17 +30,22 @@ export async function runStage3(deps: Deps, date: string, log: Log): Promise<voi
   // from a fixed, email-client-tested template.
   log("Writing subject line and preheader");
   const user = `Newsletter name: ${deps.env.NEWSLETTER_NAME}\nDate: ${date}\n\n<final_draft>\n${md}\n</final_draft>`;
-  let { subject, preheader } = parseJsonFrom(await deps.llm.complete({ purpose: "design", system: readPrompt("stage3"), user, maxTokens: 500 }), DesignSchema);
-  // One retry if the subject breaks the CEO's rules; if it still fails, the hand-off uses the fixed date subject.
-  const problems = subjectProblems(subject);
-  if (problems.length) {
-    log(`Subject "${subject}" rejected (${problems.join("; ")}); asking once more`);
-    ({ subject, preheader } = parseJsonFrom(await deps.llm.complete({
-      purpose: "design", system: readPrompt("stage3"), maxTokens: 500,
-      user: `${user}\n\nYour previous subject "${subject}" broke these rules: ${problems.join("; ")}. Write it again.`,
-    }), DesignSchema));
+  const ask = async (extra = "") => parseJsonFrom(await deps.llm.complete({ purpose: "design", system: readPrompt("stage3"), user: user + extra, maxTokens: 1500 }), DesignSchema);
+  let subject = "", preheader = "";
+  try {
+    ({ subject, preheader } = await ask());
+    // One retry if the subject breaks the CEO's rules; if it still fails, the hand-off uses the fixed date subject.
+    const problems = subjectProblems(subject);
+    if (problems.length) {
+      log(`Subject "${subject}" rejected (${problems.join("; ")}); asking once more`);
+      ({ subject, preheader } = await ask(`\n\nYour previous subject "${subject}" broke these rules: ${problems.join("; ")}. Write it again.`));
+    }
+  } catch (e) {
+    // A failed subject/preheader call must not stop the issue: use the date subject and a preheader from the Big Story.
+    log(`Subject and preheader not written (${e instanceof Error ? e.message : e}); using fallbacks`);
+    subject = fallbackSubject(date);
+    preheader = fallbackPreheader(md);
   }
-
   const shell = await fs.readFile(path.join(ROOT, "templates", "email_shell.html"), "utf8");
   const unsubscribe = deps.env.UNSUBSCRIBE_URL;
   const input = { md, subject, name: deps.env.NEWSLETTER_NAME, unsubscribe };
