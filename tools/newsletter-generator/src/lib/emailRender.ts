@@ -112,7 +112,7 @@ export function renderEmailHtml({ shell, md, subject, preheader, name, unsubscri
     : "";
   const nice = date ? new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
   const logo = logoUrl
-    ? `<img src="${esc(safeHref(logoUrl))}" alt="Vividha Enterprise" width="120" style="display:block;width:120px;max-width:120px;height:auto;border:0;">`
+    ? `<img src="${esc(safeHref(logoUrl))}" alt="Vividha Enterprise, the AI shop" width="170" style="display:block;width:170px;max-width:170px;height:auto;border:0;">`
     : `<div style="font-family:${FONT};font-size:13px;font-weight:bold;letter-spacing:2px;color:${C.gold};">VIVIDHA ENTERPRISE</div>`;
   const fill = (s: string, key: string, value: string) => s.split(`%%${key}%%`).join(value);
   let out = shell;

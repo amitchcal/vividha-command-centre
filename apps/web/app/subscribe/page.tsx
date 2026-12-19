@@ -35,7 +35,8 @@ export default async function Subscribe({ searchParams }: { searchParams: Promis
     <main style={{ minHeight: "100vh", background: "#f4f1e8", fontFamily: font, padding: "32px 14px" }}>
       <div style={{ maxWidth: 560, margin: "0 auto", background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.08)" }}>
         <div style={{ background: black, padding: "26px 30px" }}>
-          <div style={{ color: gold, fontSize: 13, fontWeight: 700, letterSpacing: 2 }}>VIVIDHA ENTERPRISE</div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand-vividha-logo.png" alt="Vividha Enterprise, the AI shop" width={190} style={{ display: "block", height: "auto" }} />
           <h1 style={{ color: "#fff", fontSize: 30, lineHeight: 1.2, margin: "14px 0 6px", fontFamily: font }}>AI brief this week</h1>
           <p style={{ color: "#d8d1bd", fontSize: 16, lineHeight: 1.5, margin: 0 }}>
             One short email every Sunday from Amit Chakraborty: the AI news that matters at work, explained in plain words, with sources you can check.
