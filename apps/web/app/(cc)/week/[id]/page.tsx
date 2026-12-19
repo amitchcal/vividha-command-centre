@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentBrand } from "@/lib/brand";
 import { db } from "@/lib/db";
-import { decideWeek, markPosted } from "../../actions";
+import { cancelWeekRest, decideWeek, markPosted } from "../../actions";
 import { Flash, StatusPill, Title } from "../../ui";
 
 type Item = { id: string; channel: string; type: string; title: string | null; body: string | null; status: string; plan_day: number;
@@ -53,6 +53,10 @@ export default async function WeekPage({ params, searchParams }: { params: Promi
               <input className="reason" name="reason" placeholder="Reason for rejecting" maxLength={300} />
               <button className="btn">Reject week</button></form>
           </div>
+        )}
+        {waiting === 0 && items.some((i) => ["approved", "scheduled"].includes(i.status)) && (
+          <form action={cancelWeekRest}><input type="hidden" name="id" value={id} />
+            <button className="btn ghost" title="Marks every item not yet posted as cancelled, e.g. when a newer week plan replaces this one">Cancel the days not yet posted</button></form>
         )}
       </section>
 

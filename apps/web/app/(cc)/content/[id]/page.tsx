@@ -56,6 +56,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
             {item.last_error && <p className="flash flash-err">Last error: {item.last_error}</p>}
 
             <div className="actions">
+              {item.type === "newsletter" && <Link className="btn primary" href={`/content/${id}/preview`}>Open email preview</Link>}
               {!isReport && canPublish && (
                 <form action={publishNow}><input type="hidden" name="id" value={id} />
                   <button className="btn primary" disabled={!pub.live}>Publish now</button></form>

@@ -50,6 +50,13 @@ jobs:
         if: ${{ !inputs.newsletter_item_id }}
       - run: npm run handoff
         if: ${{ !inputs.newsletter_item_id }}
+      # Mail the CEO a proof of the issue (CEO, 20 Dec); a failure here never stops the run.
+      - name: Send proof email
+        if: ${{ !inputs.newsletter_item_id }}
+        continue-on-error: true
+        run: |
+          id=$(node -e "console.log(require('./output/'+require('fs').readdirSync('output').sort().pop()+'/handoff.json').newsletter_item_id)")
+          curl -fsS -X POST -H 'content-type: application/json' -d "{\"id\":\"$id\"}" https://vividha-command-centre.vercel.app/api/proof
       - run: npm run weekplan
       - uses: actions/upload-artifact@v4
         if: always()

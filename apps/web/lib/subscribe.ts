@@ -7,7 +7,7 @@ const BREVO = "https://api.brevo.com/v3";
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 const SITE = "https://vividha-command-centre.vercel.app";
 
-export interface SignUp { brand: string; email: string; firstName: string; role: string; consent: boolean; ip?: string; ua?: string }
+export interface SignUp { brand: string; email: string; firstName: string; role: string; consent: boolean; ip?: string; ua?: string; source?: string; consentText?: string }
 
 type BrevoSettings = { list_ids?: number[]; sender_email?: string; sender_name?: string; reply_to?: string };
 
@@ -79,7 +79,7 @@ export async function signUp(s: SignUp): Promise<{ ok: boolean; already?: boolea
   // Our consent record first, so it exists even if Brevo is unreachable.
   const now = new Date().toISOString();
   await db().from("newsletter_subscribers").upsert({
-    brand_id: s.brand, email, first_name: firstName || null, role: role || null, consent_text: CONSENT_TEXT, consent_at: now,
+    brand_id: s.brand, email, first_name: firstName || null, role: role || null, consent_text: s.consentText || CONSENT_TEXT, consent_at: now, source: s.source || "subscribe_page",
     ip: s.ip?.slice(0, 64) ?? null, user_agent: s.ua?.slice(0, 300) ?? null, updated_at: now,
   }, { onConflict: "brand_id,email" });
 
@@ -120,3 +120,6 @@ export async function signUp(s: SignUp): Promise<{ ok: boolean; already?: boolea
   }).catch(() => undefined);
   return { ok: true, message: "You're in. A welcome email with this week's issue is on its way." };
 }
+
+/** Same flow, used by the Command Centre for people who agreed by message or phone. */
+export const addSubscriber = signUp;

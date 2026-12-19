@@ -4,7 +4,7 @@ import { agentDivisions, listDivisions } from "./divisions";
 import { canSeeBrand, canSeeDivision, currentUser } from "./session";
 
 export type PendingRow = {
-  id: string; division_id: string; kind: "approval" | "failed" | "week"; href?: string;
+  id: string; division_id: string; kind: "approval" | "failed" | "week"; href?: string; review?: boolean;
   division: string; brand: string; agent: string;
   what: string; preview: string; channel: string; type: string;
   requested_at: string; error: string | null;
@@ -38,6 +38,8 @@ export async function loadPending(limit = 50): Promise<PendingRow[]> {
   const itemRows: PendingRow[] = (items ?? []).filter((i) => canSeeBrand(user, i.brand_id) && canSeeDivision(user, agentDiv[i.agent_id ?? ""] ?? "marketing")).map((i) => ({
     id: i.id, division_id: agentDiv[i.agent_id ?? ""] ?? "marketing",
     kind: i.status === "failed" ? "failed" : "approval",
+    // Newsletters are reviewed as a full email before approval (CEO, 20 Dec), never approved in one click here.
+    ...(i.type === "newsletter" && i.status === "needs_approval" ? { review: true, href: `/content/${i.id}/preview` } : {}),
     division: divName[agentDiv[i.agent_id ?? ""] ?? "marketing"] ?? "Marketing",   // manual posts belong to Marketing
     brand: brandName[i.brand_id] ?? i.brand_id,
     agent: i.agent_id ? `${i.agent_id} ${agentName[i.agent_id] ?? ""}`.trim() : "You",

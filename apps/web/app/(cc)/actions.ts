@@ -9,6 +9,8 @@ import { db } from "@/lib/db";
 import { agentDivisions } from "@/lib/divisions";
 import { canApproveDivision, currentUser } from "@/lib/session";
 import { callAgent, CHANNELS, PUBLISHABLE, publisherFor, TYPES, type Channel } from "@/lib/publish";
+import { sendProof } from "@/lib/proof";
+import { addSubscriber as addSub } from "@/lib/subscribe";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -187,12 +189,13 @@ export async function decide(f: FormData) {
   const { data, error } = await db().rpc("decide_item", { p_item: id, p_decision: decision, p_via: "web", p_reason: reason });
   if (error || !data) return back(`/content/${id}`, error?.message || "This post is not waiting for a decision", "err");
   const st = (data as { status: string }).status;
+  const ret = s(f, "back").startsWith(`/content/${id}`) ? s(f, "back") : `/content/${id}`;
   if (decision === "approved") {
     const { data: item } = await db().from("content_items").select("id,brand_id,channel,type,agent_id").eq("id", id).maybeSingle();
     const r = item ? await followThrough(item) : null;
-    if (r) return back(`/content/${id}`, r.ok ? (item!.type === "newsletter" ? "Approved: Brevo draft on its way" : "Approved: sending now") : `Approved, but: ${r.note}`, r.ok ? "ok" : "err");
+    if (r) return back(ret, r.ok ? (item!.type === "newsletter" ? "Approved: sending to the list now" : "Approved: sending now") : `Approved, but: ${r.note}`, r.ok ? "ok" : "err");
   }
-  back(`/content/${id}`, decision === "rejected" ? "Rejected" : st === "published" ? "Approved: live now" : "Approved: ready to publish");
+  back(ret, decision === "rejected" ? "Rejected" : st === "published" ? "Approved: live now" : "Approved: ready to publish");
 }
 
 // Deletes a draft, idea or rejected item for good (UX review M4: also used by the end-to-end test to clean up).
@@ -363,4 +366,58 @@ export async function markPosted(f: FormData) {
   await audit(brand, "marked_posted", "content_item", id, { url: url || null, via: "posting_pack" });
   revalidatePath("/", "layout");
   back(path, "Marked as posted");
+}
+
+// Newsletter review (CEO, 20 Dec): mail the CEO a proof of the issue exactly as readers will get it.
+export async function emailProof(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/content", "Bad id", "err");
+  const { data: own } = await db().from("content_items").select("id").eq("id", id).eq("brand_id", brand).maybeSingle();
+  if (!own) return back("/content", "Newsletter not found for this brand", "err");
+  const r = await sendProof(id, { force: true });
+  await audit(brand, "proof_sent", "content_item", id, { ok: r.ok, note: r.note });
+  back(`/content/${id}/preview`, r.note, r.ok ? "ok" : "err");
+}
+
+// Newsletter review: record what should change (look or content); the issue stays waiting for approval.
+export async function requestChanges(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  const text = s(f, "text").slice(0, 2000);
+  if (!UUID.test(id) || !text) return back(`/content/${id}/preview`, "Write what should change", "err");
+  const { data: item } = await db().from("content_items").select("id,meta").eq("id", id).eq("brand_id", brand).maybeSingle();
+  if (!item) return back("/content", "Newsletter not found for this brand", "err");
+  const comments = [...(Array.isArray(item.meta?.review_comments) ? item.meta.review_comments : []), { at: new Date().toISOString(), text }];
+  await db().from("content_items").update({ meta: { ...(item.meta ?? {}), review_comments: comments } }).eq("id", id);
+  await audit(brand, "changes_requested", "content_item", id, { text });
+  back(`/content/${id}/preview`, "Saved. Tell Claude to apply the change requests, then review again.");
+}
+
+// Week plan: cancel the days that have not been posted (e.g. a trial plan overlapping the next one).
+export async function cancelWeekRest(f: FormData) {
+  const brand = await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/week", "Bad id", "err");
+  const path = `/week/${id}`;
+  if (!(await mayApprove("AG-02"))) return back(path, "Only the Marketing head or the CEO can do this", "err");
+  const { data, error } = await db().from("content_items").update({ status: "rejected", last_error: "Cancelled with the rest of the week" })
+    .eq("week_plan_id", id).eq("brand_id", brand).in("status", ["needs_approval", "approved", "scheduled"]).select("id");
+  if (error) return back(path, error.message, "err");
+  await db().from("week_plans").update({ status: "done", updated_at: new Date().toISOString() }).eq("id", id).eq("brand_id", brand);
+  await audit(brand, "week_cancelled", "week_plan", id, { items: data?.length ?? 0 });
+  revalidatePath("/", "layout");
+  back(path, `Cancelled ${data?.length ?? 0} items that were not posted`);
+}
+
+// Subscribers (CEO, 20 Dec): add someone who agreed by message or phone; same list, welcome email and consent record.
+export async function addSubscriber(f: FormData) {
+  const brand = await guard();
+  const note = s(f, "note").slice(0, 200);
+  if (!note) return back("/subscribers", "Say how they agreed, e.g. 'WhatsApp to Amit, 19 Dec'", "err");
+  const r = await addSub({ brand, email: s(f, "email"), firstName: s(f, "first_name"), role: s(f, "role"), consent: true,
+    source: "added_by_ceo", consentText: `Agreed to receive AI brief this week (${note}); added by Amit Chakraborty.` });
+  await audit(brand, "subscriber_added", "newsletter_subscriber", null, { email: s(f, "email"), ok: r.ok, note: r.message });
+  revalidatePath("/subscribers");
+  back("/subscribers", r.already ? "Already on the list" : r.message, r.ok ? "ok" : "err");
 }
