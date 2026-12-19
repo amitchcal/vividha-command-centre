@@ -1,7 +1,8 @@
 import { marked, type Token, type Tokens } from "marked";
 
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const C = { text: "#1f2937", muted: "#6b7280", accent: "#1d4ed8", rule: "#e5e7eb" };
+// Brand colours (CEO, 19 Dec): gold and black frame, white body. accent = dark gold that stays readable on white.
+const C = { text: "#1f2937", muted: "#6b7280", accent: "#8b6b12", gold: "#c9a227", black: "#111111", rule: "#eee6cc" };
 
 const unesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -40,9 +41,17 @@ function inlineHtml(tokens: Token[] = []): string {
     .join("");
 }
 
-/** Bulletproof button: a table cell carries the colour and padding, so it renders in Outlook too. */
+/** Bulletproof button: a table cell carries the colour and padding, so it renders in Outlook too.
+ *  The first button (the Big Story) is solid black and gold; later ones are light gold outlines so the page stays calm. */
+let buttonsDrawn = 0;
 function button(link: Tokens.Link): string {
-  return `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:6px 0 18px 0;"><tr><td align="center" bgcolor="${C.accent}" style="background-color:${C.accent};border-radius:6px;padding:11px 20px;"><a href="${esc(safeHref(link.href))}" target="_blank" style="font-family:${FONT};font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;display:inline-block;">${esc(plain(link.tokens))}</a></td></tr></table>`;
+  const solid = buttonsDrawn++ === 0;
+  const cell = solid
+    ? `bgcolor="${C.black}" style="background-color:${C.black};border-radius:6px;padding:11px 20px;"`
+    : `bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid ${C.gold};border-radius:6px;padding:8px 16px;"`;
+  const color = solid ? C.gold : C.black;
+  const size = solid ? 14 : 13;
+  return `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:6px 0 18px 0;"><tr><td align="center" ${cell}><a href="${esc(safeHref(link.href))}" target="_blank" style="font-family:${FONT};font-size:${size}px;font-weight:bold;color:${color};text-decoration:none;display:inline-block;">${esc(plain(link.tokens))}</a></td></tr></table>`;
 }
 
 function listHtml(l: Tokens.List): string {
@@ -63,7 +72,7 @@ function blockHtml(t: Token): string {
       const inner = inlineHtml(h.tokens);
       if (h.depth === 1) return "";
       if (h.depth === 2)
-        return `<h2 style="margin:34px 0 12px 0;padding-top:18px;border-top:2px solid ${C.rule};font-family:${FONT};font-size:22px;line-height:1.3;color:${C.text};">${inner}</h2>`;
+        return `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:34px 0 12px 0;"><tr><td style="width:44px;height:3px;background-color:${C.gold};font-size:0;line-height:0;">&nbsp;</td></tr></table><h2 style="margin:0 0 12px 0;font-family:${FONT};font-size:22px;line-height:1.3;color:${C.black};">${inner}</h2>`;
       if (h.depth === 3)
         return `<h3 style="margin:20px 0 6px 0;font-family:${FONT};font-size:18px;line-height:1.35;color:${C.text};">${inner}</h3>`;
       return `<p style="${P_STYLE}"><strong>${inner}</strong></p>`;
@@ -84,15 +93,37 @@ function blockHtml(t: Token): string {
   }
 }
 
-export interface HtmlInput { shell: string; md: string; subject: string; preheader: string; name: string; unsubscribe: string }
+export interface HtmlInput {
+  shell: string; md: string; subject: string; preheader: string; name: string; unsubscribe: string;
+  date?: string; logoUrl?: string; contact?: string; signature?: string;
+}
 
-export function renderEmailHtml({ shell, md, subject, preheader, name, unsubscribe }: HtmlInput): string {
-  const body = marked.lexer(md).map(blockHtml).join("\n");
+const SKIP_TOC = /^(introduction|closing notes?)$/i;
+
+export function renderEmailHtml({ shell, md, subject, preheader, name, unsubscribe, date = "", logoUrl = "", contact = "", signature = "" }: HtmlInput): string {
+  const tokens = marked.lexer(md);
+  buttonsDrawn = 0;
+  const body = tokens.map(blockHtml).join("\n");
+  // "In this issue": the section names, so readers see the shape of the issue at a glance.
+  const toc = tokens.filter((t): t is Tokens.Heading => t.type === "heading" && (t as Tokens.Heading).depth === 2)
+    .map((h) => plain(h.tokens).trim()).filter((n) => n && !SKIP_TOC.test(n));
+  const tocHtml = toc.length
+    ? `<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#fbf7ea" style="background-color:#fbf7ea;border:1px solid ${C.rule};border-radius:6px;margin:0 0 8px 0;"><tr><td style="padding:12px 16px;font-family:${FONT};font-size:13px;line-height:1.6;color:${C.text};"><strong style="color:${C.black};">In this issue:</strong> ${toc.map(esc).join(" &middot; ")}</td></tr></table>`
+    : "";
+  const nice = date ? new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
+  const logo = logoUrl
+    ? `<img src="${esc(safeHref(logoUrl))}" alt="Vividha Enterprise" width="120" style="display:block;width:120px;max-width:120px;height:auto;border:0;">`
+    : `<div style="font-family:${FONT};font-size:13px;font-weight:bold;letter-spacing:2px;color:${C.gold};">VIVIDHA ENTERPRISE</div>`;
   const fill = (s: string, key: string, value: string) => s.split(`%%${key}%%`).join(value);
   let out = shell;
   out = fill(out, "SUBJECT", esc(subject));
   out = fill(out, "PREHEADER", esc(preheader));
   out = fill(out, "NAME", esc(name));
+  out = fill(out, "DATE", esc(nice));
+  out = fill(out, "LOGO", logo);
+  out = fill(out, "TOC", tocHtml);
+  out = fill(out, "CONTACT", contact ? `<a href="mailto:${esc(contact)}" style="color:${C.gold};text-decoration:none;">${esc(contact)}</a>` : "");
+  out = fill(out, "SIGNATURE", esc(signature));
   out = fill(out, "UNSUBSCRIBE", esc(unsubscribe));
   return fill(out, "BODY", body);
 }

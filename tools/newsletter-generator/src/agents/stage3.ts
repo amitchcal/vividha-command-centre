@@ -49,7 +49,7 @@ export async function runStage3(deps: Deps, date: string, log: Log): Promise<voi
   const shell = await fs.readFile(path.join(ROOT, "templates", "email_shell.html"), "utf8");
   const unsubscribe = deps.env.UNSUBSCRIBE_URL;
   const input = { md, subject, name: deps.env.NEWSLETTER_NAME, unsubscribe };
-  const html = renderEmailHtml({ ...input, shell, preheader });
+  const html = renderEmailHtml({ ...input, shell, preheader, date, logoUrl: deps.env.NEWSLETTER_LOGO_URL, contact: deps.env.NEWSLETTER_CONTACT, signature: deps.env.NEWSLETTER_SIGNATURE });
   const text = renderEmailText(input);
 
   const issues = validateEmailHtml(html, unsubscribe);

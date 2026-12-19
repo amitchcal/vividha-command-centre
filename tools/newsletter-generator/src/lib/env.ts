@@ -7,6 +7,10 @@ const schema = z.object({
 
   NEWSLETTER_NAME: z.string().default("The Weekly AI Brief"),
   UNSUBSCRIBE_URL: z.string().default("{{unsubscribe_url}}"),
+  // Brand look (CEO, 19 Dec): logo URL (hosted PNG) and the footer contact line; both optional.
+  NEWSLETTER_LOGO_URL: z.string().default(""),
+  NEWSLETTER_CONTACT: z.string().default("info@vividhaenterprise.com"),
+  NEWSLETTER_SIGNATURE: z.string().default("Amit Chakraborty, Vividha Enterprise"),
 
   HOST: z.string().default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
