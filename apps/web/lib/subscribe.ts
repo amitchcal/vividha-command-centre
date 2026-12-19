@@ -1,0 +1,91 @@
+// Newsletter sign-up (CEO, 19 Dec): consent is recorded here and in Brevo; a welcome email with the latest issue goes out at once.
+import { db } from "./db";
+import { cfg } from "./config";
+
+export const CONSENT_TEXT = "I agree to receive AI brief this week by email from Amit Chakraborty, Vividha Enterprise.";
+const BREVO = "https://api.brevo.com/v3";
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
+const SITE = "https://vividha-command-centre.vercel.app";
+
+export interface SignUp { brand: string; email: string; firstName: string; role: string; consent: boolean; ip?: string; ua?: string }
+
+type BrevoSettings = { list_ids?: number[]; sender_email?: string; sender_name?: string; reply_to?: string };
+
+async function brevo(path: string, body: unknown): Promise<{ ok: boolean; status: number; text: string }> {
+  const r = await fetch(`${BREVO}${path}`, {
+    method: "POST", cache: "no-store",
+    headers: { "api-key": cfg.brevoKey, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify(body),
+  });
+  return { ok: r.ok, status: r.status, text: (await r.text()).slice(0, 300) };
+}
+
+const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Gold-and-black welcome email, matching the newsletter frame. */
+export function welcomeHtml(firstName: string, brand: string): string {
+  const hi = firstName ? `Hi ${escHtml(firstName)},` : "Hi,";
+  const latest = `${SITE}/brief/${brand}/latest`;
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Welcome to AI brief this week</title></head>
+<body style="margin:0;padding:0;background-color:#f4f1e8;">
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color:#f4f1e8;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" border="0" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background-color:#ffffff;">
+<tr><td style="background-color:#111111;padding:24px 32px;font-family:${font};">
+<div style="font-size:13px;font-weight:bold;letter-spacing:2px;color:#c9a227;">AI BRIEF THIS WEEK</div>
+<div style="font-size:26px;line-height:1.25;font-weight:bold;color:#ffffff;padding-top:8px;">Welcome aboard</div></td></tr>
+<tr><td style="height:4px;background-color:#c9a227;font-size:0;line-height:0;">&nbsp;</td></tr>
+<tr><td style="padding:26px 32px;font-family:${font};font-size:16px;line-height:1.6;color:#1f2937;">
+<p style="margin:0 0 14px 0;">${hi}</p>
+<p style="margin:0 0 14px 0;">Thank you for joining. Every Sunday you will get one short email with the AI news that matters at work, explained in plain words, with sources you can check.</p>
+<p style="margin:0 0 18px 0;">You don't have to wait for Sunday: this week's issue is ready for you now.</p>
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin:0 0 18px 0;"><tr><td style="background-color:#111111;border-radius:6px;padding:12px 22px;">
+<a href="${latest}" target="_blank" style="font-family:${font};font-size:15px;font-weight:bold;color:#c9a227;text-decoration:none;">Read this week's issue &rarr;</a></td></tr></table>
+<p style="margin:0 0 14px 0;">If there is a topic you would like me to cover, just reply to this email.</p>
+<p style="margin:0;">Amit Chakraborty<br>Vividha Enterprise</p></td></tr>
+<tr><td style="background-color:#111111;padding:20px 32px;font-family:${font};font-size:12px;line-height:1.7;color:#bdb6a2;">
+You are receiving this because you signed up for AI brief this week. Every issue has an unsubscribe link at the bottom; you can leave at any time.<br>
+<a href="mailto:info@vividhaenterprise.com" style="color:#c9a227;text-decoration:none;">info@vividhaenterprise.com</a></td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+export async function signUp(s: SignUp): Promise<{ ok: boolean; message: string }> {
+  const email = s.email.trim().toLowerCase();
+  const firstName = s.firstName.trim().slice(0, 60);
+  const role = s.role.trim().slice(0, 80);
+  if (!EMAIL.test(email)) return { ok: false, message: "Please enter a valid email address." };
+  if (!s.consent) return { ok: false, message: "Please tick the consent box to subscribe." };
+  if (!cfg.brevoKey) return { ok: false, message: "Sign-up is not switched on yet. Please try again later." };
+
+  const { data: profile } = await db().from("brand_profiles").select("extras").eq("brand_id", s.brand).maybeSingle();
+  const bv = ((profile?.extras as { brevo?: BrevoSettings } | null)?.brevo ?? {}) as BrevoSettings;
+  const listId = bv.list_ids?.[0];
+  if (!listId || !bv.sender_email) return { ok: false, message: "Sign-up is not set up for this newsletter yet." };
+
+  // Our consent record first, so it exists even if Brevo is unreachable.
+  const now = new Date().toISOString();
+  await db().from("newsletter_subscribers").upsert({
+    brand_id: s.brand, email, first_name: firstName || null, role: role || null, consent_text: CONSENT_TEXT, consent_at: now,
+    ip: s.ip?.slice(0, 64) ?? null, user_agent: s.ua?.slice(0, 300) ?? null, updated_at: now,
+  }, { onConflict: "brand_id,email" });
+
+  const add = await brevo("/contacts", { email, attributes: firstName ? { FIRSTNAME: firstName } : {}, listIds: [listId], updateEnabled: true });
+  let welcome = { ok: false, status: 0, text: "" };
+  if (add.ok) {
+    welcome = await brevo("/smtp/email", {
+      sender: { name: bv.sender_name || "AI brief this week", email: bv.sender_email },
+      replyTo: { email: bv.reply_to || bv.sender_email },
+      to: [{ email, ...(firstName ? { name: firstName } : {}) }],
+      subject: "Welcome to AI brief this week: this week's issue inside",
+      htmlContent: welcomeHtml(firstName, s.brand),
+      tags: ["welcome"],
+    });
+  }
+  await db().from("newsletter_subscribers").update({
+    brevo_ok: add.ok, welcome_ok: welcome.ok, updated_at: new Date().toISOString(),
+    last_error: add.ok ? (welcome.ok ? null : `welcome ${welcome.status}: ${welcome.text}`) : `contact ${add.status}: ${add.text}`,
+  }).eq("brand_id", s.brand).eq("email", email);
+
+  if (!add.ok) return { ok: false, message: "Something went wrong on our side. Please try again in a few minutes." };
+  return { ok: true, message: "You're in. A welcome email with this week's issue is on its way." };
+}
