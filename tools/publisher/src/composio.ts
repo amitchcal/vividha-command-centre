@@ -26,16 +26,34 @@ export class Composio {
     return j;
   }
 
+  // Projects with 2FA on require the connection's user_id alongside connected_account_id; looked up once per account.
+  private users = new Map<string, string>();
+  private async userOf(accountId: string): Promise<string | undefined> {
+    if (this.users.has(accountId)) return this.users.get(accountId);
+    try {
+      const r = await this.f(`${BASE}/connected_accounts/${accountId}`, { headers: { "x-api-key": this.key } });
+      if (!r.ok) return undefined;
+      const j: any = await r.json();
+      const u = j.user_id ?? j.userId ?? j.entity_id;
+      if (u) this.users.set(accountId, String(u));
+      return u ? String(u) : undefined;
+    } catch { return undefined; }
+  }
+  private async who(accountId: string) {
+    const user_id = await this.userOf(accountId);
+    return user_id ? { connected_account_id: accountId, user_id } : { connected_account_id: accountId };
+  }
+
   /** Run a Composio tool. Throws when the tool reports failure. */
   async execute(slug: string, accountId: string, args: Record<string, unknown>): Promise<any> {
-    const j = await this.post(`/tools/execute/${slug}`, { connected_account_id: accountId, arguments: args });
+    const j = await this.post(`/tools/execute/${slug}`, { ...(await this.who(accountId)), arguments: args });
     if (j.successful === false) throw new Error(`${slug} failed: ${String(j.error ?? "no detail").slice(0, 300)}`);
     return j.data ?? {};
   }
 
   /** Raw platform request with Composio's stored token. */
   async proxy(accountId: string, req: ProxyReq): Promise<ProxyRes> {
-    const j = await this.post(`/tools/execute/proxy`, { connected_account_id: accountId, ...req });
+    const j = await this.post(`/tools/execute/proxy`, { ...(await this.who(accountId)), ...req });
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(j.headers ?? {})) headers[k.toLowerCase()] = String(v);
     const res = { status: Number(j.status ?? 0), data: j.data, headers };
