@@ -399,7 +399,13 @@ export async function attachDayVideo(input: { plan: string; day: number; url: st
     .in("status", ["needs_approval", "approved", "scheduled", "failed"]).select("id");
   if (error) return { ok: false, error: error.message };
   await db().from("media_assets").update({ meta: { week_plan_id: input.plan, plan_day: input.day } }).eq("brand_id", brand).eq("url", input.url);
-  await audit(brand, "day_video_attached", "week_plan", input.plan, { day: input.day, items: data?.length ?? 0 });
+  // CEO, 20 Dec: the video itself must be watched and approved. Attaching (or replacing) a video sends that day's
+  // video posts back to the approval queue; nothing with a new video posts until it is approved again.
+  const { data: back2 } = await db().from("content_items").update({ status: "needs_approval", publish_attempts: 0, last_error: null })
+    .eq("brand_id", brand).eq("week_plan_id", input.plan).eq("plan_day", input.day)
+    .in("channel", ["youtube", "instagram", "facebook"]).in("status", ["approved", "scheduled", "failed"]).select("id");
+  if (back2?.length) await db().from("week_plans").update({ status: "needs_approval", updated_at: new Date().toISOString() }).eq("id", input.plan).eq("brand_id", brand);
+  await audit(brand, "day_video_attached", "week_plan", input.plan, { day: input.day, items: data?.length ?? 0, back_to_approval: back2?.length ?? 0 });
   revalidatePath(`/week/${input.plan}`);
   return { ok: true, count: data?.length ?? 0 };
 }

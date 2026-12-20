@@ -115,4 +115,10 @@ await t("failure returns item to scheduled, then failed after 3 attempts", async
   assert.equal(w.log.filter((l) => l.outcome === "failed").length, 3);
 });
 
+await t("backlog: one post per channel per run", async () => {
+  const w = world();
+  w.items = [item("youtube", { id: "00000000-0000-0000-0000-0000000000b1", scheduled_at: "2026-12-26T14:00:00Z", plan_day: 1 }), item("youtube", { id: "00000000-0000-0000-0000-0000000000b2", scheduled_at: "2026-12-27T13:00:00Z", plan_day: 2 })];
+  const s1 = await run(w, env({ staleHours: 30 })); assert.equal(s1.published, 1);
+  const s2 = await run(w, env({ staleHours: 30 })); assert.equal(s2.published, 1);
+});
 console.log(`\n${pass} checks passed.`);

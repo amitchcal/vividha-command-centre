@@ -58,13 +58,14 @@ export async function runOnce(env: Env, db: Db, composio: Composio, opts: { now?
   items.sort((a, b) => (a.scheduled_at ?? "").localeCompare(b.scheduled_at ?? "") || ORDER.indexOf(a.channel) - ORDER.indexOf(b.channel));
   log(`${items.length} item(s) due for ${env.brand}${env.dryRun ? " (dry run: nothing will be posted)" : ""}.`);
 
+  const postedNow = new Set<string>(); // one post per channel per run, so a backlog goes out an hour apart
   for (const first of items) {
     sum.checked++;
     // Re-read: an earlier post this run (YouTube) may have filled this item's [YouTube link].
     const [item] = (await db.get(`content_items?id=eq.${first.id}&select=${FIELDS}`)) as Item[];
     if (!item) continue;
     const ch = byPlatform.get(item.channel);
-    const why = checkItem(item, ch, now, env);
+    const why = postedNow.has(item.channel) ? "another post on this channel went out this run; next run" : checkItem(item, ch, now, env);
     if (why) {
       sum.skipped++;
       log(`skip ${item.channel} day ${item.plan_day ?? "-"} (${item.id.slice(0, 8)}): ${why}`);
@@ -73,7 +74,7 @@ export async function runOnce(env: Env, db: Db, composio: Composio, opts: { now?
       continue;
     }
     if (env.dryRun) {
-      sum.dryRun++;
+      sum.dryRun++; postedNow.add(item.channel);
       log(`DRY RUN would post ${item.channel} day ${item.plan_day ?? "-"} (${item.id.slice(0, 8)})`);
       await db.insert("publish_log", { brand_id: item.brand_id, content_item_id: item.id, channel: item.channel, dry_run: true, outcome: "dry_run", detail: `would post${videoUrl(item) ? " with video" : ""}` });
       continue;
@@ -90,7 +91,7 @@ export async function runOnce(env: Env, db: Db, composio: Composio, opts: { now?
       });
       await db.insert("publish_log", { brand_id: item.brand_id, content_item_id: item.id, channel: item.channel, dry_run: false, outcome: "published", platform_post_id: res.postId, published_url: res.url });
       if (item.channel === "youtube" && res.url && item.week_plan_id) await fillLinkedInLink(db, item, res.url);
-      sum.published++;
+      sum.published++; postedNow.add(item.channel);
       log(`posted ${item.channel} day ${item.plan_day ?? "-"}: ${res.url ?? res.postId}`);
     } catch (e) {
       const msg = (e instanceof Error ? e.message : String(e)).slice(0, 500);

@@ -4,7 +4,7 @@
 name: Automatic posting
 on:
   schedule:
-    - cron: "2,32 14 * * *"   # 19:32 and 20:02 IST, just after the 7:30 PM posting slot
+    - cron: "2 4-16 * * *"    # hourly 09:32-21:32 IST: approved posts go out within an hour of approval or of their 7:30 PM slot (CEO, 20 Dec)
   workflow_dispatch:
     inputs:
       mode:
@@ -38,6 +38,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
       CC_BRAND_ID: vividha
+      PUBLISH_STALE_HOURS: "30"   # a day approved late still posts (up to 30 h after its slot), one run at a time
       # Scheduled runs follow the repository variables; a manual run in dry_run/post mode is switched on for that run only.
       PUBLISH_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'check' && 'true' || vars.PUBLISH_ENABLED }}
       PUBLISH_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'post' && 'false' || 'true') || vars.PUBLISH_DRY_RUN }}
