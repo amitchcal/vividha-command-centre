@@ -246,6 +246,7 @@ export async function saveChannel(f: FormData) {
   const row = {
     brand_id: brand, platform,
     account_ref: s(f, "account_ref") || null,
+    account_label: s(f, "account_label").slice(0, 120) || null,
     credential_name: s(f, "credential_name") || null,
     status,
     daily_limit: limit === "" ? null : Math.max(0, Math.min(100, parseInt(limit, 10) || 0)),

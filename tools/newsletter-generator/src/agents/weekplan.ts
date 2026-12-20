@@ -162,8 +162,13 @@ export function anchorPrompt(d: z.infer<typeof DaySchema>): string {
 }
 
 // Fixed lines every YouTube description ends with (W1/W2: AI disclosure, newsletter pointer, contact).
-const ytFooter = (email: string) =>
-  `Made with AI-generated visuals and an AI voice. The weekly newsletter AI brief this week is linked on our channel page.\nContact: ${email}`;
+// EduGem is one channel for all brands (CEO, 20 Dec): free newsletter link, websites, contact; no phone number.
+const ytFooter = (email: string) => [
+  "Made with AI-generated visuals and an AI voice.",
+  "Free weekly AI newsletter: https://vividha-command-centre.vercel.app/subscribe",
+  "More from us: vividhaenterprise.com · accelpro.academy · accelsmith.com",
+  `Contact: ${email}`,
+].join("\n");
 
 /** Draft one day; retries once with the validation problems. */
 export async function draftDay(llm: LLM, brand: PlanBrand, topic: Topic, day: number, newsletter: string): Promise<DayDraft> {
@@ -185,7 +190,7 @@ export async function draftDay(llm: LLM, brand: PlanBrand, topic: Topic, day: nu
       if (problems.length) throw new Error(problems.join("; "));
       if (!LINKEDIN_DAYS.includes(day)) d.linkedin = null;
       // The footer is added here, not by the model, so the AI disclosure and contact line are always exact.
-      const desc = d.youtube.description.replace(/\n*(Made with AI[^\n]*\n?)?(Contact:[^\n]*)?\s*$/i, "").trim();
+      const desc = d.youtube.description.replace(/\n*Made with AI[\s\S]*$/i, "").replace(/\n*Contact:[^\n]*\s*$/i, "").trim();
       d.youtube.description = `${desc}\n\n${ytFooter(brand.contactEmail)}`;
       const scenes = d.scenes.map((s, i) => ({ ...s, visual: flowPrompt(d, s, i + 1) }));
       return { ...d, scenes, cta, anchor_prompt: anchorPrompt(d) };

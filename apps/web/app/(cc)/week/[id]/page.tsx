@@ -32,6 +32,9 @@ export default async function WeekPage({ params, searchParams }: { params: Promi
   const { data: rows } = await db().from("content_items")
     .select("id,channel,type,title,body,status,plan_day,hashtags,meta,published_url,scheduled_at,media_refs").eq("week_plan_id", id).order("plan_day");
   const items = (rows ?? []) as Item[];
+  // Which account each channel posts from (Channels page), shown on every item before approval (CEO, 20 Dec).
+  const { data: chans } = await db().from("channels").select("platform,account_label,auto_publish,status").eq("brand_id", brand);
+  const from = new Map((chans ?? []).map((c) => [c.platform as string, c as { account_label: string | null; auto_publish: boolean; status: string }]));
   const waiting = items.filter((i) => i.status === "needs_approval").length;
   const days = [...new Set(items.map((i) => i.plan_day))].sort((a, b) => a - b);
 
@@ -93,7 +96,9 @@ export default async function WeekPage({ params, searchParams }: { params: Promi
               <tbody>
                 {list.map((it) => (
                   <tr key={it.id}>
-                    <td className="small nowrap"><Link href={`/content/${it.id}`}>{NAME[it.channel] ?? it.channel}</Link></td>
+                    <td className="small nowrap"><Link href={`/content/${it.id}`}>{NAME[it.channel] ?? it.channel}</Link>
+                      <div className="muted">Posts from: {from.get(it.channel)?.account_label ?? "not set (Channels page)"}</div>
+                      <div className="muted">{from.get(it.channel)?.auto_publish ? "Posts automatically once approved" : "You post it by hand"}</div></td>
                     <td>
                       {it.channel === "youtube"
                         ? <Copy label="Title, description and hashtags" text={`${it.title}\n\n${it.meta?.description ?? ""}\n\n${(it.hashtags ?? []).join(" ")}`} rows={5} />

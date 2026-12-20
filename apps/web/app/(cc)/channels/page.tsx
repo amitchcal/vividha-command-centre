@@ -45,6 +45,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
             <form key={p} action={saveChannel} className="card form">
               <input type="hidden" name="platform" value={p} />
               <div className="row between"><h2>{p.replace("_", " ")}</h2><span><span className={`dot s-${c?.status ?? "off"}`} />{(c?.status ?? "not set up").replace(/_/g, " ")}</span></div>
+              <label>Posts from (shown on each week item)<input name="account_label" defaultValue={c?.account_label ?? ""} placeholder="e.g. YouTube EduGem (@edugemyt)" maxLength={120} /></label>
               <label>Account ID<input name="account_ref" defaultValue={c?.account_ref ?? ""} /></label>
               <p className="muted small">{HELP[p]}</p>
               <label>n8n credential name<input name="credential_name" defaultValue={c?.credential_name ?? DEFAULT_CRED[p]} /></label>
