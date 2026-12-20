@@ -1,0 +1,26 @@
+# Temporary: transcribe a voice-over with word timings (deleted after use)
+name: asr-tmp
+on:
+  push:
+    branches: [asr-tmp]
+jobs:
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q faster-whisper
+      - run: |
+          python - <<'PY'
+          import json
+          from faster_whisper import WhisperModel
+          m = WhisperModel("small.en", device="cpu", compute_type="int8")
+          segs, info = m.transcribe("tmp-asr/voice.wav", word_timestamps=True, beam_size=5,
+              initial_prompt="Umm, uh, aah. OpenAI says agents now produce 76% of enterprise AI output.")
+          out = [{"s": w.start, "e": w.end, "w": w.word, "p": w.probability} for s in segs for w in s.words]
+          json.dump(out, open("words.json", "w"))
+          PY
+      - uses: actions/upload-artifact@v4
+        with: { name: words, path: words.json }
