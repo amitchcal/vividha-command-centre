@@ -5,38 +5,114 @@
       "name": "brave-search",
       "description": "Example web search server. Verify the package name and tool schema before enabling.",
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-brave-search"],
-      "env": { "BRAVE_API_KEY": "BRAVE_API_KEY" },
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-brave-search"
+      ],
+      "env": {
+        "BRAVE_API_KEY": "BRAVE_API_KEY"
+      },
       "enabled": false,
-      "usedBy": ["web"],
-      "tool": { "name": "brave_web_search", "arguments": { "query": "{{query}}", "count": "{{limit}}" } }
+      "usedBy": [
+        "web"
+      ],
+      "tool": {
+        "name": "brave_web_search",
+        "arguments": {
+          "query": "{{query}}",
+          "count": "{{limit}}"
+        }
+      }
     },
     {
       "name": "arxiv",
       "description": "Example arXiv server (run through uvx). Verify the package name and tool schema before enabling.",
       "command": "uvx",
-      "args": ["arxiv-mcp-server"],
+      "args": [
+        "arxiv-mcp-server"
+      ],
       "env": {},
       "enabled": false,
-      "usedBy": ["arxiv"],
-      "tool": { "name": "search_papers", "arguments": { "query": "{{query}}", "max_results": "{{limit}}" } }
+      "usedBy": [
+        "arxiv"
+      ],
+      "tool": {
+        "name": "search_papers",
+        "arguments": {
+          "query": "{{query}}",
+          "max_results": "{{limit}}"
+        }
+      }
     },
     {
       "name": "github",
       "description": "Example GitHub server. Verify the package name and tool schema before enabling.",
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-github"],
-      "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "GITHUB_TOKEN" },
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-github"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "GITHUB_TOKEN"
+      },
       "enabled": false,
-      "usedBy": ["github"],
-      "tool": { "name": "search_repositories", "arguments": { "query": "topic:llm created:>{{since}} stars:>50" } }
+      "usedBy": [
+        "github"
+      ],
+      "tool": {
+        "name": "search_repositories",
+        "arguments": {
+          "query": "topic:llm created:>{{since}} stars:>50"
+        }
+      }
     }
   ],
   "connectors": {
-    "web": { "maxUses": 5 },
-    "arxiv": { "categories": ["cs.AI", "cs.LG", "cs.CL"], "candidates": 40, "pick": 5 },
-    "github": { "topics": ["llm", "ai-agents", "generative-ai", "machine-learning"], "dateField": "created", "lookbackDays": 30, "minStars": 50, "limit": 8 },
-    "producthunt": { "topic": "artificial-intelligence", "lookbackDays": 7, "limit": 8 },
-    "x": { "accounts": ["karpathy", "AndrewYNg", "ylecun", "sama", "emollick"], "lookbackDays": 7, "limit": 8 }
+    "web": {
+      "maxUses": 5
+    },
+    "arxiv": {
+      "categories": [
+        "cs.AI",
+        "cs.LG",
+        "cs.CL"
+      ],
+      "candidates": 40,
+      "pick": 5
+    },
+    "github": {
+      "topics": [
+        "llm",
+        "ai-agents",
+        "generative-ai",
+        "machine-learning"
+      ],
+      "dateField": "created",
+      "lookbackDays": 30,
+      "minStars": 50,
+      "limit": 8
+    },
+    "producthunt": {
+      "topic": "artificial-intelligence",
+      "lookbackDays": 7,
+      "limit": 8
+    },
+    "x": {
+      "accounts": [
+        "karpathy",
+        "AndrewYNg",
+        "ylecun",
+        "sama",
+        "emollick",
+        "AnthropicAI",
+        "OpenAI",
+        "GoogleDeepMind",
+        "AIatMeta",
+        "MistralAI",
+        "huggingface"
+      ],
+      "lookbackDays": 7,
+      "limit": 8
+    }
   }
 }

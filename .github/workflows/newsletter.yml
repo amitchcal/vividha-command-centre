@@ -29,6 +29,9 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # Optional sources: each is skipped quietly when its secret is not set.
+      X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+      PRODUCTHUNT_TOKEN: ${{ secrets.PRODUCTHUNT_TOKEN }}
       CC_BRAND_ID: ${{ inputs.brand_id || 'vividha' }}
       NEWSLETTER_NAME: AI brief this week
       NEWSLETTER_LOGO_URL: https://vividha-command-centre.vercel.app/brand-vividha-logo.png
