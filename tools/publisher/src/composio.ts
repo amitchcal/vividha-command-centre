@@ -53,7 +53,9 @@ export class Composio {
 
   /** Raw platform request with Composio's stored token. */
   async proxy(accountId: string, req: ProxyReq): Promise<ProxyRes> {
-    const j = await this.post(`/tools/execute/proxy`, { ...(await this.who(accountId)), ...req });
+    // Composio v3.1 names the parameter location `type` (was `in`); map it here for every channel.
+    const parameters = req.parameters?.map(({ name, in: type, value }) => ({ name, type, value }));
+    const j = await this.post(`/tools/execute/proxy`, { ...(await this.who(accountId)), ...req, ...(parameters ? { parameters } : {}) });
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(j.headers ?? {})) headers[k.toLowerCase()] = String(v);
     const res = { status: Number(j.status ?? 0), data: j.data, headers };
