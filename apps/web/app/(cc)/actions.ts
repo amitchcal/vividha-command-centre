@@ -336,17 +336,28 @@ export async function decideWeek(f: FormData) {
   if (!UUID.test(id) || !["approved", "rejected"].includes(decision)) return back("/week", "Bad request", "err");
   const path = `/week/${id}`;
   if (!(await mayApprove("AG-02"))) return back(path, "Only the Marketing head or the CEO can decide this", "err");
-  const reason = s(f, "reason").slice(0, 1000) || (decision === "rejected" ? "Week rejected from the week plan" : null);
-  const { data: items } = await db().from("content_items").select("id").eq("week_plan_id", id).eq("brand_id", brand).eq("status", "needs_approval");
+  // CEO, 20 Dec: decide the whole week, one day, or one item; the week stays in Pending until every item is decided.
+  const day = Number(s(f, "day") || 0);
+  const itemId = s(f, "item");
+  const scope = UUID.test(itemId) ? "item" : day >= 1 && day <= 7 ? `day ${day}` : "week";
+  const reason = s(f, "reason").slice(0, 1000) || (decision === "rejected" ? `Rejected from the week plan (${scope})` : null);
+  let q = db().from("content_items").select("id").eq("week_plan_id", id).eq("brand_id", brand).eq("status", "needs_approval");
+  if (scope === "item") q = q.eq("id", itemId); else if (scope !== "week") q = q.eq("plan_day", day);
+  const { data: items } = await q;
   let done = 0;
   for (const it of items ?? []) {
     const { data } = await db().rpc("decide_item", { p_item: it.id, p_decision: decision, p_via: "web", p_reason: reason });
     if (data) done++;
   }
-  await db().from("week_plans").update({ status: decision, updated_at: new Date().toISOString() }).eq("id", id).eq("brand_id", brand);
-  await audit(brand, `week_${decision}`, "week_plan", id, { items: done, reason });
+  const { data: rest } = await db().from("content_items").select("status").eq("week_plan_id", id).eq("brand_id", brand);
+  const left = (rest ?? []).filter((r) => r.status === "needs_approval").length;
+  const anyApproved = (rest ?? []).some((r) => ["approved", "scheduled", "publishing", "published"].includes(r.status));
+  const planStatus = left ? "needs_approval" : anyApproved ? "approved" : "rejected";
+  await db().from("week_plans").update({ status: planStatus, updated_at: new Date().toISOString() }).eq("id", id).eq("brand_id", brand);
+  await audit(brand, `week_${decision}`, "week_plan", id, { items: done, scope, reason, left });
   revalidatePath("/", "layout");
-  back(path, decision === "approved" ? `Week approved: ${done} items ready to publish` : `Week rejected: ${done} items`);
+  const what = decision === "approved" ? `Approved ${done} item(s) (${scope})` : `Rejected ${done} item(s) (${scope})`;
+  back(path, left ? `${what}. ${left} still waiting for your approval.` : `${what}. Every item of this week is decided.`);
 }
 
 // Posting pack (US-29, W10): week 1 is posted by hand; this records the live link so History and reports see it.

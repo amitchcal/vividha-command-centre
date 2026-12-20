@@ -69,6 +69,10 @@ export default async function WeekPage({ params, searchParams }: { params: Promi
           <section className="card" key={day}>
             <div className="row between"><h2>Day {day} · {fmtDay(plan.start_date, day)}</h2><span className="small muted">{m.topic}</span></div>
             {m.angle && <p className="small">{m.angle}</p>}
+            {list.some((i) => i.status === "needs_approval") && (
+              <form action={decideWeek} className="act-btns"><input type="hidden" name="id" value={id} /><input type="hidden" name="day" value={day} />
+                <button className="btn small-btn primary" name="decision" value="approved">Approve this day ({list.filter((i) => i.status === "needs_approval").length})</button></form>
+            )}
             {yt && <DayVideo plan={id} day={day} current={(list.find((i) => i.media_refs?.[0]?.url)?.media_refs?.[0]?.url) ?? null} />}
             {yt && (
               <details open={day === days[0]}>
@@ -106,7 +110,14 @@ export default async function WeekPage({ params, searchParams }: { params: Promi
                             <input name="url" placeholder="https:// link to the post" maxLength={500} />
                             <button className="btn small-btn">Mark as posted</button>
                           </form>
-                        ) : <span className="muted">Approve first</span>}
+                        ) : it.status === "needs_approval" ? (
+                          <div className="act-btns">
+                            <form action={decideWeek}><input type="hidden" name="id" value={id} /><input type="hidden" name="item" value={it.id} />
+                              <button className="btn small-btn primary" name="decision" value="approved">Approve</button></form>
+                            <form action={decideWeek}><input type="hidden" name="id" value={id} /><input type="hidden" name="item" value={it.id} />
+                              <button className="btn small-btn" name="decision" value="rejected">Reject</button></form>
+                          </div>
+                        ) : <span className="muted">–</span>}
                     </td>
                   </tr>
                 ))}
