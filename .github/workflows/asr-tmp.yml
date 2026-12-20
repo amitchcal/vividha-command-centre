@@ -1,9 +1,9 @@
-# Temporary: upload article images to Supabase storage (deleted after use)
+# Temporary: upload carousel slides to Supabase storage (branch deleted after use)
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
-    paths: ["tmp-asr/art/*.png"]
+    paths: ["tmp-asr/car/*.png"]
 jobs:
   upload:
     runs-on: ubuntu-latest
@@ -14,10 +14,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SK: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          for f in tmp-asr/art/*.png; do
-            n=$(basename "$f"); case "$n" in art-p*) b=accelpro;; *) b=consulting;; esac
-            P="$b/articles/2026-12-$n"
+          for f in tmp-asr/car/*.png; do
+            P="vividha/carousels/2026-w52-ai-bill/$(basename $f)"
             code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SUPABASE_URL/storage/v1/object/media/$P" \
-              -H "apikey: $SK" -H "authorization: Bearer $SK" -H "content-type: image/png" -H "x-upsert: true" --data-binary @"$f")
-            echo "UP $code media/$P"
+              -H "apikey: $SK" -H "authorization: Bearer $SK" -H "content-type: image/png" -H "x-upsert: true" --data-binary @$f)
+            echo "$P HTTP $code"; test "$code" = "200"
           done
