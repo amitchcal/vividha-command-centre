@@ -1,0 +1,52 @@
+# Makes each week-plan day's Short with AITuber from our own script and puts it in the CEO's approval queue.
+# Never publishes. Run by hand now; later it runs straight after the Saturday week plan.
+name: Make week videos (AITuber)
+on:
+  workflow_dispatch:
+    inputs:
+      week_plan_id:
+        description: "Week plan ID (from the week page address)"
+        required: true
+      days:
+        description: "Days to make, e.g. 1-7 or 2,3"
+        default: "1-7"
+      dry_run:
+        description: "true = only print the scripts, spend no credits"
+        type: choice
+        options: ["false", "true"]
+        default: "false"
+      replace:
+        description: "true = remake days that already have a video"
+        type: choice
+        options: ["false", "true"]
+        default: "false"
+permissions:
+  contents: read
+concurrency:
+  group: make-videos
+  cancel-in-progress: false
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: tools/videomaker
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      AITUBER_API_KEY: ${{ secrets.AITUBER_API_KEY }}
+      AITUBER_VOICE_ID: ${{ vars.AITUBER_VOICE_ID }}
+      CC_BRAND_ID: vividha
+      WEEK_PLAN_ID: ${{ inputs.week_plan_id }}
+      DAYS: ${{ inputs.days }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      REPLACE: ${{ inputs.replace }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm test
+      - run: npm run make
