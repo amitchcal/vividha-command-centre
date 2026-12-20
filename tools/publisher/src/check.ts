@@ -23,7 +23,7 @@ for (const a of list.items ?? []) {
     try {
       const r = await composio.proxy(a.id, { endpoint: "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", method: "GET" });
       who = (r.data?.items ?? []).map((c: any) => `${c.snippet?.title} (${c.id}${c.snippet?.customUrl ? ", " + c.snippet.customUrl : ""})`).join("; ") || "no channel on this Google account";
-    } catch (e) { who = `channel lookup failed: ${(e as Error).message.slice(0, 160)}`; }
+    } catch (e) { who = `channel lookup failed: ${(e as Error).message.slice(0, 600)}`; }
   }
   console.log(`  ${a.id}  ${kit}  ${a.status}${who ? "  → " + who : ""}`);
 }

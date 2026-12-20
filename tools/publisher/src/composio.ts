@@ -57,7 +57,7 @@ export class Composio {
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(j.headers ?? {})) headers[k.toLowerCase()] = String(v);
     const res = { status: Number(j.status ?? 0), data: j.data, headers };
-    if (res.status >= 400) throw new Error(`${req.method} ${req.endpoint} → ${res.status}: ${JSON.stringify(res.data).slice(0, 300)}`);
+    if (res.status >= 400) throw new Error(`${req.method} ${req.endpoint} → ${res.status}: ${JSON.stringify(res.data).slice(0, 700)}`);
     return res;
   }
 
