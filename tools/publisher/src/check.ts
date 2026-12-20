@@ -15,7 +15,18 @@ const accounts = await fetch("https://backend.composio.dev/api/v3.1/connected_ac
 if (!accounts.ok) { console.error(`Composio key rejected: HTTP ${accounts.status}`); process.exit(1); }
 const list: any = await accounts.json();
 console.log("Composio connections:");
-for (const a of list.items ?? []) console.log(`  ${a.id}  ${a.toolkit?.slug ?? a.appName ?? "?"}  ${a.status}`);
+for (const a of list.items ?? []) {
+  const kit = a.toolkit?.slug ?? a.appName ?? "?";
+  let who = "";
+  // Read-only: show which YouTube channel this connection really posts to.
+  if (String(kit).toLowerCase() === "youtube" && a.status === "ACTIVE") {
+    try {
+      const r = await composio.proxy(a.id, { endpoint: "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", method: "GET" });
+      who = (r.data?.items ?? []).map((c: any) => `${c.snippet?.title} (${c.id}${c.snippet?.customUrl ? ", " + c.snippet.customUrl : ""})`).join("; ") || "no channel on this Google account";
+    } catch (e) { who = `channel lookup failed: ${(e as Error).message.slice(0, 160)}`; }
+  }
+  console.log(`  ${a.id}  ${kit}  ${a.status}${who ? "  → " + who : ""}`);
+}
 
 const channels: any[] = await db.get(`channels?brand_id=eq.${env.brand}&select=platform,status,auto_publish,account_ref,composio_account_id`);
 console.log(`\nChannels for ${env.brand}:`);
