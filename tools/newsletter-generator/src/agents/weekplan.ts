@@ -10,7 +10,7 @@ import type { Topic } from "./topics";
 
 export const LINKEDIN_DAYS = [1, 3, 5];
 /** Posting time for every day (W1: 7 to 9 PM IST for an Indian audience; revisit with own analytics after 4 to 6 weeks). */
-export const POST_TIME_IST = "19:30:00";
+export const POST_TIME_IST = "13:45:00"; // CEO 20 Dec: just after the YouTube daily quota reset (~13:30 IST)
 
 // W2 section 1: hook patterns, each at most twice in 7 videos. Suggested per day so the week rotates.
 export const HOOKS = {

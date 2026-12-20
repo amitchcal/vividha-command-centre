@@ -4,7 +4,7 @@
 name: Automatic posting
 on:
   schedule:
-    - cron: "2 4-16 * * *"    # hourly 09:32-21:32 IST: approved posts go out within an hour of approval or of their 7:30 PM slot (CEO, 20 Dec)
+    - cron: "17 4-16 * * *"   # hourly 09:47-21:47 IST; the 13:47 run posts the 1:45 PM slot, just after the YouTube quota reset (CEO, 20 Dec)
   workflow_dispatch:
     inputs:
       mode:
