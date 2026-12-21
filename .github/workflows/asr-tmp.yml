@@ -1,22 +1,36 @@
-# Temporary: upload carousel slides to Supabase storage (branch deleted after use)
+# Temporary: depth maps for still scenes (MiDaS), saved back to this branch (deleted after use)
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
-    paths: ["tmp-asr/car/*.png"]
+    paths: ["tmp-asr/depth-in/*.jpg", ".github/workflows/asr-tmp.yml"]
+permissions:
+  contents: write
 jobs:
-  upload:
+  depth:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SK: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install -q timm==0.6.13 opencv-python-headless
+      - name: Depth maps
         run: |
-          for f in tmp-asr/car/*.png; do
-            P="vividha/carousels/2026-w52-ai-bill/$(basename $f)"
-            code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SUPABASE_URL/storage/v1/object/media/$P" \
-              -H "apikey: $SK" -H "authorization: Bearer $SK" -H "content-type: image/png" -H "x-upsert: true" --data-binary @$f)
-            echo "$P HTTP $code"; test "$code" = "200"
-          done
+          python - <<'PY'
+          import glob, os, cv2, torch, numpy as np
+          m = torch.hub.load("intel-isl/MiDaS", "DPT_Hybrid", trust_repo=True).eval()
+          tf = torch.hub.load("intel-isl/MiDaS", "transforms", trust_repo=True).dpt_transform
+          os.makedirs("tmp-asr/depth-out", exist_ok=True)
+          for p in sorted(glob.glob("tmp-asr/depth-in/*.jpg")):
+              img = cv2.cvtColor(cv2.imread(p), cv2.COLOR_BGR2RGB)
+              with torch.no_grad():
+                  d = m(tf(img)); d = torch.nn.functional.interpolate(d.unsqueeze(1), size=img.shape[:2], mode="bicubic", align_corners=False).squeeze().numpy()
+              d = (d - d.min()) / (d.max() - d.min() + 1e-6)          # 1 = near
+              cv2.imwrite(p.replace("depth-in", "depth-out").replace(".jpg", ".png"), (d * 65535).astype(np.uint16))
+              print("ok", p)
+          PY
+      - name: Save results to branch
+        run: |
+          git config user.name "asr-bot"; git config user.email "asr-bot@users.noreply.github.com"
+          git add tmp-asr/depth-out; git commit -m "tmp: depth [skip ci]"; git push
