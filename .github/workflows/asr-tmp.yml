@@ -14,18 +14,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install -q timm==0.6.13 opencv-python-headless
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q transformers pillow opencv-python-headless
       - name: Depth maps
         run: |
           python - <<'PY'
-          import glob, os, cv2, torch, numpy as np
-          m = torch.hub.load("intel-isl/MiDaS", "DPT_Hybrid", trust_repo=True).eval()
-          tf = torch.hub.load("intel-isl/MiDaS", "transforms", trust_repo=True).dpt_transform
+          import glob, os, cv2, numpy as np
+          from PIL import Image
+          from transformers import pipeline
+          pipe = pipeline("depth-estimation", model="depth-anything/Depth-Anything-V2-Base-hf")
           os.makedirs("tmp-asr/depth-out", exist_ok=True)
           for p in sorted(glob.glob("tmp-asr/depth-in/*.jpg")):
-              img = cv2.cvtColor(cv2.imread(p), cv2.COLOR_BGR2RGB)
-              with torch.no_grad():
-                  d = m(tf(img)); d = torch.nn.functional.interpolate(d.unsqueeze(1), size=img.shape[:2], mode="bicubic", align_corners=False).squeeze().numpy()
+              img = Image.open(p).convert("RGB")
+              d = np.array(pipe(img)["predicted_depth"].squeeze().numpy(), np.float32)
+              d = cv2.resize(d, img.size, interpolation=cv2.INTER_CUBIC)
               d = (d - d.min()) / (d.max() - d.min() + 1e-6)          # 1 = near
               cv2.imwrite(p.replace("depth-in", "depth-out").replace(".jpg", ".png"), (d * 65535).astype(np.uint16))
               print("ok", p)
