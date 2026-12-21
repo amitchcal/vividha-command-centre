@@ -1,4 +1,4 @@
-# Temporary: verify Instagram connection (deleted after use)
+# Temporary: verify LinkedIn connection (deleted after use)
 name: asr-tmp
 on:
   push:
@@ -25,7 +25,10 @@ jobs:
           res = call("GET", "/connected_accounts?toolkit_slugs=instagram,linkedin&limit=50")
           for i in res.get("items", []):
               print("ACCT", i.get("id"), i.get("toolkit",{}).get("slug"), i.get("status"))
-              if i.get("status") == "ACTIVE" and i.get("toolkit",{}).get("slug") == "instagram":
+              if i.get("status") == "ACTIVE" and i.get("toolkit",{}).get("slug") == "linkedin":
+                  r = call("POST", "/tools/execute/proxy", {"connected_account_id": i["id"], "user_id": uid, "endpoint": "https://api.linkedin.com/v2/userinfo", "method": "GET"})
+                  print("LI", json.dumps(r.get("data", r))[:400])
+              if False:
                   r = call("POST", "/tools/execute/proxy", {"connected_account_id": i["id"], "user_id": uid, "endpoint": "https://graph.instagram.com/v25.0/me", "method": "GET", "parameters": [{"name": "fields", "type": "query", "value": "user_id,id,username,account_type"}]})
                   print("IG", json.dumps(r.get("data", r))[:600])
           PY
