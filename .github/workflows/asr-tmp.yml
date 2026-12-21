@@ -22,8 +22,14 @@ jobs:
                   with urllib.request.urlopen(r) as x: return json.loads(x.read() or b"{}")
               except urllib.error.HTTPError as e: return {"_error": e.code, "_body": e.read().decode()[:600]}
           uid = "pg-test-0038c62c-53c7-40ec-8d28-91883691a1f9"
-          B3 = "https://backend.composio.dev/api/v3"
-          rq = urllib.request.Request(B3 + "/connected_accounts/link", method="POST", headers=H, data=json.dumps({"auth_config_id": "ac_D1kfjwSiOLk4", "user_id": uid}).encode())
-          with urllib.request.urlopen(rq) as x: ln = json.loads(x.read())
-          print("LINK", ln.get("redirect_url"), ln.get("expires_at"))
+          res = call("GET", "/connected_accounts?toolkit_slugs=facebook&limit=20")
+          new = None
+          for i in res.get("items", []):
+              print("ACCT", i["id"], i.get("status"), i.get("created_at"))
+              if i.get("status") == "ACTIVE" and i["id"] != "ca_0dnq4SviPv-4": new = i["id"]
+          print("NEW", new)
+          if new:
+              r = call("POST", "/tools/execute/proxy", {"connected_account_id": new, "user_id": uid, "endpoint": "/1545419931984852?fields=name,username,instagram_business_account{id,username},connected_instagram_account{id,username}", "method": "GET"})
+              print("FBPAGE", json.dumps(r.get("data", r))[:600])
+              print("DEL", json.dumps(call("DELETE", "/connected_accounts/ca_0dnq4SviPv-4"))[:100])
           PY
