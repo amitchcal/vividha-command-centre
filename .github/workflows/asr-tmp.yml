@@ -1,4 +1,4 @@
-# Temporary: verify LinkedIn connection (deleted after use)
+# Temporary: verify Page-Instagram link connection (deleted after use)
 name: asr-tmp
 on:
   push:
@@ -22,13 +22,6 @@ jobs:
                   with urllib.request.urlopen(r) as x: return json.loads(x.read() or b"{}")
               except urllib.error.HTTPError as e: return {"_error": e.code, "_body": e.read().decode()[:600]}
           uid = "pg-test-0038c62c-53c7-40ec-8d28-91883691a1f9"
-          res = call("GET", "/connected_accounts?toolkit_slugs=instagram,linkedin&limit=50")
-          for i in res.get("items", []):
-              print("ACCT", i.get("id"), i.get("toolkit",{}).get("slug"), i.get("status"))
-              if i.get("status") == "ACTIVE" and i.get("toolkit",{}).get("slug") == "linkedin":
-                  r = call("POST", "/tools/execute/proxy", {"connected_account_id": i["id"], "user_id": uid, "endpoint": "https://api.linkedin.com/v2/userinfo", "method": "GET"})
-                  print("LI", json.dumps(r.get("data", r))[:400])
-              if False:
-                  r = call("POST", "/tools/execute/proxy", {"connected_account_id": i["id"], "user_id": uid, "endpoint": "https://graph.instagram.com/v25.0/me", "method": "GET", "parameters": [{"name": "fields", "type": "query", "value": "user_id,id,username,account_type"}]})
-                  print("IG", json.dumps(r.get("data", r))[:600])
+          r = call("POST", "/tools/execute/proxy", {"connected_account_id": "ca_0dnq4SviPv-4", "user_id": uid, "endpoint": "/1545419931984852?fields=name,username,link,instagram_business_account{id,username},connected_instagram_account{id,username}", "method": "GET"})
+          print("FBPAGE", json.dumps(r.get("data", r))[:600])
           PY
