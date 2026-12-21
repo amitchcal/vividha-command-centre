@@ -1,37 +1,57 @@
-# Temporary: depth maps for still scenes (MiDaS), saved back to this branch (deleted after use)
+# Temporary: transcribe a voice-over and cut out the speaker (deleted after use)
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
-    paths: ["tmp-asr/depth-in/*.jpg", ".github/workflows/asr-tmp.yml"]
+    paths: ["tmp-asr/*.mp4", "tmp-asr/*.wav", ".github/workflows/asr-tmp.yml"]
 permissions:
   contents: write
 jobs:
-  depth:
+  work:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q transformers pillow opencv-python-headless
-      - name: Depth maps
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgles2 libgl1
+      - run: pip install -q faster-whisper mediapipe opencv-python-headless
+      - name: Transcribe with word timings
         run: |
           python - <<'PY'
-          import glob, os, cv2, numpy as np
-          from PIL import Image
-          from transformers import pipeline
-          pipe = pipeline("depth-estimation", model="depth-anything/Depth-Anything-V2-Base-hf")
-          os.makedirs("tmp-asr/depth-out", exist_ok=True)
-          for p in sorted(glob.glob("tmp-asr/depth-in/*.jpg")):
-              img = Image.open(p).convert("RGB")
-              d = np.array(pipe(img)["predicted_depth"].squeeze().numpy(), np.float32)
-              d = cv2.resize(d, img.size, interpolation=cv2.INTER_CUBIC)
-              d = (d - d.min()) / (d.max() - d.min() + 1e-6)          # 1 = near
-              cv2.imwrite(p.replace("depth-in", "depth-out").replace(".jpg", ".png"), (d * 65535).astype(np.uint16))
-              print("ok", p)
+          import json
+          from faster_whisper import WhisperModel
+          m = WhisperModel("small.en", device="cpu", compute_type="int8")
+          segs, _ = m.transcribe("tmp-asr/voice.wav", word_timestamps=True, beam_size=5,
+              initial_prompt="Umm, uh, aah. If you pay for AI by usage, one simulation cut costs. Model routing, prompt caching, batch processing, Gemini.")
+          out = [{"s": w.start, "e": w.end, "w": w.word, "p": w.probability} for s in segs for w in s.words]
+          json.dump(out, open("tmp-asr/words.json", "w"))
+          PY
+      - name: Person mask (MediaPipe selfie segmenter)
+        run: |
+          curl -sSL -o seg.tflite https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
+          python - <<'PY'
+          import cv2, numpy as np, mediapipe as mp
+          from mediapipe.tasks import python as mpt
+          from mediapipe.tasks.python import vision
+          seg = vision.ImageSegmenter.create_from_options(vision.ImageSegmenterOptions(
+              base_options=mpt.BaseOptions(model_asset_path="seg.tflite"),
+              running_mode=vision.RunningMode.VIDEO, output_confidence_masks=True))
+          cap = cv2.VideoCapture("tmp-asr/face600.mp4"); fps = cap.get(5)
+          out = cv2.VideoWriter("tmp-asr/mask.mp4", cv2.VideoWriter_fourcc(*"mp4v"), fps, (600, 600), False)
+          i = 0; prev = None
+          while True:
+              ok, f = cap.read()
+              if not ok: break
+              img = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
+              m = seg.segment_for_video(img, int(i * 1000 / fps)).confidence_masks[0].numpy_view()
+              m = np.clip(m, 0, 1)
+              prev = m if prev is None else 0.6 * m + 0.4 * prev   # temporal smoothing
+              out.write((prev * 255).astype(np.uint8)); i += 1
+          out.release(); print("frames", i)
           PY
       - name: Save results to branch
         run: |
           git config user.name "asr-bot"; git config user.email "asr-bot@users.noreply.github.com"
-          git add tmp-asr/depth-out; git commit -m "tmp: depth [skip ci]"; git push
+          git add tmp-asr/words.json tmp-asr/mask.mp4
+          git commit -m "tmp: results [skip ci]"; git push
