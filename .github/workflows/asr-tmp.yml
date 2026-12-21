@@ -1,4 +1,4 @@
-# Temporary: create Composio auth configs (Facebook, Instagram, LinkedIn) and connection links (deleted after use)
+# Temporary: verify new Composio connections (deleted after use)
 name: asr-tmp
 on:
   push:
@@ -14,26 +14,24 @@ jobs:
         run: |
           python3 - <<'PY'
           import os, json, urllib.request
-          B = "https://backend.composio.dev/api/v3"
           H = {"x-api-key": os.environ["K"], "content-type": "application/json"}
-          def call(m, p, body=None):
-              r = urllib.request.Request(B + p, method=m, headers=H, data=json.dumps(body).encode() if body is not None else None)
+          def call(m, p, body=None, base="https://backend.composio.dev/api/v3.1"):
+              r = urllib.request.Request(base + p, method=m, headers=H, data=json.dumps(body).encode() if body is not None else None)
               try:
                   with urllib.request.urlopen(r) as x: return json.loads(x.read() or b"{}")
-              except urllib.error.HTTPError as e: return {"_error": e.code, "_body": e.read().decode()[:400]}
-          uid = call("GET", "/connected_accounts/ca_2VK5oTbyymo9").get("user_id")
-          print("USER_ID", uid)
-          for slug in ["facebook", "instagram", "linkedin"]:
-              ex = call("GET", f"/auth_configs?toolkit_slug={slug}")
-              items = ex.get("items", []) if isinstance(ex, dict) else []
-              print(slug, "existing:", [(i.get("id"), i.get("name"), i.get("auth_scheme")) for i in items])
-              if items: ac = items[0]
-              else:
-                  ac = call("POST", "/auth_configs", {"toolkit": {"slug": slug}, "auth_config": {"type": "use_composio_managed_auth"}})
-                  ac = ac.get("auth_config", ac); print(slug, "created:", json.dumps(ac)[:300])
-              acid = ac.get("id") or ac.get("auth_config", {}).get("id")
-              det = call("GET", f"/auth_configs/{acid}")
-              print(slug, "scopes:", json.dumps(det.get("credentials", {}).get("scopes") or det.get("scopes") or det.get("expected_input_fields", ""))[:300])
-              ln = call("POST", "/connected_accounts/link", {"auth_config_id": acid, "user_id": uid})
-              print("LINK", slug, ln.get("redirect_url") or json.dumps(ln)[:300])
+              except urllib.error.HTTPError as e: return {"_error": e.code, "_body": e.read().decode()[:600]}
+          uid = "pg-test-0038c62c-53c7-40ec-8d28-91883691a1f9"
+          res = call("GET", "/connected_accounts?toolkit_slugs=facebook,instagram,linkedin&limit=50")
+          for i in res.get("items", []):
+              print("ACCT", i.get("id"), i.get("toolkit",{}).get("slug"), i.get("status"), i.get("auth_config",{}).get("id"), i.get("created_at"))
+          for i in res.get("items", []):
+              slug = i.get("toolkit",{}).get("slug"); cid = i["id"]
+              if i.get("status") != "ACTIVE": continue
+              if slug == "facebook":
+                  for ep in ["/me?fields=id,name", "/me/accounts?fields=id,name,tasks,instagram_business_account{id,username}", "/me/permissions"]:
+                      r = call("POST", "/tools/execute/proxy", {"connected_account_id": cid, "endpoint": ep, "method": "GET"})
+                      print("FB", ep, json.dumps(r)[:900])
+              if slug == "instagram":
+                  r = call("POST", "/tools/execute/proxy", {"connected_account_id": cid, "endpoint": "/me?fields=user_id,username,account_type", "method": "GET"})
+                  print("IG", json.dumps(r)[:600])
           PY
