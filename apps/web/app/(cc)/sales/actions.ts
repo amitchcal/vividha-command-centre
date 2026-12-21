@@ -1,0 +1,197 @@
+"use server";
+// Sales writes (phase 1). Each action re-checks sign-in and role, and writes an audit row. Nothing here contacts anyone.
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { isSignedIn } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { canApproveDivision, currentUser } from "@/lib/session";
+import { isStage, normEmail, normPhone, readCsvLeads, STAGE_LABEL, suppressionValue, todayIst, webUrl } from "@/lib/salesRules";
+import { executeRun, leadBook, listSegments, startRun } from "@/lib/salesStore";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const s = (f: FormData, k: string, n = 500) => String(f.get(k) ?? "").trim().slice(0, n);
+const back = (path: string, msg: string, kind: "ok" | "err" = "ok"): never =>
+  redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}`);
+
+async function guard() {
+  if (!(await isSignedIn())) redirect("/login");
+  if (!canApproveDivision(await currentUser(), "sales")) redirect("/");
+}
+async function audit(brand: string | null, action: string, entity: string, entityId: string | null, details: Record<string, unknown> = {}) {
+  await db().from("audit_log").insert({ brand_id: brand, actor: "ceo", action, entity, entity_id: entityId, details });
+}
+
+export async function saveSegment(f: FormData) {
+  await guard();
+  const row = {
+    brand_id: s(f, "brand_id"), offer: s(f, "offer", 120), sector: s(f, "sector", 120), city: s(f, "city", 80),
+    country: s(f, "country", 60) || "India", ideal: s(f, "ideal", 600),
+  };
+  if (!row.brand_id || !row.offer || !row.sector || !row.city) return back("/sales/finder", "Give the unit, offer, sector and city", "err");
+  const id = s(f, "id");
+  const q = UUID.test(id)
+    ? db().from("sales_segments").update(row).eq("id", id).select("id").maybeSingle()
+    : db().from("sales_segments").insert(row).select("id").maybeSingle();
+  const { data, error } = await q;
+  if (error || !data) return back("/sales/finder", error?.code === "23505" ? "That offer, sector and city already exists" : error?.message ?? "Not saved", "err");
+  await audit(row.brand_id, UUID.test(id) ? "sales_segment_edit" : "sales_segment_add", "sales_segment", data.id, { sector: row.sector, city: row.city });
+  back("/sales/finder", "Saved");
+}
+
+export async function setSegmentStatus(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  const status = s(f, "status") === "paused" ? "paused" : "active";
+  if (!UUID.test(id)) return back("/sales/finder", "Bad request", "err");
+  const { error } = await db().from("sales_segments").update({ status }).eq("id", id);
+  if (error) return back("/sales/finder", error.message, "err");
+  await audit(null, "sales_segment_status", "sales_segment", id, { status });
+  back("/sales/finder", status === "paused" ? "Paused" : "Resumed");
+}
+
+// Starts AG-17 and returns at once; the search carries on in the background and the page shows its progress.
+export async function findProspects(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  const seg = UUID.test(id) ? (await listSegments()).find((x) => x.id === id) : undefined;
+  if (!seg) return back("/sales/finder", "Sector and city not found", "err");
+  if (seg.status !== "active") return back("/sales/finder", "Resume this sector and city first", "err");
+  const { data: agent } = await db().from("agents").select("enabled").eq("id", "AG-17").maybeSingle();
+  if (!agent?.enabled) return back("/sales/finder", "AG-17 Prospect Finder is switched off (Agents page)", "err");
+  const r = await startRun(seg.id, Number(s(f, "count")) || 10);
+  if ("error" in r) return back("/sales/finder", r.error, "err");
+  await audit(seg.brand_id, "sales_find", "sales_segment", seg.id, { run: r.runId });
+  after(() => executeRun(r.runId));
+  back("/sales/finder", "Search started. It takes 1 to 4 minutes; reload this page to see the result.");
+}
+
+export async function importCsv(f: FormData) {
+  await guard();
+  const segId = s(f, "segment_id");
+  const seg = UUID.test(segId) ? (await listSegments()).find((x) => x.id === segId) : undefined;
+  if (!seg) return back("/sales/import", "Choose the offer, sector and city these rows belong to", "err");
+  const file = f.get("file");
+  if (!(file instanceof File) || !file.size) return back("/sales/import", "Choose a CSV file", "err");
+  if (file.size > 800_000) return back("/sales/import", "The file is over 800 KB. Split it and import in parts.", "err");
+  const { rows, problems } = readCsvLeads(await file.text());
+  if (!rows.length) return back("/sales/import", problems.slice(0, 5).join(" · ") || "No rows found", "err");
+  if (rows.length > 500) return back("/sales/import", "Import at most 500 rows at a time", "err");
+
+  const book = await leadBook();
+  let added = 0;
+  const dup: string[] = [], out: string[] = [];
+  for (const r of rows) {
+    const link = /^https?:\/\//i.test(r.source) ? webUrl(r.source) : null;
+    const res = await book.add({
+      brand_id: seg.brand_id, offer: seg.offer, segment_id: seg.id, company: r.company.slice(0, 120),
+      sector: r.sector || seg.sector, city: r.city || seg.city, website: webUrl(r.website),
+      source_url: link, source_note: r.source.slice(0, 500), captured_on: r.date, added_by: "csv",
+      contact: { name: r.name.slice(0, 80), role: r.role.slice(0, 80), email: normEmail(r.email), phone: normPhone(r.phone), verified: false },
+    });
+    if (res === "added") added++; else (res === "duplicate" ? dup : out).push(`${r.company} (row ${r.line})`);
+  }
+  await audit(seg.brand_id, "sales_import", "sales_segment", seg.id, { rows: rows.length, added, duplicates: dup.length, suppressed: out.length, skipped: problems.length });
+  const list = (label: string, x: string[]) => (x.length ? ` ${x.length} ${label}: ${x.slice(0, 10).join(", ")}${x.length > 10 ? "…" : ""}.` : "");
+  back("/sales/import", `Added ${added}.${list("duplicate(s)", dup)}${list("on the do-not-contact list", out)}${list("row(s) skipped", problems)}`);
+}
+
+export async function saveOpportunity(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/sales", "Bad request", "err");
+  const { data: o } = await db().from("sales_opportunities").select("account_id,brand_id,stage").eq("id", id).maybeSingle();
+  if (!o) return back("/sales", "Not found", "err");
+  const path = `/sales/${o.account_id}`;
+  const stage = s(f, "stage");
+  if (!isStage(stage)) return back(path, "Pick a stage", "err");
+  const lost = s(f, "lost_reason", 300);
+  if (stage === "lost" && !lost) return back(path, "Give the reason it was lost", "err");
+  const value = s(f, "value_inr").replace(/[,\s₹]/g, "");
+  if (value && !/^\d{1,10}(\.\d{1,2})?$/.test(value)) return back(path, "Value must be a number in rupees", "err");
+  const on = s(f, "next_action_on");
+  const { error } = await db().from("sales_opportunities").update({
+    stage, lost_reason: lost || null, value_inr: value ? Number(value) : null,
+    next_action: s(f, "next_action", 200) || null, next_action_on: /^\d{4}-\d{2}-\d{2}$/.test(on) ? on : null,
+  }).eq("id", id);
+  if (error) return back(path, error.message, "err");
+  if (stage !== o.stage) await db().from("sales_activities").insert({ account_id: o.account_id, kind: "stage", note: `${STAGE_LABEL[o.stage as keyof typeof STAGE_LABEL]} → ${STAGE_LABEL[stage]}${stage === "lost" ? `: ${lost}` : ""}` });
+  await audit(o.brand_id, "sales_opportunity", "sales_opportunity", id, { stage });
+  back(path, "Saved");
+}
+
+export async function qualify(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/sales", "Bad request", "err");
+  const { data: o, error } = await db().from("sales_opportunities").update({ stage: "qualified" }).eq("id", id).eq("stage", "found").select("account_id,brand_id").maybeSingle();
+  if (error || !o) return back("/sales", error?.message ?? "Already moved", "err");
+  await db().from("sales_activities").insert({ account_id: o.account_id, kind: "stage", note: "Found → Qualified" });
+  await audit(o.brand_id, "sales_opportunity", "sales_opportunity", id, { stage: "qualified" });
+  revalidatePath("/sales");
+}
+
+export async function addNote(f: FormData) {
+  await guard();
+  const id = s(f, "account_id");
+  const note = s(f, "note", 2000);
+  if (!UUID.test(id) || !note) return back(UUID.test(id) ? `/sales/${id}` : "/sales", "Write a note first", "err");
+  const { error } = await db().from("sales_activities").insert({ account_id: id, kind: "note", note });
+  back(`/sales/${id}`, error?.message ?? "Note added", error ? "err" : "ok");
+}
+
+export async function addContact(f: FormData) {
+  await guard();
+  const id = s(f, "account_id");
+  if (!UUID.test(id)) return back("/sales", "Bad request", "err");
+  const email = normEmail(s(f, "email")), phone = normPhone(s(f, "phone"));
+  const basis = s(f, "basis", 300);
+  if (!email && !phone) return back(`/sales/${id}`, "Give a valid email or phone", "err");
+  if (!basis) return back(`/sales/${id}`, "Say where this contact came from", "err");
+  const { error } = await db().from("sales_contacts").insert({ account_id: id, name: s(f, "name", 80), role: s(f, "role", 80), email, phone, basis });
+  if (!error) await audit(null, "sales_contact_add", "sales_account", id, {});
+  back(`/sales/${id}`, error?.message ?? "Contact added", error ? "err" : "ok");
+}
+
+export async function addSuppression(f: FormData) {
+  await guard();
+  const kind = s(f, "kind");
+  const value = suppressionValue(kind, s(f, "value", 200));
+  if (!value) return back("/sales/optout", "That is not a usable email, phone, company domain or company name", "err");
+  const { error } = await db().from("sales_suppressions").upsert({ kind, value, reason: s(f, "reason", 300) }, { onConflict: "kind,value", ignoreDuplicates: true });
+  if (error) return back("/sales/optout", error.message, "err");
+  await audit(null, "sales_optout_add", "sales_suppression", null, { kind });
+  back("/sales/optout", "Added. They will not be found, imported or (later) written to.");
+}
+
+export async function removeSuppression(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/sales/optout", "Bad request", "err");
+  const { error } = await db().from("sales_suppressions").delete().eq("id", id);
+  if (error) return back("/sales/optout", error.message, "err");
+  await audit(null, "sales_optout_remove", "sales_suppression", id, {});
+  back("/sales/optout", "Removed from the list");
+}
+
+// One click on a business: block its name, website, emails and phones, and park it.
+export async function doNotContact(f: FormData) {
+  await guard();
+  const id = s(f, "account_id");
+  if (!UUID.test(id)) return back("/sales", "Bad request", "err");
+  const [{ data: a }, { data: contacts }] = await Promise.all([
+    db().from("sales_accounts").select("company,domain,brand_id").eq("id", id).maybeSingle(),
+    db().from("sales_contacts").select("email,phone").eq("account_id", id),
+  ]);
+  if (!a) return back("/sales", "Not found", "err");
+  const reason = s(f, "reason", 300) || `Asked not to be contacted (${todayIst()})`;
+  const entries = [["company", a.company], ["domain", a.domain], ...(contacts ?? []).flatMap((c) => [["email", c.email], ["phone", c.phone]])]
+    .filter(([, v]) => v).map(([kind, v]) => ({ kind: kind as string, value: suppressionValue(kind as string, v as string), reason }))
+    .filter((e) => e.value);
+  const { error } = await db().from("sales_suppressions").upsert(entries, { onConflict: "kind,value", ignoreDuplicates: true });
+  if (error) return back(`/sales/${id}`, error.message, "err");
+  await db().from("sales_opportunities").update({ stage: "parked", next_action: null, next_action_on: null }).eq("account_id", id).not("stage", "in", "(won,lost)");
+  await db().from("sales_activities").insert({ account_id: id, kind: "optout", note: reason });
+  await audit(a.brand_id, "sales_optout_add", "sales_account", id, {});
+  back(`/sales/${id}`, "Marked do not contact");
+}

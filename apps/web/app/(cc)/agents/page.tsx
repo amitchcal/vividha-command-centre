@@ -8,7 +8,7 @@ import { runAgent, toggleAgent } from "../actions";
 import { Flash, Title, ist } from "../ui";
 
 // Built: publishers with their own workflow, and every writer served by the Agent Runner (wf_agent_runner).
-const BUILT = new Set(["AG-05", "AG-06"]);
+const BUILT = new Set(["AG-05", "AG-06", "AG-17"]);
 const built = (a: { id: string; webhook_path: string }) => BUILT.has(a.id) || a.webhook_path === "ag-run";
 
 export default async function AgentsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; agent?: string }> }) {
@@ -57,7 +57,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                   <td><strong>{a.id}</strong><div>{a.name}</div></td>
                   <td className="muted small">{a.does}
                     <details className="more"><summary>Details</summary>
-                      <code>{a.workflow}</code> · {cfg.n8nBaseUrl ? `/webhook/${a.webhook_path}` : "workflows not connected"} · {built(a) ? "built" : "planned"}
+                      <code>{a.workflow}</code> · {a.workflow === "command-centre" ? <a href="/sales/finder">runs here</a> : cfg.n8nBaseUrl ? `/webhook/${a.webhook_path}` : "workflows not connected"} · {built(a) ? "built" : "planned"}
                     </details>
                   </td>
                   <td className="small">{r ? <><span className={`dot s-${r.status === "success" ? "ok" : r.status === "error" ? "down" : "warn"}`} />{ist(r.started_at)}{r.error && <div className="err small">{r.error.slice(0, 80)}</div>}</> : <span className="muted">–</span>}</td>

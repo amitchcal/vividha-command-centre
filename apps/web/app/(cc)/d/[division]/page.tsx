@@ -9,6 +9,7 @@ import { StatusPill, Title, ist } from "../../ui";
 // Shortcuts into existing pages for divisions that already have them.
 const SHORTCUTS: Record<string, [string, string][]> = {
   marketing: [["/content", "Content"], ["/content/new", "New post"], ["/media", "Media"], ["/channels", "Channels"]],
+  sales: [["/sales", "Pipeline"], ["/sales/finder", "Find prospects"], ["/sales/import", "Import CSV"], ["/sales/optout", "Do not contact"]],
 };
 
 export default async function DivisionPage({ params }: { params: Promise<{ division: string }> }) {

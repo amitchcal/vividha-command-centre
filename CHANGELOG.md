@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 · 21 Dec 2026 (branch sales/phase-1)
+- **Sales, phase 1: Lead generation.** New pages under `/sales`: pipeline board (S-02), Find prospects with sector and city settings (S-10, S-12), CSV import (S-01), Do not contact (S-03).
+- **AG-17 Prospect Finder** runs inside the Command Centre on Claude web search (no n8n change). **AG-09 score** is rule based (0 to 100) with the reasons shown.
+- **Database:** migration `20261221000029_sales_lead_generation` adds `sales_` tables and the AG-17 row. No marketing table changed.
+
 ## 0.8.1 · 13 Dec 2026
 - **Competitor brief is monthly:** the schedule still fires on Wednesdays at 08:20 IST, but only the first Wednesday of the month runs; manual runs always go. Re-import `wf_feed_competitors`.
 - **Support inbox for the core unit:** `info@vividhaenterprise.com` read with the new n8n login **Vividha · Inbox**. Re-import `wf_feed_support_inbox`.
