@@ -1,21 +1,39 @@
-# Temporary: upload a finished Short to Supabase storage (deleted after use)
+# Temporary: create Composio auth configs (Facebook, Instagram, LinkedIn) and connection links (deleted after use)
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
-    paths: ["tmp-asr/final-*.mp4"]
+    paths: [".github/workflows/asr-tmp.yml"]
 jobs:
-  upload:
+  composio:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
       - env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SK: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          K: ${{ secrets.COMPOSIO_API_KEY }}
         run: |
-          P="vividha/studio/0ea6e42b-d2-$(date +%s).mp4"
-          code=$(curl -s -o resp.txt -w "%{http_code}" -X POST "$SUPABASE_URL/storage/v1/object/media/$P" \
-            -H "apikey: $SK" -H "authorization: Bearer $SK" -H "content-type: video/mp4" -H "x-upsert: true" \
-            --data-binary @tmp-asr/final-d2.mp4)
-          echo "HTTP $code"; echo "PUBLIC_PATH=media/$P"; test "$code" = "200"
+          python3 - <<'PY'
+          import os, json, urllib.request
+          B = "https://backend.composio.dev/api/v3"
+          H = {"x-api-key": os.environ["K"], "content-type": "application/json"}
+          def call(m, p, body=None):
+              r = urllib.request.Request(B + p, method=m, headers=H, data=json.dumps(body).encode() if body is not None else None)
+              try:
+                  with urllib.request.urlopen(r) as x: return json.loads(x.read() or b"{}")
+              except urllib.error.HTTPError as e: return {"_error": e.code, "_body": e.read().decode()[:400]}
+          uid = call("GET", "/connected_accounts/ca_2VK5oTbyymo9").get("user_id")
+          print("USER_ID", uid)
+          for slug in ["facebook", "instagram", "linkedin"]:
+              ex = call("GET", f"/auth_configs?toolkit_slug={slug}")
+              items = ex.get("items", []) if isinstance(ex, dict) else []
+              print(slug, "existing:", [(i.get("id"), i.get("name"), i.get("auth_scheme")) for i in items])
+              if items: ac = items[0]
+              else:
+                  ac = call("POST", "/auth_configs", {"toolkit": {"slug": slug}, "auth_config": {"type": "use_composio_managed_auth"}})
+                  ac = ac.get("auth_config", ac); print(slug, "created:", json.dumps(ac)[:300])
+              acid = ac.get("id") or ac.get("auth_config", {}).get("id")
+              det = call("GET", f"/auth_configs/{acid}")
+              print(slug, "scopes:", json.dumps(det.get("credentials", {}).get("scopes") or det.get("scopes") or det.get("expected_input_fields", ""))[:300])
+              ln = call("POST", "/connected_accounts/link", {"auth_config_id": acid, "user_id": uid})
+              print("LINK", slug, ln.get("redirect_url") or json.dumps(ln)[:300])
+          PY
