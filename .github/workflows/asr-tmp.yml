@@ -29,9 +29,9 @@ jobs:
               if i.get("status") != "ACTIVE": continue
               if slug == "facebook":
                   for ep in ["/me?fields=id,name", "/me/accounts?fields=id,name,tasks,instagram_business_account{id,username}", "/me/permissions"]:
-                      r = call("POST", "/tools/execute/proxy", {"connected_account_id": cid, "endpoint": ep, "method": "GET"})
+                      r = call("POST", "/tools/execute/proxy", {"connected_account_id": cid, "user_id": uid, "endpoint": ep, "method": "GET"})
                       print("FB", ep, json.dumps(r)[:900])
               if slug == "instagram":
-                  r = call("POST", "/tools/execute/proxy", {"connected_account_id": cid, "endpoint": "/me?fields=user_id,username,account_type", "method": "GET"})
+                  r = call("POST", "/tools/execute/proxy", {"connected_account_id": cid, "user_id": uid, "endpoint": "/me?fields=user_id,username,account_type", "method": "GET"})
                   print("IG", json.dumps(r)[:600])
           PY
