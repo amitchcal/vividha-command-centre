@@ -30,6 +30,7 @@ export default function Nav({ divisions, modules, pending, reports }: { division
       {divisions.map((d) => (
         <div key={d.id} className="nav-div">
           {link(`/d/${d.id}`, <>{d.name}{d.status !== "live" && <span className={`tag t-${d.status}`}>{d.status === "starting" ? "starting" : "planned"}</span>}</>)}
+          {d.id === "sales" && link("/sales", "Lead pipeline", "sub")}
           {modules.filter((m) => m.division_id === d.id).map((m) => mod(m, "sub"))}
         </div>
       ))}

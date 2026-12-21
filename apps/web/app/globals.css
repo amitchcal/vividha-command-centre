@@ -222,3 +222,10 @@ details > summary { cursor: pointer; margin: 6px 0; }
 
 /* Day video preview on the week page (CEO, 20 Dec) */
 .day-video-player { display: block; width: 220px; max-width: 100%; aspect-ratio: 9 / 16; background: #000; border-radius: 8px; margin: 8px 0; }
+
+/* Sales pipeline board */
+.board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; align-items: flex-start; }
+.board-col { flex: 0 0 230px; display: flex; flex-direction: column; gap: 8px; max-height: 72vh; overflow-y: auto; }
+.board-col h3 { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; margin: 0; }
+.lead { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; justify-items: start; }
+.lead.late { border-color: var(--work); }

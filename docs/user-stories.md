@@ -75,3 +75,13 @@ As the CEO, I want a newsletter researched from the week's AI developments and s
 - **AC1** Weekly (Monday 07:17 IST) or on demand, the generator researches, drafts and designs the issue and puts it in Pending actions as AG-08.
 - **AC2** Nothing is sent before the CEO approves; approval creates the Brevo campaign with the designed HTML.
 - **AC3** For a brand with `extras.brevo.auto_send = true` the campaign is sent to its list at once; the item shows "Sent to list" with the Brevo report link. Other brands keep "Draft in Brevo".
+
+## Sales · Lead generation (phase 1)
+
+| ID | Story | Acceptance criteria |
+| --- | --- | --- |
+| S-01 | As the CEO, I want to import a list of businesses, so that my research is in one place. | CSV with company, source and date required; duplicates and do-not-contact rows skipped and named. |
+| S-02 | As the CEO, I want a pipeline board, so that I see what needs action. | All stages shown; overdue next actions highlighted; Lost needs a reason. |
+| S-03 | As the CEO, I want a do-not-contact list, so that opt-outs are respected. | Checked before a lead is added; flagged on the board. Drafting and sending checks arrive in phase 2. |
+| S-10 | As the CEO, I want businesses found for a sector and city, so that I can build a lead list quickly. | Public pages only; each lead has a source link that was actually retrieved and a capture date; unconfirmed contacts are marked. Sector ranking is not part of this release. |
+| S-12 | As the CEO, I want sectors and cities as settings, so that I can test demand. | Add, edit, pause and resume in the app. |
