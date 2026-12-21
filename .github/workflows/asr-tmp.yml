@@ -22,6 +22,8 @@ jobs:
                   with urllib.request.urlopen(r) as x: return json.loads(x.read() or b"{}")
               except urllib.error.HTTPError as e: return {"_error": e.code, "_body": e.read().decode()[:600]}
           uid = "pg-test-0038c62c-53c7-40ec-8d28-91883691a1f9"
-          r = call("POST", "/tools/execute/proxy", {"connected_account_id": "ca_0dnq4SviPv-4", "user_id": uid, "endpoint": "/1545419931984852?fields=name,username,link,instagram_business_account{id,username},connected_instagram_account{id,username}", "method": "GET"})
-          print("FBPAGE", json.dumps(r.get("data", r))[:600])
+          B3 = "https://backend.composio.dev/api/v3"
+          rq = urllib.request.Request(B3 + "/connected_accounts/link", method="POST", headers=H, data=json.dumps({"auth_config_id": "ac_D1kfjwSiOLk4", "user_id": uid}).encode())
+          with urllib.request.urlopen(rq) as x: ln = json.loads(x.read())
+          print("LINK", ln.get("redirect_url"), ln.get("expires_at"))
           PY
