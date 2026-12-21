@@ -1,7 +1,9 @@
-# Build an EduGem Short: scenes + hook full frame, logo top-left, presenter circle bottom-left,
-# word-timed captions, cleaned voice-over. Usage: python3 compose.py <config.json>
+# Build an EduGem Short: scenes/Flow clips full frame (depth parallax on stills), logo top-right, presenter circle
+# bottom-left, key phrases in the empty top area (or word-timed captions), cleaned voice-over.
+# v3 (21 Dec): optional "beats" in the config: [{at: script word, visual: png|mp4, depth: png, phrase: text}]. Usage: python3 compose.py <config.json>
 import json, re, sys, subprocess, difflib, cv2, numpy as np, cairocffi as cairo
 sys.path.insert(0, '.'); from glare import deglare
+from parallax import prep as px_prep, frame as px_frame
 
 C = json.load(open(sys.argv[1]))
 W, H, FPS = 1080, 1920, 30
@@ -120,7 +122,7 @@ ring = np.zeros((D + 12, D + 12, 4), np.uint8); cv2.circle(ring, ((D + 12) // 2,
 lut = np.clip(((np.arange(256) / 255) ** 0.92) * 255 * 1.03, 0, 255).astype(np.uint8)   # slight lift
 hi = np.where(np.arange(256) > 200, 200 + (np.arange(256) - 200) * 0.55, np.arange(256)).astype(np.uint8)  # soften highlights / glare
 
-scenes = [cv2.resize(cv2.imread(p), (W, H), interpolation=cv2.INTER_AREA) for p in C["scenes"]]
+scenes = [cv2.resize(cv2.imread(p), (W, H), interpolation=cv2.INTER_AREA) for p in C.get("scenes", [])]
 hook = cv2.VideoCapture(C["hook"]) if C.get("hook") else None
 hook_fps = hook.get(5) if hook else 24
 hook_frames = []
@@ -149,6 +151,90 @@ blend(end_card, text_img("Free weekly AI brief: link in profile", 46), 0, 760 + 
 
 bounds = [line_start.get(i, 0) for i in range(len(lines))] + [speech_end + 0.4]
 
+
+# ---------- 4b. Beats: visual + key phrase switch on a spoken trigger word (v3) ----------
+def phrase_img(txt, size=80, maxw=940):
+    """Key phrase, wrapped, white with soft shadow; numbers in amber. Returns RGBA of fixed height."""
+    hh = 520; surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, hh); cx = cairo.Context(surf)
+    cx.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); cx.set_font_size(size)
+    words, rows, cur = txt.split(), [], []
+    for w in words:
+        if cur and cx.text_extents(" ".join(cur + [w]))[4] > maxw: rows.append(cur); cur = []
+        cur.append(w)
+    rows.append(cur); lh = size * 1.18; y = (hh - lh * len(rows)) / 2 + size
+    for r in rows:
+        tw = cx.text_extents(" ".join(r))[4]; x = (W - tw) / 2
+        for w in r:
+            cx.move_to(x, y); cx.text_path(w + " ")
+            amber = any(ch.isdigit() for ch in w) or "%" in w or "$" in w
+            cx.set_source_rgb(*((0.98, 0.72, 0.25) if amber else (1, 1, 1))); cx.fill()
+            x += cx.text_extents(w + " ")[4]
+        y += lh
+    surf.flush(); a = np.frombuffer(surf.get_data(), np.uint8).reshape(hh, W, 4).copy()
+    sh = np.zeros_like(a); sh[..., 3] = cv2.GaussianBlur(a[..., 3], (0, 0), 10)
+    sh[..., 3] = np.clip(sh[..., 3].astype(np.int32) * 0.85, 0, 255).astype(np.uint8)
+    sh[..., :3] = (25, 18, 10)                                  # dark shadow behind text for any background
+    out = sh.copy(); blend(out[..., :3], a, 0, 0); out[..., 3] = np.maximum(sh[..., 3], a[..., 3]); return out
+BEATS = []
+if C.get("beats"):
+    s_norm = [norm(w) for _, w in script]; pos = 0
+    def word_time(si_):
+        ai_ = match.get(si_)
+        return out_of_src(asr[ai_]["s"] + 0.01) if ai_ is not None else None
+    for b in C["beats"]:
+        t0 = 0.0
+        if b.get("at"):
+            k = next((j for j in range(pos, len(s_norm)) if s_norm[j] == norm(b["at"])), None)
+            if k is not None:
+                pos = k + 1; t0 = word_time(k)
+                if t0 is None: t0 = line_start.get(script[k][0], 0)
+        vis = None
+        if b.get("visual"):
+            if b["visual"].lower().endswith(".mp4"):
+                cap = cv2.VideoCapture(b["visual"]); fr = []
+                while True:
+                    ok, f = cap.read()
+                    if not ok: break
+                    fr.append(cv2.resize(f, (W, H), interpolation=cv2.INTER_LINEAR))
+                vis = ("clip", fr, cap.get(5) or 24)
+            else:
+                img = cv2.imread(b["visual"])
+                if b.get("depth"):
+                    vis = ("px", px_prep(img, cv2.imread(b["depth"], cv2.IMREAD_UNCHANGED), W, H))
+                else:
+                    vis = ("still", cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA))
+        BEATS.append({"t": max(0.0, t0 - 0.15), "vis": vis, "phrase": b.get("phrase"),
+                      "pimg": phrase_img(b["phrase"]) if b.get("phrase") else None})
+    BEATS.sort(key=lambda b: b["t"]); BEATS[0]["t"] = 0.0
+    # carry forward: a beat with no visual keeps the previous visual (continuing its own clock)
+    for k, b in enumerate(BEATS):
+        b["vstart"] = b["t"]
+        if b["vis"] is None and k: b["vis"] = BEATS[k - 1]["vis"]; b["vstart"] = BEATS[k - 1]["vstart"]
+    for k, b in enumerate(BEATS):
+        b["end"] = BEATS[k + 1]["t"] if k + 1 < len(BEATS) else speech_end + 0.4
+        nxt = next((x for x in BEATS[k + 1:] if x["vis"] is not b["vis"]), None)
+        b["vend"] = nxt["t"] if nxt else speech_end + 0.4
+PHRASE_Y = C.get("phrase_y", 300)
+def beat_frame(t):
+    b = max((x for x in BEATS if x["t"] <= t), key=lambda x: x["t"])
+    kind, *v = b["vis"]; p = (t - b["vstart"]) / max(b["vend"] - b["vstart"], 0.1)
+    if kind == "clip":
+        fr, fps = v; i = int((t - b["vstart"]) * fps)
+        if i < len(fr): return fr[i].copy(), b
+        z = 1.0 + 0.04 * min((i - len(fr)) / (fps * 4), 1)            # hold last frame with a slow push
+        M = cv2.getRotationMatrix2D((W / 2, H * 0.55), 0, z)
+        return cv2.warpAffine(fr[-1], M, (W, H), borderMode=cv2.BORDER_REFLECT), b
+    if kind == "px":
+        img, d, X, Y = v[0]; return px_frame(img, d, X, Y, min(p, 1.0), dirn=1 if BEATS.index(b) % 2 else -1), b
+    M = cv2.getRotationMatrix2D((W / 2, H * 0.45), 0, 1.0 + 0.07 * p)
+    return cv2.warpAffine(v[0], M, (W, H), borderMode=cv2.BORDER_REFLECT), b
+def draw_phrase(frame, t):
+    b = max((x for x in BEATS if x["t"] <= t and x["phrase"]), key=lambda x: x["t"], default=None)
+    if b is None: return
+    e = min((t - b["t"]) / 0.35, 1.0); e = 1 - (1 - e) ** 3           # ease-out entrance
+    img = b["pimg"].copy(); img[..., 3] = (img[..., 3] * e).astype(np.uint8)
+    blend(frame, img, 0, int(PHRASE_Y + 28 * (1 - e)))
+
 # ---------- 5. Render ----------
 enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS),
                         "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", C["out_video"]],
@@ -160,7 +246,9 @@ for fi in range(n):
         enc.stdin.write(end_card.tobytes()); continue
     si = max(i for i in range(len(lines)) if bounds[i] <= t or i == 0)
     st, en = bounds[si], bounds[si + 1]; p = (t - st) / max(en - st, 0.1)
-    if si == 0 and hook_frames:
+    if BEATS:
+        frame, _ = beat_frame(t)
+    elif si == 0 and hook_frames:
         frame = hook_frames[min(int((t - st) * hook_fps), len(hook_frames) - 1)].copy()
     else:
         z = 1.0 + 0.07 * p                         # slow push-in
@@ -179,8 +267,10 @@ for fi in range(n):
         roi = frame[CY:CY + D, CX:CX + D]; c = circle[..., None]
         roi[:] = (face_comp * c + roi * (1 - c)).astype(np.uint8)
         blend(frame, ring, CX - 6, CY - 6)
-    for (cs, ce, _), img in zip(caps, cap_imgs):
-        if cs <= t < ce: blend(frame, img, 0, 1080); break
+    if BEATS: draw_phrase(frame, t)
+    if C.get("captions", not BEATS):
+        for (cs, ce, _), img in zip(caps, cap_imgs):
+            if cs <= t < ce: blend(frame, img, 0, 1080); break
     enc.stdin.write(frame.tobytes())
 enc.stdin.close(); enc.wait()
 
@@ -192,5 +282,5 @@ for i, (o, s, e) in enumerate(src_map):
 flt = ";".join(parts) + f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0,highpass=f=80,afftdn=nf=-28,acompressor=threshold=-18dB:ratio=2.5:attack=5:release=120,loudnorm=I=-14:TP=-1.5:LRA=9,apad,atrim=0:{TOTAL:.3f}[aout]"
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", C["voice_src"], "-filter_complex", flt, "-map", "[aout]", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k", C["out_audio"]], check=True)
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", C["out_video"], "-i", C["out_audio"], "-c:v", "copy", "-c:a", "copy", "-shortest", "-movflags", "+faststart", C["out"]], check=True)
-json.dump({"total": TOTAL, "speech_end": speech_end, "bounds": bounds, "keep": keep, "captions": caps}, open(C["out"] + ".json", "w"), indent=1)
+json.dump({"beats": [{"t": b["t"], "phrase": b["phrase"]} for b in BEATS], "total": TOTAL, "speech_end": speech_end, "bounds": bounds, "keep": keep, "captions": caps}, open(C["out"] + ".json", "w"), indent=1)
 print("done", round(TOTAL, 1), "s")
