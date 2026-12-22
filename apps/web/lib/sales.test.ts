@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isOverdue, isSuppressed, isoDate, nameKey, normEmail, normPhone, parseCsv, readCsvLeads, scoreLead, suppressionValue } from "./salesRules.ts";
-import { buildPrompt, checkProspects, readJson, searchWithClaude, seenOnPage } from "./salesFinder.ts";
+import { buildPrompt, checkProspects, plainError, readJson, searchWithClaude, seenOnPage, testWebSearch, WEB_SEARCH_FIX } from "./salesFinder.ts";
 
 test("names, phones and emails normalise", () => {
   assert.equal(nameKey("The Smile Dental Pvt. Ltd."), nameKey("Smile Dental"));
@@ -74,4 +74,20 @@ test("sector suggestions keep only retrieved sources and drop repeats", async ()
   const raw = readJson('```json\n{"sectors":[{"sector":"Dental clinics","reason":"many small clinics","source_url":"https://a.in/x"},{"sector":"dental clinics","source_url":"https://a.in/x"},{"sector":"Gyms","source_url":"https://nope.in"},{"sector":"Salons","source_url":"https://facebook.com/s"}]}\n```', "sectors");
   assert.deepEqual(checkSectors(raw, ["https://a.in/x", "https://facebook.com/s"]).map((x) => x.sector), ["Dental clinics"]);
   assert.match(buildSectorPrompt({ offer: "Site", city: "Pune", country: "India", have: ["Gyms"] }).user, /do not repeat: Gyms/);
+});
+
+test("web search check says on, off or unusable, and a failed run shows the plain fix", async () => {
+  const reply = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+  assert.deepEqual(await testWebSearch({ key: "k", model: "m" }, reply(200, { content: [{ type: "web_search_tool_result", content: [{ url: "https://a.in" }] }, { type: "text", text: "ok" }] })), { ok: true });
+  const off = await testWebSearch({ key: "k", model: "m" }, reply(400, { error: { message: "The web search tool is not enabled for your organization" } }));
+  assert.deepEqual(off, { ok: false, message: WEB_SEARCH_FIX });
+  assert.match(WEB_SEARCH_FIX, /Turn on web search in Anthropic Console → Settings/);
+  const none = await testWebSearch({ key: "k", model: "m" }, reply(200, { content: [{ type: "text", text: "ok" }] }));
+  assert.equal(none.ok, false);
+  assert.match((await testWebSearch({ key: "bad", model: "m" }, reply(401, { error: { message: "invalid x-api-key" } }))).ok === false ? "401 key" : "", /key/);
+  // A run that hits the same problem fails with the plain message, not the raw API error.
+  await assert.rejects(searchWithClaude({ key: "k", model: "m", system: "s", user: "u" }, reply(400, { error: { message: "web_search tool is not enabled" } })), (e: Error) => e.message === WEB_SEARCH_FIX);
+  await assert.rejects(searchWithClaude({ key: "k", model: "m", system: "s", user: "u" }, reply(200, { content: [{ type: "text", text: "x" }], stop_reason: "end_turn" })), /web search may be off/);
+  assert.equal(plainError("Claude API 400: The web search tool is not enabled"), WEB_SEARCH_FIX);
+  assert.equal(plainError("Claude API 500: oops"), "Claude API 500: oops");
 });

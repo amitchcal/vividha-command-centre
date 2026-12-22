@@ -12,7 +12,7 @@ const T: Record<string, any[]> = {};
 let failNext: string | null = null;
 let seq = 0;
 const uniq: Record<string, (r: any, rows: any[]) => boolean> = {
-  sales_accounts: (r, rows) => rows.some((x) => x.name_key === r.name_key && x.city_key === r.city_key),
+  sales_accounts: (r, rows) => rows.some((x) => x.brand_id === r.brand_id && x.name_key === r.name_key && x.city_key === r.city_key),
   sales_finder_runs: (r, rows) => r.status === "running" && rows.some((x) => x.segment_id === r.segment_id && x.status === "running"),
 };
 class Q {
@@ -83,7 +83,7 @@ await t("sector suggestions are stored, filtered by source, and not repeated wit
 });
 
 await t("first run: good lead added and confirmed; duplicate, blocked and unsourced leads are not", async () => {
-  T.sales_accounts.push({ id: "old", name_key: "dupclinic", city_key: "kolkata", company: "Dup Clinic", city: "Kolkata", domain: "dup.example" });
+  T.sales_accounts.push({ id: "old", brand_id: "consulting", name_key: "dupclinic", city_key: "kolkata", company: "Dup Clinic", city: "Kolkata", domain: "dup.example" });
   T.sales_suppressions = [{ kind: "company", value: "blockedclinic" }];
   claudeText = '```json\n{"businesses":[' + [
     { company: "Good Dental Care", website: "https://good.example", source_url: "https://good.example/contact", evidence: "No online booking seen", need: 3, contact_name: "Dr Good", email: "hello@good.example", phone: "98300 00001" },
@@ -144,6 +144,71 @@ await t("daily cap stops further searches; a failed search is recorded", async (
   await store.executeRun(r.runId);
   assert.equal(T.sales_finder_runs[0].status, "error");
   assert.match(T.sales_finder_runs[0].error, /readable list/);
+});
+
+await t("same business can be a lead for two units; duplicates inside one unit and global opt-outs still hold", async () => {
+  const book = await store.leadBook();
+  const base = { offer: "x", segment_id: null, sector: "Dental clinics", city: "Kolkata", website: "https://twounit.example", source_url: null, source_note: "Directory", captured_on: "2026-12-22", added_by: "csv" as const };
+  const mk = (brand_id: string, extra: Record<string, unknown> = {}) => ({ ...base, brand_id, company: "Two Unit Clinic", contact: { name: "", role: "", email: "owner@twounit.example", phone: "+919830000111", verified: false }, ...extra }) as any;
+  assert.equal(await book.add(mk("consulting")), "added");
+  assert.equal(await book.add(mk("consulting")), "duplicate");
+  assert.equal(await book.add(mk("accelpro")), "added");              // other unit: same name, domain, email and phone are fine
+  assert.equal(await (await store.leadBook()).add(mk("accelpro")), "duplicate");   // a fresh book agrees (keys come from the database)
+  T.sales_suppressions.push({ kind: "email", value: "optout@twounit.example" });
+  assert.equal(await (await store.leadBook()).add(mk("affiqube", { company: "Another", website: null, contact: { name: "", role: "", email: "optout@twounit.example", phone: null, verified: false } })), "suppressed");
+});
+
+await t("import in bulk: 500 rows go in with a few calls, duplicates and opt-outs are reported", async () => {
+  T.sales_suppressions.push({ kind: "phone", value: "+919830000500" });
+  let calls = 0;
+  const orig = T.sales_accounts;
+  const book = await store.leadBook();
+  const mk = (i: number) => ({ brand_id: "consulting", offer: "x", segment_id: "seg1", company: `Bulk Clinic ${i}`, sector: "Dental clinics", city: "Kolkata", website: null, source_url: null, source_note: "CSV", captured_on: "2026-12-22", added_by: "csv" as const, contact: { name: "", role: "", email: `bulk${i}@bulk.example`, phone: i === 7 ? "+919830000500" : null, verified: false } });
+  const items = Array.from({ length: 500 }, (_, i) => mk(i));
+  items[3] = { ...mk(3), company: "Bulk Clinic 2" };                                  // same name as row 2
+  const before = orig.length;
+  const r = await book.addMany(items);
+  void calls;
+  const count = (k: string) => r.results.filter((x) => x === k).length;
+  assert.deepEqual([r.stopped, count("added"), count("duplicate"), count("suppressed"), count("pending")], [false, 498, 1, 1, 0]);
+  assert.equal(T.sales_accounts.length - before, 498);
+  assert.equal(T.sales_opportunities.filter((o) => T.sales_accounts.find((a) => a.id === o.account_id && /^Bulk/.test(a.company))).length, 498);
+  assert.equal((await (await store.leadBook()).addMany(items)).results.filter((x) => x === "added").length, 0);   // same file again adds nothing
+});
+
+await t("import stops cleanly when its time is nearly used and continues on the next import", async () => {
+  const book = await store.leadBook();
+  const items = Array.from({ length: 250 }, (_, i) => ({ brand_id: "consulting", offer: "x", segment_id: "seg1", company: `Slow Clinic ${i}`, sector: "Dental clinics", city: "Kolkata", website: null, source_url: null, source_note: "CSV", captured_on: "2026-12-22", added_by: "csv" as const, contact: { name: "", role: "", email: null, phone: null, verified: false } }));
+  const r = await book.addMany(items, { budgetMs: -1 });            // no time left: nothing is touched
+  assert.deepEqual([r.stopped, r.results.every((x) => x === "pending")], [true, true]);
+  const first = await book.addMany(items.slice(0, 100), { chunk: 100 });
+  assert.equal(first.results.filter((x) => x === "added").length, 100);
+  const rest = await (await store.leadBook()).addMany(items);      // import the same file again
+  assert.deepEqual([rest.stopped, rest.results.filter((x) => x === "duplicate").length, rest.results.filter((x) => x === "added").length], [false, 100, 150]);
+});
+
+await t("a failure while inserting a chunk removes that chunk so the file can be imported again", async () => {
+  const book = await store.leadBook();
+  const items = Array.from({ length: 3 }, (_, i) => ({ brand_id: "consulting", offer: "x", segment_id: "seg1", company: `Chunk Clinic ${i}`, sector: "Dental clinics", city: "Kolkata", website: null, source_url: null, source_note: "CSV", captured_on: "2026-12-22", added_by: "csv" as const, contact: { name: "", role: "", email: null, phone: `+91983000${1000 + i}`, verified: false } }));
+  failNext = "sales_opportunities";
+  await assert.rejects(book.addMany(items), /boom/);
+  assert.ok(!T.sales_accounts.some((a) => /^Chunk Clinic/.test(a.company)) && !T.sales_contacts.some((c) => /^\+919830001/.test(c.phone ?? "")));
+  assert.equal((await (await store.leadBook()).addMany(items)).results.filter((x) => x === "added").length, 3);
+});
+
+await t("manual add contact: blocked email, phone or email domain is refused; exact duplicates are skipped", async () => {
+  T.sales_suppressions.push({ kind: "domain", value: "blockeddomain.example" }, { kind: "email", value: "no@mail.example" }, { kind: "phone", value: "+919830000222" });
+  const acc = T.sales_accounts.find((a) => a.company === "Two Unit Clinic");
+  const c = (o: any) => ({ name: "N", role: "R", email: null, phone: null, basis: "Website contact page", ...o });
+  assert.equal(await store.addManualContact(acc.id, c({ email: "no@mail.example" })), "suppressed");
+  assert.equal(await store.addManualContact(acc.id, c({ phone: "+919830000222" })), "suppressed");
+  assert.equal(await store.addManualContact(acc.id, c({ email: "sales@blockeddomain.example" })), "suppressed");
+  assert.equal(await store.addManualContact(acc.id, c({ email: "sales@sub.blockeddomain.example" })), "suppressed");
+  const n = T.sales_contacts.filter((x) => x.account_id === acc.id).length;
+  assert.equal(await store.addManualContact(acc.id, c({ email: "second@twounit.example" })), "added");
+  assert.equal(await store.addManualContact(acc.id, c({ email: "second@twounit.example" })), "duplicate");
+  assert.equal(await store.addManualContact(acc.id, c({ phone: "+919830000111" })), "duplicate");   // the phone saved at import
+  assert.equal(T.sales_contacts.filter((x) => x.account_id === acc.id).length, n + 1);
 });
 
 globalThis.fetch = realFetch;

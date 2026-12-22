@@ -42,52 +42,138 @@ export type LeadInput = {
   need?: number; evidence?: string;
 };
 
-// Loads what is needed to spot duplicates and opt-outs once per batch; add() keeps it up to date.
+export type AddResult = "added" | "duplicate" | "suppressed";
+
+// Loads what is needed to spot duplicates and opt-outs once per batch; add() and addMany() keep it up to date.
+// Duplicates are per unit (brand): the same business can be a lead for two units. Opt-outs apply to every unit.
 export async function leadBook() {
   const [accounts, contacts, blocks] = await Promise.all([
-    all<{ id: string; company: string; name_key: string; city_key: string; city: string; domain: string | null }>("sales_accounts", "id,company,name_key,city_key,city,domain"),
-    all<{ id: string; email: string | null; phone: string | null }>("sales_contacts", "id,email,phone"),
+    all<{ id: string; brand_id: string; company: string; name_key: string; city_key: string; city: string; domain: string | null }>("sales_accounts", "id,brand_id,company,name_key,city_key,city,domain"),
+    all<{ id: string; account_id: string; email: string | null; phone: string | null }>("sales_contacts", "id,account_id,email,phone"),
     listSuppressions(),
   ]);
-  const names = new Set(accounts.map((a) => `${a.name_key}|${a.city_key}`));
-  const domains = new Set(accounts.map((a) => a.domain).filter(Boolean));
-  const emails = new Set(contacts.map((c) => c.email).filter(Boolean));
-  const phones = new Set(contacts.map((c) => c.phone).filter(Boolean));
+  const brandOf = new Map(accounts.map((a) => [a.id, a.brand_id]));
+  const names = new Set(accounts.map((a) => `${a.brand_id}|${a.name_key}|${a.city_key}`));
+  const domains = new Set(accounts.filter((a) => a.domain).map((a) => `${a.brand_id}|${a.domain}`));
+  const emails = new Set(contacts.filter((c) => c.email && brandOf.has(c.account_id)).map((c) => `${brandOf.get(c.account_id)}|${c.email}`));
+  const phones = new Set(contacts.filter((c) => c.phone && brandOf.has(c.account_id)).map((c) => `${brandOf.get(c.account_id)}|${c.phone}`));
 
-  async function add(x: LeadInput): Promise<"added" | "duplicate" | "suppressed"> {
+  // Opt-out first (all units), then a duplicate inside the same unit. Returns the keys to remember when the lead is accepted.
+  function check(x: LeadInput) {
     const { email, phone } = x.contact;
-    if (isSuppressed({ company: x.company, website: x.website, emails: [email], phones: [phone] }, blocks)) return "suppressed";
-    const key = `${nameKey(x.company)}|${cityKey(x.city)}`;
+    if (isSuppressed({ company: x.company, website: x.website, emails: [email], phones: [phone] }, blocks)) return { result: "suppressed" as const };
+    const key = `${x.brand_id}|${nameKey(x.company)}|${cityKey(x.city)}`;
     const domain = ownDomain(domainOf(x.website));
-    if (names.has(key) || (domain && domains.has(domain)) || (email && emails.has(email)) || (phone && phones.has(phone))) return "duplicate";
+    if (names.has(key) || (domain && domains.has(`${x.brand_id}|${domain}`)) || (email && emails.has(`${x.brand_id}|${email}`)) || (phone && phones.has(`${x.brand_id}|${phone}`)))
+      return { result: "duplicate" as const };
+    return { result: null, key, domain };
+  }
+  function remember(x: LeadInput, key: string, domain: string | null) {
+    names.add(key); if (domain) domains.add(`${x.brand_id}|${domain}`);
+    if (x.contact.email) emails.add(`${x.brand_id}|${x.contact.email}`);
+    if (x.contact.phone) phones.add(`${x.brand_id}|${x.contact.phone}`);
+  }
+  const accountRow = (x: LeadInput, domain: string | null) => ({
+    brand_id: x.brand_id, segment_id: x.segment_id, company: x.company, name_key: nameKey(x.company), sector: x.sector,
+    city: x.city, city_key: cityKey(x.city), website: x.website, domain, source_url: x.source_url, source_note: x.source_note,
+    captured_on: x.captured_on, added_by: x.added_by,
+  });
+  const hasContact = (x: LeadInput) => !!(x.contact.email || x.contact.phone || x.contact.name);
+  const contactRow = (x: LeadInput, id: string) => ({
+    account_id: id, ...x.contact, source_url: x.source_url, basis: `Business contact published for enquiries; source: ${x.source_note}`,
+  });
+  const oppRow = (x: LeadInput, id: string) => {
+    const s = scoreLead({ need: x.need, email: !!x.contact.email, phone: !!x.contact.phone, person: !!x.contact.name, verified: x.contact.verified });
+    return { account_id: id, brand_id: x.brand_id, offer: x.offer, score: s.score, score_reasons: s.reasons };
+  };
+  const actRow = (x: LeadInput, id: string) => ({ account_id: id, kind: "added", actor: x.added_by === "finder" ? "AG-17" : "ceo", note: x.evidence || x.source_note });
 
-    const { data: acc, error } = await db().from("sales_accounts").insert({
-      brand_id: x.brand_id, segment_id: x.segment_id, company: x.company, name_key: nameKey(x.company), sector: x.sector,
-      city: x.city, city_key: cityKey(x.city), website: x.website, domain, source_url: x.source_url, source_note: x.source_note,
-      captured_on: x.captured_on, added_by: x.added_by,
-    }).select("id").single();
+  async function add(x: LeadInput): Promise<AddResult> {
+    const c = check(x);
+    if (c.result) return c.result;
+    const { data: acc, error } = await db().from("sales_accounts").insert(accountRow(x, c.domain)).select("id").single();
     if (error?.code === "23505") return "duplicate";
     fail(error);
     const id = acc!.id as string;
     // Not one transaction: if a later insert fails, remove the business (its rows cascade) so it can be added again.
     try {
-      if (email || phone || x.contact.name) {
-        fail((await db().from("sales_contacts").insert({
-          account_id: id, ...x.contact, source_url: x.source_url,
-          basis: `Business contact published for enquiries; source: ${x.source_note}`,
-        })).error);
-      }
-      const s = scoreLead({ need: x.need, email: !!email, phone: !!phone, person: !!x.contact.name, verified: x.contact.verified });
-      fail((await db().from("sales_opportunities").insert({ account_id: id, brand_id: x.brand_id, offer: x.offer, score: s.score, score_reasons: s.reasons })).error);
-      fail((await db().from("sales_activities").insert({ account_id: id, kind: "added", actor: x.added_by === "finder" ? "AG-17" : "ceo", note: x.evidence || x.source_note })).error);
+      if (hasContact(x)) fail((await db().from("sales_contacts").insert(contactRow(x, id))).error);
+      fail((await db().from("sales_opportunities").insert(oppRow(x, id))).error);
+      fail((await db().from("sales_activities").insert(actRow(x, id))).error);
     } catch (e) {
       await db().from("sales_accounts").delete().eq("id", id);
       throw e;
     }
-    names.add(key); if (domain) domains.add(domain); if (email) emails.add(email); if (phone) phones.add(phone);
+    remember(x, c.key, c.domain);
     return "added";
   }
-  return { add, accounts };
+
+  // Bulk path for imports: checks every row in memory, then inserts in chunks (accounts, then contacts, opportunities and
+  // activities, one call each per chunk). Stops cleanly once the time budget is used up; unprocessed rows come back as "pending".
+  async function addMany(items: LeadInput[], o: { budgetMs?: number; chunk?: number } = {}): Promise<{ results: (AddResult | "pending")[]; stopped: boolean }> {
+    const results: (AddResult | "pending")[] = items.map(() => "pending");
+    const deadline = Date.now() + (o.budgetMs ?? 200_000);
+    const size = o.chunk ?? 100;
+    for (let from = 0; from < items.length; from += size) {
+      if (Date.now() > deadline) return { results, stopped: true };
+      const part: { i: number; x: LeadInput; key: string; domain: string | null }[] = [];
+      items.slice(from, from + size).forEach((x, k) => {
+        const c = check(x);
+        if (c.result) results[from + k] = c.result;
+        else { part.push({ i: from + k, x, key: c.key, domain: c.domain }); remember(x, c.key, c.domain); }
+      });
+      if (!part.length) continue;
+      const { data, error } = await db().from("sales_accounts").insert(part.map((p) => accountRow(p.x, p.domain))).select("id,brand_id,name_key,city_key");
+      if (error?.code === "23505") {
+        // Someone added one of these at the same moment: fall back to row by row for this chunk.
+        for (const p of part) { results[p.i] = await addOne(p.x); }
+        continue;
+      }
+      fail(error);
+      const ids = new Map((data ?? []).map((r: any) => [`${r.brand_id}|${r.name_key}|${r.city_key}`, r.id as string]));
+      const idOf = (p: { x: LeadInput }) => ids.get(`${p.x.brand_id}|${nameKey(p.x.company)}|${cityKey(p.x.city)}`)!;
+      try {
+        const cs = part.filter((p) => hasContact(p.x)).map((p) => contactRow(p.x, idOf(p)));
+        if (cs.length) fail((await db().from("sales_contacts").insert(cs)).error);
+        fail((await db().from("sales_opportunities").insert(part.map((p) => oppRow(p.x, idOf(p))))).error);
+        fail((await db().from("sales_activities").insert(part.map((p) => actRow(p.x, idOf(p))))).error);
+      } catch (e) {
+        // Remove this chunk's businesses (their rows cascade) so the same file can be imported again.
+        for (const id of ids.values()) await db().from("sales_accounts").delete().eq("id", id);
+        throw e;
+      }
+      for (const p of part) results[p.i] = "added";
+    }
+    return { results, stopped: false };
+  }
+  // Single add that bypasses the in-memory memory update done above (used only by the race fallback).
+  const addOne = async (x: LeadInput): Promise<AddResult> => {
+    const { data: acc, error } = await db().from("sales_accounts").insert(accountRow(x, ownDomain(domainOf(x.website)))).select("id").single();
+    if (error?.code === "23505") return "duplicate";
+    fail(error);
+    const id = acc!.id as string;
+    try {
+      if (hasContact(x)) fail((await db().from("sales_contacts").insert(contactRow(x, id))).error);
+      fail((await db().from("sales_opportunities").insert(oppRow(x, id))).error);
+      fail((await db().from("sales_activities").insert(actRow(x, id))).error);
+    } catch (e) { await db().from("sales_accounts").delete().eq("id", id); throw e; }
+    return "added";
+  };
+  return { add, addMany, accounts };
+}
+
+export type ContactInput = { name: string; role: string; email: string | null; phone: string | null; basis: string };
+
+// Manual "Add contact" on a business: same opt-out check as the finder and the CSV import (email, phone, and the email's company
+// domain), and an exact duplicate email or phone on the same business is skipped.
+export async function addManualContact(accountId: string, c: ContactInput): Promise<"added" | "suppressed" | "duplicate"> {
+  const blocks = await listSuppressions();
+  if (isSuppressed({ company: "", emails: [c.email], phones: [c.phone] }, blocks)) return "suppressed";
+  const { data, error } = await db().from("sales_contacts").select("email,phone").eq("account_id", accountId);
+  fail(error);
+  if ((data ?? []).some((x: { email: string | null; phone: string | null }) => (c.email && x.email === c.email) || (c.phone && x.phone === c.phone))) return "duplicate";
+  fail((await db().from("sales_contacts").insert({ account_id: accountId, ...c })).error);
+  return "added";
 }
 
 // Creates the run row. The unique index allows one running search per segment.
@@ -114,7 +200,7 @@ export async function executeRun(runId: string) {
     const seg = (await listSegments()).find((s) => s.id === run!.segment_id);
     if (!seg) throw new Error("Sector and city not found");
     const book = await leadBook();
-    const exclude = book.accounts.filter((a) => a.city_key === cityKey(seg.city)).map((a) => a.company).slice(-200);
+    const exclude = book.accounts.filter((a) => a.brand_id === seg.brand_id && a.city_key === cityKey(seg.city)).map((a) => a.company).slice(-200);
     const p = buildPrompt({ ...seg, count: run!.requested, exclude });
     const ai = await searchWithClaude({ key: cfg.anthropicKey, model: cfg.claudeModel, ...p });
     const raw = readJson(ai.text);
