@@ -1,27 +1,19 @@
-# Temporary: post the approved Facebook link post 27b6a603 (deleted after use)
+# Temporary: upload the Day 3 LinkedIn diagram to storage (deleted after use)
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
     paths: [".github/workflows/asr-tmp.yml"]
 jobs:
-  fb:
+  up:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
       - env:
-          K: ${{ secrets.COMPOSIO_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SK: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          python3 - <<'PY'
-          import os, json, urllib.request
-          H = {"x-api-key": os.environ["K"], "content-type": "application/json"}
-          msg = ("This week's AI brief covers agents doing more of the work, three ways to cut an AI bill, and how to check an AI answer against its sources.\n"
-                 "One question for you: which repeated task at work would you hand to an AI agent first? Tell us in the comments.\n"
-                 "Get the brief free every week: https://vividha-command-centre.vercel.app/subscribe")
-          req = {"connected_account_id": "ca_5d9dpDShWo-k", "user_id": "pg-test-0038c62c-53c7-40ec-8d28-91883691a1f9",
-                 "arguments": {"page_id": "1545419931984852", "message": msg, "link": "https://vividha-command-centre.vercel.app/subscribe", "published": True}}
-          r = urllib.request.Request("https://backend.composio.dev/api/v3.1/tools/execute/FACEBOOK_CREATE_POST", method="POST", headers=H, data=json.dumps(req).encode())
-          try:
-              with urllib.request.urlopen(r) as x: print("RES", x.read().decode()[:600])
-          except urllib.error.HTTPError as e: print("ERR", e.code, e.read().decode()[:600])
-          PY
+          P="vividha/linkedin/2026-w52-day3-diagram.png"
+          code=$(curl -s -o resp.txt -w "%{http_code}" -X POST "$SUPABASE_URL/storage/v1/object/media/$P" -H "apikey: $SK" -H "authorization: Bearer $SK" -H "content-type: image/png" -H "x-upsert: true" --data-binary @tmp-asr/li-d3.png)
+          echo "HTTP $code"; test "$code" = "200"
