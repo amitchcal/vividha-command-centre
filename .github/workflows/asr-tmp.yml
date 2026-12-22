@@ -1,19 +1,62 @@
-# Temporary: upload the Day 3 LinkedIn diagram to storage (deleted after use)
+# Temporary: post the approved Instagram carousel 84a976fd (deleted after use)
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
     paths: [".github/workflows/asr-tmp.yml"]
 jobs:
-  up:
+  ig:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
       - env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SK: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          K: ${{ secrets.COMPOSIO_API_KEY }}
         run: |
-          P="vividha/linkedin/2026-w52-day3-diagram.png"
-          code=$(curl -s -o resp.txt -w "%{http_code}" -X POST "$SUPABASE_URL/storage/v1/object/media/$P" -H "apikey: $SK" -H "authorization: Bearer $SK" -H "content-type: image/png" -H "x-upsert: true" --data-binary @tmp-asr/li-d3.png)
-          echo "HTTP $code"; test "$code" = "200"
+          python3 - <<'PY'
+          import os, json, time, urllib.request, sys
+          H = {"x-api-key": os.environ["K"], "content-type": "application/json"}
+          IG = "17841475314036701"; G = "https://graph.instagram.com/v21.0"
+          def proxy(endpoint, method, body=None):
+              req = {"connected_account_id": "ca_cEdscKcb1chL", "user_id": "pg-test-0038c62c-53c7-40ec-8d28-91883691a1f9", "endpoint": endpoint, "method": method}
+              if body is not None: req["body"] = body
+              r = urllib.request.Request("https://backend.composio.dev/api/v3.1/tools/execute/proxy", method="POST", headers=H, data=json.dumps(req).encode())
+              try:
+                  with urllib.request.urlopen(r) as x: d = json.loads(x.read())
+              except urllib.error.HTTPError as e: return {"_error": e.code, "_body": e.read().decode()[:500]}
+              return d.get("data", d)
+          base = "https://crxhjbilasvmemawgcsb.supabase.co/storage/v1/object/public/media/vividha/carousels/2026-w52-ai-bill/slide-%d.png"
+          urls = [base % i for i in range(1, 6)]
+          for u in urls:
+              with urllib.request.urlopen(urllib.request.Request(u, method="HEAD")) as x:
+                  print("CHECK", x.status, x.headers.get("content-type"), u[-11:])
+                  assert x.status == 200 and x.headers.get("content-type", "").startswith("image/")
+          cap = ("One simulation cut an AI bill by up to 85%. Three levers to check with your IT team: model routing, prompt caching and batch processing.\n"
+                 "It was a simulation of 3 million requests, not a real company's bill, so treat 85% as the upper end.\n"
+                 "Save this for your next budget review. Free weekly AI brief: link in bio.\n"
+                 "#AICosts #AIatWork #AIforBusiness #Managers #AIbrief")
+          kids = []
+          for u in urls:
+              c = proxy(f"{G}/{IG}/media", "POST", {"image_url": u, "is_carousel_item": True})
+              print("CHILD", json.dumps(c)[:200])
+              if "id" not in c: sys.exit("child failed")
+              kids.append(c["id"])
+          for k in kids:
+              for _ in range(20):
+                  s = proxy(f"{G}/{k}?fields=status_code", "GET")
+                  if s.get("status_code") == "FINISHED": break
+                  time.sleep(3)
+              print("CHILDSTATUS", k, s.get("status_code"))
+          car = proxy(f"{G}/{IG}/media", "POST", {"media_type": "CAROUSEL", "children": ",".join(kids), "caption": cap})
+          print("CAROUSEL", json.dumps(car)[:200])
+          if "id" not in car: sys.exit("carousel failed")
+          for _ in range(30):
+              s = proxy(f"{G}/{car['id']}?fields=status_code", "GET")
+              if s.get("status_code") == "FINISHED": break
+              time.sleep(4)
+          print("CARSTATUS", s.get("status_code"))
+          p = proxy(f"{G}/{IG}/media_publish", "POST", {"creation_id": car["id"]})
+          print("PUBLISH", json.dumps(p)[:200])
+          if "id" in p:
+              m = proxy(f"{G}/{p['id']}?fields=permalink", "GET")
+              print("PERMALINK", m.get("permalink"), "MEDIAID", p["id"])
+          PY
