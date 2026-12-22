@@ -1,11 +1,11 @@
-# Temporary: make the Day 2 and Day 3 Shorts public (deleted after use)
+# Temporary: post the approved Facebook link post 27b6a603 (deleted after use)
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
     paths: [".github/workflows/asr-tmp.yml"]
 jobs:
-  yt:
+  fb:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -15,23 +15,13 @@ jobs:
           python3 - <<'PY'
           import os, json, urllib.request
           H = {"x-api-key": os.environ["K"], "content-type": "application/json"}
-          def proxy(endpoint, method, body=None):
-              req = {"connected_account_id": "ca_2VK5oTbyymo9", "user_id": "pg-test-0038c62c-53c7-40ec-8d28-91883691a1f9", "endpoint": endpoint, "method": method}
-              if body is not None: req["body"] = body
-              r = urllib.request.Request("https://backend.composio.dev/api/v3.1/tools/execute/proxy", method="POST", headers=H, data=json.dumps(req).encode())
-              try:
-                  with urllib.request.urlopen(r) as x: return json.loads(x.read())
-              except urllib.error.HTTPError as e: return {"_error": e.code, "_body": e.read().decode()[:500]}
-          ids = ["LGXZK87YKTc", "9STyn2kEUnI"]
-          g = proxy("https://www.googleapis.com/youtube/v3/videos?part=status,snippet&id=" + ",".join(ids), "GET")
-          d = g.get("data", g)
-          for it in d.get("items", []): print("BEFORE", it["id"], it["status"].get("privacyStatus"), it["snippet"]["channelTitle"])
-          for it in d.get("items", []):
-              if it["status"].get("privacyStatus") != "public":
-                  st = dict(it["status"]); st["privacyStatus"] = "public"
-                  st = {k: st[k] for k in ("privacyStatus", "selfDeclaredMadeForKids", "embeddable", "license", "publicStatsViewable") if k in st}
-                  u = proxy("https://www.googleapis.com/youtube/v3/videos?part=status", "PUT", {"id": it["id"], "status": st})
-                  print("UPDATE", it["id"], json.dumps(u.get("data", u))[:300])
-          g = proxy("https://www.googleapis.com/youtube/v3/videos?part=status&id=" + ",".join(ids), "GET")
-          for it in g.get("data", g).get("items", []): print("AFTER", it["id"], it["status"].get("privacyStatus"))
+          msg = ("This week's AI brief covers agents doing more of the work, three ways to cut an AI bill, and how to check an AI answer against its sources.\n"
+                 "One question for you: which repeated task at work would you hand to an AI agent first? Tell us in the comments.\n"
+                 "Get the brief free every week: https://vividha-command-centre.vercel.app/subscribe")
+          req = {"connected_account_id": "ca_5d9dpDShWo-k", "user_id": "pg-test-0038c62c-53c7-40ec-8d28-91883691a1f9",
+                 "arguments": {"page_id": "1545419931984852", "message": msg, "link": "https://vividha-command-centre.vercel.app/subscribe", "published": True}}
+          r = urllib.request.Request("https://backend.composio.dev/api/v3.1/tools/execute/FACEBOOK_CREATE_POST", method="POST", headers=H, data=json.dumps(req).encode())
+          try:
+              with urllib.request.urlopen(r) as x: print("RES", x.read().decode()[:600])
+          except urllib.error.HTTPError as e: print("ERR", e.code, e.read().decode()[:600])
           PY
