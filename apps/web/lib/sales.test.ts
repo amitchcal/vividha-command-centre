@@ -68,3 +68,10 @@ test("web search resumes a paused turn and reports API errors", async () => {
   const bad = (async () => new Response(JSON.stringify({ error: { message: "nope" } }), { status: 401 })) as typeof fetch;
   await assert.rejects(searchWithClaude({ key: "k", model: "m", system: "s", user: "u" }, bad), /401: nope/);
 });
+
+test("sector suggestions keep only retrieved sources and drop repeats", async () => {
+  const { buildSectorPrompt, checkSectors } = await import("./salesFinder.ts");
+  const raw = readJson('```json\n{"sectors":[{"sector":"Dental clinics","reason":"many small clinics","source_url":"https://a.in/x"},{"sector":"dental clinics","source_url":"https://a.in/x"},{"sector":"Gyms","source_url":"https://nope.in"},{"sector":"Salons","source_url":"https://facebook.com/s"}]}\n```', "sectors");
+  assert.deepEqual(checkSectors(raw, ["https://a.in/x", "https://facebook.com/s"]).map((x) => x.sector), ["Dental clinics"]);
+  assert.match(buildSectorPrompt({ offer: "Site", city: "Pune", country: "India", have: ["Gyms"] }).user, /do not repeat: Gyms/);
+});

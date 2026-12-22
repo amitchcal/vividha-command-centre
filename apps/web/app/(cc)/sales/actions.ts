@@ -7,7 +7,7 @@ import { isSignedIn } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canApproveDivision, currentUser } from "@/lib/session";
 import { isStage, normEmail, normPhone, readCsvLeads, STAGE_LABEL, suppressionValue, todayIst, webUrl } from "@/lib/salesRules";
-import { executeRun, leadBook, listSegments, startRun } from "@/lib/salesStore";
+import { executeRun, leadBook, listSegments, startRun, suggestSectors as runSuggest } from "@/lib/salesStore";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const s = (f: FormData, k: string, n = 500) => String(f.get(k) ?? "").trim().slice(0, n);
@@ -194,4 +194,53 @@ export async function doNotContact(f: FormData) {
   await db().from("sales_activities").insert({ account_id: id, kind: "optout", note: reason });
   await audit(a.brand_id, "sales_optout_add", "sales_account", id, {});
   back(`/sales/${id}`, "Marked do not contact");
+}
+
+export async function suggestSectors(f: FormData) {
+  await guard();
+  const brand = s(f, "brand_id"), offer = s(f, "offer", 120), city = s(f, "city", 80), country = s(f, "country", 60) || "India";
+  if (!brand || !offer || !city) return back("/sales/finder", "Give the unit, offer and city", "err");
+  let r;
+  try { r = await runSuggest(brand, offer, city, country); } catch (e) { r = { error: e instanceof Error ? e.message : String(e) }; }
+  if ("error" in r) return back("/sales/finder", r.error, "err");
+  await audit(brand, "sales_sector_suggest", "sales_segment", null, { offer, city, ideas: r.added });
+  back("/sales/finder", `${r.added} sectors suggested below. Add the ones you want to test.`);
+}
+
+export async function useIdea(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/sales/finder", "Bad request", "err");
+  const { data: i } = await db().from("sales_sector_ideas").select("*").eq("id", id).maybeSingle();
+  if (!i) return back("/sales/finder", "Suggestion not found", "err");
+  const { data, error } = await db().from("sales_segments").insert({ brand_id: i.brand_id, offer: i.offer, sector: i.sector, city: i.city, country: i.country }).select("id").maybeSingle();
+  if (error || !data) return back("/sales/finder", error?.code === "23505" ? "Already on your list" : error?.message ?? "Not saved", "err");
+  await audit(i.brand_id, "sales_segment_add", "sales_segment", data.id, { sector: i.sector, city: i.city, from: "suggestion" });
+  back("/sales/finder", `${i.sector} added. Press Find prospects on it.`);
+}
+
+// Removes a business and everything under it (contacts, history). For test data and mistakes. Opt-outs are kept.
+export async function deleteAccount(f: FormData) {
+  await guard();
+  const id = s(f, "account_id");
+  if (!UUID.test(id)) return back("/sales", "Bad request", "err");
+  if (f.get("confirm") !== "yes") return back(`/sales/${id}`, "Tick the box to confirm the delete", "err");
+  const { data, error } = await db().from("sales_accounts").delete().eq("id", id).select("company,brand_id").maybeSingle();
+  if (error || !data) return back(`/sales/${id}`, error?.message ?? "Not found", "err");
+  await audit(data.brand_id, "sales_account_delete", "sales_account", id, { company: data.company });
+  back("/sales", `${data.company} deleted`);
+}
+
+// Removes a sector and city only when no business is attached to it.
+export async function deleteSegment(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/sales/finder", "Bad request", "err");
+  const { count } = await db().from("sales_accounts").select("id", { count: "exact", head: true }).eq("segment_id", id);
+  if (count) return back("/sales/finder", `${count} businesses still belong to it. Delete them first, or pause it instead.`, "err");
+  await db().from("sales_finder_runs").delete().eq("segment_id", id);
+  const { error } = await db().from("sales_segments").delete().eq("id", id);
+  if (error) return back("/sales/finder", error.message, "err");
+  await audit(null, "sales_segment_delete", "sales_segment", id, {});
+  back("/sales/finder", "Deleted");
 }

@@ -3,7 +3,7 @@ import { listBrands } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { listSegments, MAX_PER_RUN, STALE_MS, type Run, type Segment } from "@/lib/salesStore";
 import { Flash, Title, ist } from "../../ui";
-import { findProspects, saveSegment, setSegmentStatus } from "../actions";
+import { deleteSegment, findProspects, saveSegment, setSegmentStatus, suggestSectors, useIdea } from "../actions";
 import Tabs from "../Tabs";
 
 export const maxDuration = 300; // the search runs after the response, inside this route's time limit
@@ -43,6 +43,8 @@ export default async function Finder({ searchParams }: { searchParams: Promise<{
     db().from("sales_finder_runs").select("*").order("started_at", { ascending: false }).limit(100),
     db().from("sales_accounts").select("segment_id").limit(1000),
   ]);
+  const { data: ideas } = await db().from("sales_sector_ideas").select("*").order("created_at", { ascending: false }).limit(60);
+  const has = (sector: string, city: string) => segments.some((x) => x.sector.toLowerCase() === sector.toLowerCase() && x.city.toLowerCase() === city.toLowerCase());
   const byRun = (id: string) => ((runs.data ?? []) as Run[]).filter((r) => r.segment_id === id).slice(0, 3);
   const n = (id: string) => (counts.data ?? []).filter((c) => c.segment_id === id).length;
 
@@ -73,9 +75,33 @@ export default async function Finder({ searchParams }: { searchParams: Promise<{
           {byRun(seg.id).map((r) => <Result key={r.id} r={r} />)}
           <details className="more"><summary>Edit</summary>
             <form action={saveSegment} className="form"><Fields seg={seg} brands={brands} /><button className="btn">Save</button></form>
+            <form action={deleteSegment}><input type="hidden" name="id" value={seg.id} /><button className="btn ghost">Delete this sector and city (only if empty)</button></form>
           </details>
         </section>
       ))}
+      <section className="card" style={{ marginBottom: 14 }}>
+        <h2>Which sectors should I test?</h2>
+        <p className="muted small">AG-17 searches the web for sectors in a city that could buy your offer, each with a source. It takes about a minute; keep the page open.</p>
+        <form action={suggestSectors} className="form">
+          <label>Unit that sells<select name="brand_id" defaultValue="consulting">{brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+          <label>Offer<input name="offer" required maxLength={120} placeholder="e.g. Quick website" /></label>
+          <label>City<input name="city" required maxLength={80} placeholder="e.g. Kolkata" /></label>
+          <label>Country<input name="country" maxLength={60} defaultValue="India" /></label>
+          <button className="btn">Suggest sectors</button>
+        </form>
+        {(ideas ?? []).length > 0 && (
+          <table className="tbl"><tbody>
+            {(ideas ?? []).map((i) => (
+              <tr key={i.id}>
+                <td><strong>{i.sector}</strong><div className="muted small">{i.offer} · {i.city}</div></td>
+                <td className="small">{i.reason}<div><a href={i.source_url} target="_blank" rel="noreferrer noopener">source</a></div></td>
+                <td>{has(i.sector, i.city) ? <span className="muted small">added</span>
+                  : <form action={useIdea}><input type="hidden" name="id" value={i.id} /><button className="btn small-btn">Add</button></form>}</td>
+              </tr>
+            ))}
+          </tbody></table>
+        )}
+      </section>
       <section className="card">
         <h2>Add a sector and city</h2>
         <form action={saveSegment} className="form"><Fields brands={brands} /><button className="btn primary">Add</button></form>
