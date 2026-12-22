@@ -27,3 +27,5 @@ export async function loadVideo(item: Item, ctx: Ctx): Promise<{ bytes: Uint8Arr
 }
 
 export const videoUrl = (item: Item) => (item.media_refs ?? []).find((m) => m.kind === "video" && m.url)?.url ?? null;
+
+export const imageUrl = (item: Item) => (item.media_refs ?? []).find((m) => m.kind === "image" && m.url)?.url ?? null;
