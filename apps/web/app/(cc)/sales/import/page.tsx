@@ -5,6 +5,8 @@ import { Flash, Title } from "../../ui";
 import { importCsv } from "../actions";
 import Tabs from "../Tabs";
 
+export const maxDuration = 300; // up to 500 rows; the import also stops itself before this limit
+
 const TEMPLATE = "company,sector,city,website,contact name,role,email,phone,source,date\nSample Clinic One,Dental clinics,Kolkata,https://sample-one.example,Dr A,Owner,info@sample-one.example,9830000001,Public enquiry page,2026-12-22\nSample Clinic Two,Dental clinics,Kolkata,,,,,9830000002,Phone directory,22/12/2026\n";
 
 export default async function Import({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {

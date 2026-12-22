@@ -114,6 +114,39 @@ export async function seenOnPage(p: Pick<Prospect, "source_url" | "website" | "e
 
 export type AiResult = { text: string; urls: string[]; searches: number };
 
+// Plain messages for the common web search problems (shown on the Find prospects page instead of the raw API error).
+export const WEB_SEARCH_FIX = "Web search is not turned on for this Anthropic key. Turn on web search in Anthropic Console → Settings, then try again.";
+export const NO_PAGES = "No web pages came back, so web search may be off. Turn on web search in Anthropic Console → Settings, then try again.";
+export const isWebSearchOff = (status: number, message: string) => (status === 400 || status === 403) && /web.?search/i.test(message);
+// Also cleans up older failed runs that stored the raw API error.
+export const plainError = (msg: string | null) => (msg && /Claude API (400|403)\b.*web.?search/i.test(msg) ? WEB_SEARCH_FIX : msg);
+
+// One cheap test call (a single search) to find out whether web search works for the key.
+export async function testWebSearch(o: { key: string; model: string }, f: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const res = await f("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": o.key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model: o.model, max_tokens: 100, messages: [{ role: "user", content: "Search the web once for: Anthropic. Then reply with the single word ok." }],
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 1, blocked_domains: BLOCKED }],
+      }),
+      signal: AbortSignal.timeout(45_000),
+    });
+    const body = await res.json().catch(() => null) as { content?: any[]; error?: { message?: string } } | null;
+    if (!res.ok) {
+      const m = body?.error?.message ?? "no detail";
+      if (isWebSearchOff(res.status, m)) return { ok: false, message: WEB_SEARCH_FIX };
+      if (res.status === 401) return { ok: false, message: "The Anthropic key was not accepted (401). Check ANTHROPIC_API_KEY in Vercel." };
+      return { ok: false, message: `Claude API ${res.status}: ${m}` };
+    }
+    const hit = (body?.content ?? []).some((b) => b.type === "web_search_tool_result" && Array.isArray(b.content) && b.content.length > 0);
+    return hit ? { ok: true } : { ok: false, message: NO_PAGES };
+  } catch (e) {
+    return { ok: false, message: `Could not reach the Claude API: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
 // Claude Messages API with the server-side web search tool; resumes a paused turn.
 export async function searchWithClaude(o: { key: string; model: string; system: string; user: string; maxSearches?: number; timeoutMs?: number }, f: typeof fetch = fetch): Promise<AiResult> {
   const messages: unknown[] = [{ role: "user", content: o.user }];
@@ -131,7 +164,10 @@ export async function searchWithClaude(o: { key: string; model: string; system: 
       signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now())),
     });
     const body = await res.json().catch(() => null) as { content?: any[]; stop_reason?: string; usage?: any; error?: { message?: string } } | null;
-    if (!res.ok) throw new Error(`Claude API ${res.status}: ${body?.error?.message ?? "no detail"}`);
+    if (!res.ok) {
+      const m = body?.error?.message ?? "no detail";
+      throw new Error(isWebSearchOff(res.status, m) ? WEB_SEARCH_FIX : `Claude API ${res.status}: ${m}`);
+    }
     for (const block of body?.content ?? []) {
       if (block.type === "web_search_tool_result") {
         if (Array.isArray(block.content)) for (const r of block.content) { if (r.url) urls.add(r.url); }
@@ -144,7 +180,7 @@ export async function searchWithClaude(o: { key: string; model: string; system: 
     if (body?.stop_reason !== "pause_turn") break;
     messages.push({ role: "assistant", content: body.content });
   }
-  if (!urls.size) throw new Error("Web search returned no pages. Check that web search is enabled for the Anthropic API key.");
+  if (!urls.size) throw new Error(NO_PAGES);
   return { text, urls: [...urls], searches };
 }
 

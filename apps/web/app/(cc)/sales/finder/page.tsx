@@ -3,7 +3,8 @@ import { listBrands } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { listSegments, MAX_PER_RUN, STALE_MS, type Run, type Segment } from "@/lib/salesStore";
 import { Flash, Title, ist } from "../../ui";
-import { deleteSegment, findProspects, saveSegment, setSegmentStatus, suggestSectors, useIdea } from "../actions";
+import { plainError } from "@/lib/salesFinder";
+import { checkWebSearch, deleteSegment, findProspects, saveSegment, setSegmentStatus, suggestSectors, useIdea } from "../actions";
 import Tabs from "../Tabs";
 
 export const maxDuration = 300; // the search runs after the response, inside this route's time limit
@@ -27,7 +28,7 @@ function Fields({ seg, brands }: { seg?: Segment; brands: { id: string; name: st
 function Result({ r }: { r: Run }) {
   const stale = r.status === "running" && Date.now() - Date.parse(r.started_at) > STALE_MS;
   if (r.status === "running" && !stale) return <p className="small"><span className="dot s-warn" />Searching since {ist(r.started_at)}. Reload in a minute.</p>;
-  if (stale || r.status === "error") return <p className="small err">{ist(r.started_at)}: search failed. {r.error ?? "Timed out"}</p>;
+  if (stale || r.status === "error") return <p className="small err">{ist(r.started_at)}: search failed. {plainError(r.error) ?? "Timed out"}</p>;
   return (
     <details className="small">
       <summary>{ist(r.started_at)}: {r.added} added, {r.duplicates} duplicate, {r.suppressed} blocked, {r.rejected.length} rejected ({r.searches} web searches)</summary>
@@ -53,6 +54,11 @@ export default async function Finder({ searchParams }: { searchParams: Promise<{
       <Title eyebrow="Sales · AG-17" title="Find" em="prospects" sub="Searches public web pages. Every business is saved with its source link. Check the source before you contact anyone." />
       <Tabs on="/sales/finder" />
       <Flash ok={sp.ok} err={sp.err} />
+      <section className="card" style={{ marginBottom: 14 }}>
+        <h2>Web search check</h2>
+        <p className="muted small">Run this once before the first search. It makes one small test call and tells you whether web search is on for the Anthropic key.</p>
+        <form action={checkWebSearch}><button className="btn">Check web search</button></form>
+      </section>
       {segments.map((seg) => (
         <section key={seg.id} className="card" style={{ marginBottom: 14 }}>
           <h2>{seg.sector} · {seg.city} {seg.status === "paused" && <span className="tag">paused</span>}</h2>

@@ -7,7 +7,9 @@ import { isSignedIn } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canApproveDivision, currentUser } from "@/lib/session";
 import { isStage, normEmail, normPhone, readCsvLeads, STAGE_LABEL, suppressionValue, todayIst, webUrl } from "@/lib/salesRules";
-import { executeRun, leadBook, listSegments, startRun, suggestSectors as runSuggest } from "@/lib/salesStore";
+import { addManualContact, executeRun, leadBook, listSegments, startRun, suggestSectors as runSuggest } from "@/lib/salesStore";
+import { testWebSearch } from "@/lib/salesFinder";
+import { cfg } from "@/lib/config";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const s = (f: FormData, k: string, n = 500) => String(f.get(k) ?? "").trim().slice(0, n);
@@ -67,6 +69,7 @@ export async function findProspects(f: FormData) {
 }
 
 export async function importCsv(f: FormData) {
+  const started = Date.now();
   await guard();
   const segId = s(f, "segment_id");
   const seg = UUID.test(segId) ? (await listSegments()).find((x) => x.id === segId) : undefined;
@@ -78,22 +81,27 @@ export async function importCsv(f: FormData) {
   if (!rows.length) return back("/sales/import", problems.slice(0, 5).join(" · ") || "No rows found", "err");
   if (rows.length > 500) return back("/sales/import", "Import at most 500 rows at a time", "err");
 
+  // Time budget: the page allows 300 s; stop at 220 s so the result can still be reported.
   const book = await leadBook();
-  let added = 0;
+  const inputs = rows.map((r) => ({
+    brand_id: seg.brand_id, offer: seg.offer, segment_id: seg.id, company: r.company.slice(0, 120),
+    sector: r.sector || seg.sector, city: r.city || seg.city, website: webUrl(r.website),
+    source_url: /^https?:\/\//i.test(r.source) ? webUrl(r.source) : null, source_note: r.source.slice(0, 500), captured_on: r.date, added_by: "csv" as const,
+    contact: { name: r.name.slice(0, 80), role: r.role.slice(0, 80), email: normEmail(r.email), phone: normPhone(r.phone), verified: false },
+  }));
+  const { results, stopped } = await book.addMany(inputs, { budgetMs: 220_000 - (Date.now() - started) });
+  let added = 0, handled = 0;
   const dup: string[] = [], out: string[] = [];
-  for (const r of rows) {
-    const link = /^https?:\/\//i.test(r.source) ? webUrl(r.source) : null;
-    const res = await book.add({
-      brand_id: seg.brand_id, offer: seg.offer, segment_id: seg.id, company: r.company.slice(0, 120),
-      sector: r.sector || seg.sector, city: r.city || seg.city, website: webUrl(r.website),
-      source_url: link, source_note: r.source.slice(0, 500), captured_on: r.date, added_by: "csv",
-      contact: { name: r.name.slice(0, 80), role: r.role.slice(0, 80), email: normEmail(r.email), phone: normPhone(r.phone), verified: false },
-    });
-    if (res === "added") added++; else (res === "duplicate" ? dup : out).push(`${r.company} (row ${r.line})`);
-  }
-  await audit(seg.brand_id, "sales_import", "sales_segment", seg.id, { rows: rows.length, added, duplicates: dup.length, suppressed: out.length, skipped: problems.length });
+  results.forEach((res, i) => {
+    if (res === "pending") return;
+    handled++;
+    if (res === "added") added++; else (res === "duplicate" ? dup : out).push(`${rows[i].company} (row ${rows[i].line})`);
+  });
+  await audit(seg.brand_id, "sales_import", "sales_segment", seg.id, { rows: rows.length, handled, added, duplicates: dup.length, suppressed: out.length, skipped: problems.length, stopped });
   const list = (label: string, x: string[]) => (x.length ? ` ${x.length} ${label}: ${x.slice(0, 10).join(", ")}${x.length > 10 ? "…" : ""}.` : "");
-  back("/sales/import", `Added ${added}.${list("duplicate(s)", dup)}${list("on the do-not-contact list", out)}${list("row(s) skipped", problems)}`);
+  const tail = `Added ${added}.${list("duplicate(s)", dup)}${list("on the do-not-contact list", out)}${list("row(s) skipped", problems)}`;
+  if (stopped) return back("/sales/import", `Imported ${handled} of ${rows.length}; import the same file again to continue. ${tail}`, "err");
+  back("/sales/import", tail);
 }
 
 export async function saveOpportunity(f: FormData) {
@@ -148,9 +156,12 @@ export async function addContact(f: FormData) {
   const basis = s(f, "basis", 300);
   if (!email && !phone) return back(`/sales/${id}`, "Give a valid email or phone", "err");
   if (!basis) return back(`/sales/${id}`, "Say where this contact came from", "err");
-  const { error } = await db().from("sales_contacts").insert({ account_id: id, name: s(f, "name", 80), role: s(f, "role", 80), email, phone, basis });
-  if (!error) await audit(null, "sales_contact_add", "sales_account", id, {});
-  back(`/sales/${id}`, error?.message ?? "Contact added", error ? "err" : "ok");
+  const path = `/sales/${id}`;
+  const r = await addManualContact(id, { name: s(f, "name", 80), role: s(f, "role", 80), email, phone, basis });
+  if (r === "suppressed") return back(path, "This contact is on the do-not-contact list", "err");
+  if (r === "duplicate") return back(path, "This email or phone is already saved on this business. Nothing added.");
+  await audit(null, "sales_contact_add", "sales_account", id, {});
+  back(path, "Contact added");
 }
 
 export async function addSuppression(f: FormData) {
@@ -243,4 +254,13 @@ export async function deleteSegment(f: FormData) {
   if (error) return back("/sales/finder", error.message, "err");
   await audit(null, "sales_segment_delete", "sales_segment", id, {});
   back("/sales/finder", "Deleted");
+}
+
+// One cheap test call (one search) so you know before the first Find prospects whether web search is on for the key.
+export async function checkWebSearch() {
+  await guard();
+  if (!cfg.anthropicKey) return back("/sales/finder", "ANTHROPIC_API_KEY is not set in Vercel.", "err");
+  const r = await testWebSearch({ key: cfg.anthropicKey, model: cfg.claudeModel });
+  if (!r.ok) return back("/sales/finder", r.message, "err");
+  back("/sales/finder", "Web search is on");
 }
