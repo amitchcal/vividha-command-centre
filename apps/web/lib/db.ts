@@ -11,3 +11,6 @@ export function db(): SupabaseClient {
   }
   return client;
 }
+
+// Tests only: swap in an in-memory client.
+export function setDbForTests(c: unknown) { client = c as SupabaseClient; }

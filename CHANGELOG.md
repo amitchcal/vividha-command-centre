@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1 · 22 Dec 2026 (branch sales/phase-1b)
+- **Sales, phase 1b.** "Which sectors should I test?" suggests sectors for a city from web research, each with a source link; one click adds it as a sector and city.
+- **Delete** a business (with confirmation) and delete an empty sector and city. Opt-outs are always kept.
+- **CSV template** download on the Import page.
+- **Tests:** end-to-end sales test (`scripts/test-sales.mts`) added to `npm test`.
+- **Database:** migration `20261222000030_sales_sector_ideas` adds `sales_sector_ideas`. No marketing table changed.
+
 ## 0.9.0 · 21 Dec 2026 (branch sales/phase-1)
 - **Sales, phase 1: Lead generation.** New pages under `/sales`: pipeline board (S-02), Find prospects with sector and city settings (S-10, S-12), CSV import (S-01), Do not contact (S-03).
 - **AG-17 Prospect Finder** runs inside the Command Centre on Claude web search (no n8n change). **AG-09 score** is rule based (0 to 100) with the reasons shown.

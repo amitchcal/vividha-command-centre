@@ -1,7 +1,7 @@
 // Sales data access (server only). Every lead goes in through addLead, so duplicates and opt-outs are always checked.
 import { cfg } from "./config";
 import { db } from "./db";
-import { buildPrompt, checkProspects, readJson, searchWithClaude, seenOnPage } from "./salesFinder";
+import { buildPrompt, buildSectorPrompt, checkProspects, checkSectors, readJson, searchWithClaude, seenOnPage } from "./salesFinder";
 import { cityKey, domainOf, isSuppressed, nameKey, ownDomain, scoreLead, todayIst, type Suppression } from "./salesRules";
 
 export const MAX_PER_RUN = 15;
@@ -136,4 +136,22 @@ export async function executeRun(runId: string) {
   } catch (e) {
     await done({ status: "error", error: (e instanceof Error ? e.message : String(e)).slice(0, 500) });
   }
+}
+
+// Suggests sectors for an offer and city. Runs while the page waits (about a minute). Replaces earlier ideas for the same offer and city.
+export async function suggestSectors(brandId: string, offer: string, city: string, country: string): Promise<{ added: number } | { error: string }> {
+  if (!cfg.anthropicKey) return { error: "ANTHROPIC_API_KEY is not set in Vercel." };
+  const since = new Date(Date.now() - 10 * 60_000).toISOString();
+  const { count, error: e0 } = await db().from("sales_sector_ideas").select("id", { count: "exact", head: true })
+    .eq("brand_id", brandId).ilike("offer", offer).ilike("city", city).gte("created_at", since);
+  fail(e0);
+  if (count) return { error: "Sectors for this offer and city were suggested in the last 10 minutes. See the list below." };
+  const have = (await listSegments()).filter((s) => cityKey(s.city) === cityKey(city)).map((s) => s.sector);
+  const p = buildSectorPrompt({ offer, city, country, have });
+  const ai = await searchWithClaude({ key: cfg.anthropicKey, model: cfg.claudeModel, ...p, maxSearches: 5, timeoutMs: 200_000 });
+  const ideas = checkSectors(readJson(ai.text, "sectors"), ai.urls);
+  if (!ideas.length) return { error: "No sector came back with a usable source. Try again, or add a sector yourself." };
+  fail((await db().from("sales_sector_ideas").delete().eq("brand_id", brandId).ilike("offer", offer).ilike("city", city)).error);
+  fail((await db().from("sales_sector_ideas").insert(ideas.map((i) => ({ ...i, brand_id: brandId, offer, city, country })))).error);
+  return { added: ideas.length };
 }

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { isSuppressed, STAGE_LABEL, STAGES } from "@/lib/salesRules";
 import { listSuppressions } from "@/lib/salesStore";
 import { Flash, Title, ist } from "../../ui";
-import { addContact, addNote, doNotContact, saveOpportunity } from "../actions";
+import { addContact, addNote, deleteAccount, doNotContact, saveOpportunity } from "../actions";
 import Tabs from "../Tabs";
 
 export default async function Account({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
@@ -86,6 +86,13 @@ export default async function Account({ params, searchParams }: { params: Promis
               <form action={doNotContact} className="form"><input type="hidden" name="account_id" value={id} /><label>Reason (optional)<input name="reason" maxLength={300} /></label><button className="btn">Do not contact</button></form>
             </section>
           )}
+          <section className="card">
+            <h2>Delete</h2>
+            <p className="muted small">Removes this business, its contacts and history. Use for test data or mistakes. Opt-outs stay on the do-not-contact list.</p>
+            <form action={deleteAccount} className="form"><input type="hidden" name="account_id" value={id} />
+              <label className="check"><input type="checkbox" name="confirm" value="yes" required /> Yes, delete this business</label>
+              <button className="btn">Delete</button></form>
+          </section>
           <Link href="/sales" className="btn ghost">Back to pipeline</Link>
         </div>
       </div>
