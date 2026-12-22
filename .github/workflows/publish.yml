@@ -19,8 +19,8 @@ on:
       youtube_privacy:
         description: "YouTube visibility for this run"
         type: choice
-        options: [private, unlisted, public]
-        default: private
+        options: [public, unlisted, private]
+        default: public
 permissions:
   contents: read
 concurrency:
