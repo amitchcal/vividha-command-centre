@@ -195,7 +195,7 @@ if C.get("beats"):
                 while True:
                     ok, f = cap.read()
                     if not ok: break
-                    fr.append(cv2.resize(f, (W, H), interpolation=cv2.INTER_LINEAR))
+                    fr.append(cv2.imencode(".jpg", cv2.resize(f, (W, H), interpolation=cv2.INTER_LINEAR), [cv2.IMWRITE_JPEG_QUALITY, 93])[1])  # JPEG in memory: many clips fit in RAM
                 vis = ("clip", fr, cap.get(5) or 24)
             else:
                 img = cv2.imread(b["visual"])
@@ -220,10 +220,10 @@ def beat_frame(t):
     kind, *v = b["vis"]; p = (t - b["vstart"]) / max(b["vend"] - b["vstart"], 0.1)
     if kind == "clip":
         fr, fps = v; i = int((t - b["vstart"]) * fps)
-        if i < len(fr): return fr[i].copy(), b
+        if i < len(fr): return cv2.imdecode(fr[i], cv2.IMREAD_COLOR), b
         z = 1.0 + 0.04 * min((i - len(fr)) / (fps * 4), 1)            # hold last frame with a slow push
         M = cv2.getRotationMatrix2D((W / 2, H * 0.55), 0, z)
-        return cv2.warpAffine(fr[-1], M, (W, H), borderMode=cv2.BORDER_REFLECT), b
+        return cv2.warpAffine(cv2.imdecode(fr[-1], cv2.IMREAD_COLOR), M, (W, H), borderMode=cv2.BORDER_REFLECT), b
     if kind == "px":
         img, d, X, Y = v[0]; return px_frame(img, d, X, Y, min(p, 1.0), dirn=1 if BEATS.index(b) % 2 else -1), b
     M = cv2.getRotationMatrix2D((W / 2, H * 0.45), 0, 1.0 + 0.07 * p)
