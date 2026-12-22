@@ -1,21 +1,37 @@
-# Temporary: upload a finished Short to Supabase storage (deleted after use)
+# Temporary: make the Day 2 and Day 3 Shorts public (deleted after use)
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
-    paths: ["tmp-asr/final-d3.mp4", ".github/workflows/asr-tmp.yml"]
+    paths: [".github/workflows/asr-tmp.yml"]
 jobs:
-  upload:
+  yt:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
       - env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SK: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          K: ${{ secrets.COMPOSIO_API_KEY }}
         run: |
-          P="vividha/studio/0ea6e42b-d3-$(date +%s).mp4"
-          code=$(curl -s -o resp.txt -w "%{http_code}" -X POST "$SUPABASE_URL/storage/v1/object/media/$P" \
-            -H "apikey: $SK" -H "authorization: Bearer $SK" -H "content-type: video/mp4" -H "x-upsert: true" \
-            --data-binary @tmp-asr/final-d3.mp4)
-          echo "HTTP $code"; echo "PUBLIC_PATH=media/$P"; test "$code" = "200"
+          python3 - <<'PY'
+          import os, json, urllib.request
+          H = {"x-api-key": os.environ["K"], "content-type": "application/json"}
+          def proxy(endpoint, method, body=None):
+              req = {"connected_account_id": "ca_2VK5oTbyymo9", "user_id": "pg-test-0038c62c-53c7-40ec-8d28-91883691a1f9", "endpoint": endpoint, "method": method}
+              if body is not None: req["body"] = body
+              r = urllib.request.Request("https://backend.composio.dev/api/v3.1/tools/execute/proxy", method="POST", headers=H, data=json.dumps(req).encode())
+              try:
+                  with urllib.request.urlopen(r) as x: return json.loads(x.read())
+              except urllib.error.HTTPError as e: return {"_error": e.code, "_body": e.read().decode()[:500]}
+          ids = ["LGXZK87YKTc", "9STyn2kEUnI"]
+          g = proxy("https://www.googleapis.com/youtube/v3/videos?part=status,snippet&id=" + ",".join(ids), "GET")
+          d = g.get("data", g)
+          for it in d.get("items", []): print("BEFORE", it["id"], it["status"].get("privacyStatus"), it["snippet"]["channelTitle"])
+          for it in d.get("items", []):
+              if it["status"].get("privacyStatus") != "public":
+                  st = dict(it["status"]); st["privacyStatus"] = "public"
+                  st = {k: st[k] for k in ("privacyStatus", "selfDeclaredMadeForKids", "embeddable", "license", "publicStatsViewable") if k in st}
+                  u = proxy("https://www.googleapis.com/youtube/v3/videos?part=status", "PUT", {"id": it["id"], "status": st})
+                  print("UPDATE", it["id"], json.dumps(u.get("data", u))[:300])
+          g = proxy("https://www.googleapis.com/youtube/v3/videos?part=status&id=" + ",".join(ids), "GET")
+          for it in g.get("data", g).get("items", []): print("AFTER", it["id"], it["status"].get("privacyStatus"))
+          PY
