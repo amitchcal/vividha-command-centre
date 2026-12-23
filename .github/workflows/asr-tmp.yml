@@ -1,43 +1,21 @@
-# Temporary: eye landmarks per frame for glasses-glare reduction (deleted after use)
+# Temporary: upload a finished Short to Supabase storage (deleted after use)
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
-    paths: [".github/workflows/asr-tmp.yml"]
-permissions:
-  contents: write
+    paths: ["tmp-asr/final-*.mp4"]
 jobs:
-  eyes:
+  upload:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgles2 libgl1
-      - run: pip install -q mediapipe opencv-python-headless
-      - run: |
-          curl -sSL -o fl.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
-          python - <<'PY'
-          import cv2, json, mediapipe as mp
-          from mediapipe.tasks import python as mpt
-          from mediapipe.tasks.python import vision
-          lm = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(
-              base_options=mpt.BaseOptions(model_asset_path="fl.task"), running_mode=vision.RunningMode.VIDEO, num_faces=1))
-          cap = cv2.VideoCapture("tmp-asr/face600.mp4"); fps = cap.get(5); out = []; i = 0
-          IDX = {"L": [33, 133, 159, 145, 70, 105, 107, 116], "R": [362, 263, 386, 374, 300, 334, 336, 345]}
-          while True:
-              ok, f = cap.read()
-              if not ok: break
-              r = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB)), int(i * 1000 / fps))
-              if r.face_landmarks:
-                  p = r.face_landmarks[0]
-                  out.append({k: [[round(p[j].x * 600, 1), round(p[j].y * 600, 1)] for j in v] for k, v in IDX.items()})
-              else:
-                  out.append(None)
-              i += 1
-          json.dump(out, open("tmp-asr/eyes.json", "w")); print("frames", i, "found", sum(x is not None for x in out))
-          PY
-      - run: |
-          git config user.name "asr-bot"; git config user.email "asr-bot@users.noreply.github.com"
-          git add tmp-asr/eyes.json; git commit -m "tmp: eyes [skip ci]"; git push
+      - env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SK: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          P="vividha/studio/0ea6e42b-d4-1798033435.mp4"
+          code=$(curl -s -o resp.txt -w "%{http_code}" -X POST "$SUPABASE_URL/storage/v1/object/media/$P" \
+            -H "apikey: $SK" -H "authorization: Bearer $SK" -H "content-type: video/mp4" -H "x-upsert: true" \
+            --data-binary @tmp-asr/final-d4.mp4)
+          echo "HTTP $code"; echo "PUBLIC_PATH=media/$P"; test "$code" = "200"
