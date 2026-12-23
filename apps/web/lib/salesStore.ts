@@ -1,14 +1,15 @@
 // Sales data access (server only). Every lead goes in through addLead, so duplicates and opt-outs are always checked.
 import { cfg } from "./config";
 import { db } from "./db";
-import { buildPrompt, buildSectorPrompt, checkProspects, checkSectors, readJson, searchWithClaude, seenOnPage } from "./salesFinder";
-import { cityKey, domainOf, isSuppressed, nameKey, ownDomain, scoreLead, todayIst, type Suppression } from "./salesRules";
+import { buildPrompt, buildSectorPrompt, checkProspects, checkSectors, readJson, searchWithClaude, seenOnPage, type Signal } from "./salesFinder";
+import { auditSite, isAudit } from "./salesAudit";
+import { cityKey, domainOf, isSuppressed, nameKey, needFromSignal, ownDomain, scoreLead, todayIst, type Suppression } from "./salesRules";
 
 export const MAX_PER_RUN = 15;
 export const MAX_RUNS_PER_DAY = 25;   // cost guard: each run is up to 10 web searches plus one long reply
 export const STALE_MS = 6 * 60_000;
 
-export type Segment = { id: string; brand_id: string; offer: string; sector: string; city: string; country: string; ideal: string; status: "active" | "paused" };
+export type Segment = { id: string; brand_id: string; offer: string; sector: string; city: string; country: string; ideal: string; status: "active" | "paused"; signal: Signal };
 export type Run = {
   id: string; segment_id: string; status: "running" | "done" | "error"; requested: number; found: number; added: number;
   duplicates: number; suppressed: number; rejected: { company: string; why: string }[]; searches: number; error: string | null; started_at: string;
@@ -28,7 +29,7 @@ async function all<T>(table: string, columns: string): Promise<T[]> {
 }
 
 export async function listSegments(): Promise<Segment[]> {
-  const { data, error } = await db().from("sales_segments").select("id,brand_id,offer,sector,city,country,ideal,status").order("status").order("sector");
+  const { data, error } = await db().from("sales_segments").select("id,brand_id,offer,sector,city,country,ideal,status,signal").order("status").order("sector");
   fail(error);
   return (data ?? []) as Segment[];
 }
@@ -40,6 +41,7 @@ export type LeadInput = {
   website: string | null; source_url: string | null; source_note: string; captured_on: string; added_by: "finder" | "csv" | "manual";
   contact: { name: string; role: string; email: string | null; phone: string | null; verified: boolean };
   need?: number; evidence?: string;
+  signals?: { rating: number | null; review_count: number | null; review_source: string | null; site_score: number | null; site_audit: unknown | null };
 };
 
 export type AddResult = "added" | "duplicate" | "suppressed";
@@ -77,6 +79,7 @@ export async function leadBook() {
     brand_id: x.brand_id, segment_id: x.segment_id, company: x.company, name_key: nameKey(x.company), sector: x.sector,
     city: x.city, city_key: cityKey(x.city), website: x.website, domain, source_url: x.source_url, source_note: x.source_note,
     captured_on: x.captured_on, added_by: x.added_by,
+    ...(x.signals ? { rating: x.signals.rating, review_count: x.signals.review_count, review_source: x.signals.review_source, site_score: x.signals.site_score, site_audit: x.signals.site_audit } : {}),
   });
   const hasContact = (x: LeadInput) => !!(x.contact.email || x.contact.phone || x.contact.name);
   const contactRow = (x: LeadInput, id: string) => ({
@@ -201,18 +204,26 @@ export async function executeRun(runId: string) {
     if (!seg) throw new Error("Sector and city not found");
     const book = await leadBook();
     const exclude = book.accounts.filter((a) => a.brand_id === seg.brand_id && a.city_key === cityKey(seg.city)).map((a) => a.company).slice(-200);
-    const p = buildPrompt({ ...seg, count: run!.requested, exclude });
+    const p = buildPrompt({ ...seg, count: run!.requested, exclude, signal: seg.signal });
     const ai = await searchWithClaude({ key: cfg.anthropicKey, model: cfg.claudeModel, ...p });
     const raw = readJson(ai.text);
-    const { ok, rejected } = checkProspects(raw, ai.urls, run!.requested);
-    const checked = await Promise.all(ok.map(async (x) => ({ x, seen: await seenOnPage(x) })));
+    const { ok, rejected } = checkProspects(raw, ai.urls, run!.requested, seg.signal);
+    // Own-site check for every prospect with a website (about 10 small page reads). weak_seo keeps only sites that need work.
+    const checked = await Promise.all(ok.map(async (x) => ({ x, seen: await seenOnPage(x), audit: x.website ? await auditSite(x.website) : null })));
 
     let added = 0, duplicates = 0, suppressed = 0;
-    for (const { x, seen } of checked) {
+    for (const { x, seen, audit } of checked) {
+      const good = audit && isAudit(audit) ? audit : null;
+      const need = needFromSignal(seg.signal, { need: x.need, hasSite: !!x.website, rating: x.rating, reviews: x.review_count, siteScore: good?.score ?? null, auditFailed: !!audit && !good });
+      if (seg.signal !== "any" && need === 0) { rejected.push({ company: x.company, why: seg.signal === "weak_seo" ? `site already well set up (score ${good?.score})` : "signal not met" }); continue; }
+      const note = seg.signal === "no_website" ? `No website found. Rating ${x.rating} from ${x.review_count ?? "?"} ratings (${x.review_source}). ${x.evidence}`
+        : seg.signal === "weak_seo" && good ? `Site search score ${good.score}/100: ${good.issues.slice(0, 3).join("; ") || "no issues"}. ${x.evidence}`
+        : seg.signal === "weak_seo" && audit && !good ? `Site could not be checked (${(audit as { error: string }).error}). ${x.evidence}` : x.evidence;
       const r = await book.add({
         brand_id: seg.brand_id, offer: seg.offer, segment_id: seg.id, company: x.company, sector: seg.sector, city: seg.city,
         website: x.website, source_url: x.source_url, source_note: x.source_url, captured_on: todayIst(), added_by: "finder",
-        need: x.need, evidence: x.evidence,
+        need, evidence: note,
+        signals: { rating: x.rating, review_count: x.review_count, review_source: x.review_source, site_score: good?.score ?? null, site_audit: good },
         // "Verified" means every contact we hold for them was found on the page.
         contact: { name: x.contact_name, role: x.contact_role, email: x.email, phone: x.phone, verified: !!(x.email || x.phone) && (!x.email || seen.email) && (!x.phone || seen.phone) },
       });

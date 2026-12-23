@@ -9,6 +9,7 @@ import { canApproveDivision, currentUser } from "@/lib/session";
 import { isStage, normEmail, normPhone, readCsvLeads, STAGE_LABEL, suppressionValue, todayIst, webUrl } from "@/lib/salesRules";
 import { addManualContact, executeRun, leadBook, listSegments, startRun, suggestSectors as runSuggest } from "@/lib/salesStore";
 import { testWebSearch } from "@/lib/salesFinder";
+import { decideDraft, draftOutreach, editDraft, markSent } from "@/lib/salesOutreach";
 import { cfg } from "@/lib/config";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,6 +30,7 @@ export async function saveSegment(f: FormData) {
   const row = {
     brand_id: s(f, "brand_id"), offer: s(f, "offer", 120), sector: s(f, "sector", 120), city: s(f, "city", 80),
     country: s(f, "country", 60) || "India", ideal: s(f, "ideal", 600),
+    signal: ["no_website", "weak_seo"].includes(s(f, "signal")) ? s(f, "signal") : "any",
   };
   if (!row.brand_id || !row.offer || !row.sector || !row.city) return back("/sales/finder", "Give the unit, offer, sector and city", "err");
   const id = s(f, "id");
@@ -263,4 +265,78 @@ export async function checkWebSearch() {
   const r = await testWebSearch({ key: cfg.anthropicKey, model: cfg.claudeModel });
   if (!r.ok) return back("/sales/finder", r.message, "err");
   back("/sales/finder", "Web search is on");
+}
+
+// ---- Phase 2: signals and outreach drafts. Nothing here sends mail. ----
+
+// The two small-business searches: well-rated with no website, and a website with weak search set-up. Offer and ideal can be edited after.
+export async function addPresets(f: FormData) {
+  await guard();
+  const brand = s(f, "brand_id") || "consulting", city = s(f, "city", 80), country = s(f, "country", 60) || "India";
+  if (!city) return back("/sales/finder", "Give the city", "err");
+  const offer = s(f, "offer", 120) || "Website, search set-up and WhatsApp mini CRM";
+  const rows = [
+    { sector: "Well-rated local businesses with no website", signal: "no_website",
+      ideal: "Established owner-run businesses (clinics, salons, jewellers, coaching centres, restaurants, repair and service firms) rated 4.0 or better with 20+ ratings, with full premises and steady customers, so they can pay." },
+    { sector: "Established local businesses with a weak website", signal: "weak_seo",
+      ideal: "Established owner-run businesses that can pay (steady customers, good ratings) whose own website is thin, slow to find or not set up for search." },
+  ].map((r) => ({ ...r, brand_id: brand, offer, city, country }));
+  let added = 0;
+  for (const r of rows) {
+    const { data, error } = await db().from("sales_segments").insert(r).select("id").maybeSingle();
+    if (error && error.code !== "23505") return back("/sales/finder", error.message, "err");
+    if (data) { added++; await audit(brand, "sales_segment_add", "sales_segment", data.id, { signal: r.signal, city }); }
+  }
+  back("/sales/finder", added ? `${added} search${added > 1 ? "es" : ""} added for ${city}. Press Find prospects on each.` : "Both already exist for this city and unit");
+}
+
+export async function draftEmail(f: FormData) {
+  await guard();
+  const id = s(f, "opportunity_id"), to = s(f, "back") === "followups" ? "/sales/followups" : "/sales/outreach";
+  if (!UUID.test(id)) return back(to, "Bad request", "err");
+  let r;
+  try { r = await draftOutreach(id); } catch (e) { r = { error: e instanceof Error ? e.message : String(e) }; }
+  if ("error" in r) return back(to, r.error, "err");
+  await audit(null, "sales_draft", "sales_outreach_draft", r.id, { opportunity: id });
+  back("/sales/outreach", "Draft written. Read it, edit if needed, then approve.");
+}
+
+export async function approveDraft(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/sales/outreach", "Bad request", "err");
+  const r = await decideDraft(id, true);
+  await audit(null, "sales_draft_" + r, "sales_outreach_draft", id, {});
+  if (r === "suppressed") return back("/sales/outreach", "This business is on the do-not-contact list. The draft was rejected.", "err");
+  if (r === "not_pending") return back("/sales/outreach", "That draft is no longer waiting", "err");
+  back("/sales/outreach", "Approved. Copy it, send it from your mailbox, then press Mark sent.");
+}
+
+export async function rejectDraft(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/sales/outreach", "Bad request", "err");
+  const r = await decideDraft(id, false, s(f, "reason", 300));
+  await audit(null, "sales_draft_" + r, "sales_outreach_draft", id, {});
+  back("/sales/outreach", r === "rejected" ? "Rejected. You can ask for a new draft." : "That draft is no longer waiting", r === "rejected" ? "ok" : "err");
+}
+
+export async function saveDraft(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/sales/outreach", "Bad request", "err");
+  const r = await editDraft(id, s(f, "subject", 80), s(f, "body", 2000));
+  if ("error" in r) return back("/sales/outreach", r.error, "err");
+  await audit(null, "sales_draft_edit", "sales_outreach_draft", id, {});
+  back("/sales/outreach", "Saved");
+}
+
+export async function markDraftSent(f: FormData) {
+  await guard();
+  const id = s(f, "id");
+  if (!UUID.test(id)) return back("/sales/outreach", "Bad request", "err");
+  const r = await markSent(id);
+  if ("error" in r) return back("/sales/outreach", r.error, "err");
+  await audit(null, "sales_draft_sent_by_hand", "sales_outreach_draft", id, {});
+  back("/sales/outreach", r.next ? `Marked sent. The next email is due ${r.next}; see Follow-ups.` : "Marked sent. That was the last email.");
 }

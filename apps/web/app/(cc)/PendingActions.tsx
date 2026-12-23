@@ -73,7 +73,8 @@ function Row({ r, compact }: { r: PendingRow; compact: boolean }) {
       {!compact && <td className="small muted nowrap">{istTime(r.requested_at)}</td>}
       {!compact && <td className="small nowrap">{age(r.requested_at)}</td>}
       <td className="act">
-        {r.kind === "week" ? <a className="btn small-btn primary" href={r.href}>Review week</a>
+        {r.kind === "sales" ? <a className="btn small-btn primary" href={r.href}>Review draft</a>
+          : r.kind === "week" ? <a className="btn small-btn primary" href={r.href}>Review week</a>
           : r.review ? <a className="btn small-btn primary" href={r.href}>Review email</a>
           : r.kind === "failed" ? <a className="btn small-btn" href={`/api/open/${r.id}`}>Open to retry</a>
           : mode === "idle" ? (

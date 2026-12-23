@@ -10,12 +10,28 @@ const blockedUrl = (u: string) => {
   return BLOCKED.some((b) => d === b || d.endsWith(`.${b}`)) || /(^|\.)google\.[a-z.]+\/maps|maps\.google\.|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(u.replace(/^https?:\/\//, ""));
 };
 
-export type Brief = { offer: string; sector: string; city: string; country: string; ideal: string; count: number; exclude: string[] };
+export type Signal = "any" | "no_website" | "weak_seo";
+export type Brief = { offer: string; sector: string; city: string; country: string; ideal: string; count: number; exclude: string[]; signal?: Signal };
 
 export type Prospect = {
   company: string; website: string | null; source_url: string; evidence: string; need: number;
   contact_name: string; contact_role: string; email: string | null; phone: string | null;
+  rating: number | null; review_count: number | null; review_source: string | null;
 };
+
+// What each lead signal asks the searcher to look for. Google Maps itself is never used; ratings come from other public pages.
+export function signalLines(signal: Signal): string[] {
+  if (signal === "no_website") return [
+    "Look for established, owner-run businesses that customers rate well (4.0 or better with at least 20 ratings) but that have NO website of their own:",
+    "only a directory listing or social page. Take the rating and count from a public listing page you retrieved (for example Justdial, Sulekha, IndiaMART, or the business's own page) and put that page in review_source.",
+    "Leave website empty only if you searched and found no site of their own. Say in evidence which pages you checked. Prefer businesses that look able to pay (full premises, many customers, repeat trade).",
+  ];
+  if (signal === "weak_seo") return [
+    "Look for established, owner-run businesses that DO have a website of their own and look able to pay (many customers, good ratings). Always give the website address.",
+    "We check the site's search set-up ourselves, so do not judge it. If a public listing page shows a rating and count, give them with review_source.",
+  ];
+  return [];
+}
 
 export function buildPrompt(b: Brief) {
   const system = [
@@ -35,12 +51,14 @@ export function buildPrompt(b: Brief) {
     `What we offer them: ${b.offer}`,
     b.ideal ? `A good fit looks like: ${b.ideal}` : "",
     b.exclude.length ? `Already on our list, do not repeat: ${b.exclude.join("; ")}` : "",
+    ...signalLines(b.signal ?? "any"),
     "",
     "For each business give need from 0 to 3: how clearly the pages show it could use the offer (0 no sign, 3 clear sign),",
     "and evidence: one short sentence in your own words saying what you saw. If you did not open the business's own site, do not claim it has none.",
     "",
     'End your reply with one JSON object in a ```json block, shaped as:',
-    '{"businesses":[{"company":"","website":"","source_url":"","evidence":"","need":0,"contact_name":"","contact_role":"","email":"","phone":""}]}',
+    '{"businesses":[{"company":"","website":"","source_url":"","evidence":"","need":0,"contact_name":"","contact_role":"","email":"","phone":"","rating":0,"review_count":0,"review_source":""}]}',
+    "rating, review_count and review_source are only for ratings you read on a retrieved public page (never invented); use 0 and an empty string when none was shown.",
   ].filter(Boolean).join("\n");
   return { system, user };
 }
@@ -63,7 +81,7 @@ const urlKey = (u: string) => u.toLowerCase().replace(/^https?:\/\/(www\.)?/, ""
 const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 
 // Keeps only businesses whose source page was really retrieved; drops blocked sources and repeats.
-export function checkProspects(raw: Record<string, unknown>[], retrieved: string[], max: number) {
+export function checkProspects(raw: Record<string, unknown>[], retrieved: string[], max: number, signal: Signal = "any") {
   const seenPages = new Set(retrieved.map(urlKey));
   const names = new Set<string>();
   const ok: Prospect[] = [];
@@ -71,11 +89,20 @@ export function checkProspects(raw: Record<string, unknown>[], retrieved: string
   for (const r of raw) {
     const company = str(r.company, 120);
     const source = webUrl(r.source_url);
+    const site0 = webUrl(r.website);
+    const ownSite = !!(site0 && !blockedUrl(site0) && ownDomain(domainOf(site0)));
+    const rSource = webUrl(r.review_source);
+    const rOk = !!(rSource && !blockedUrl(rSource) && seenPages.has(urlKey(rSource)));
+    const rating = rOk && Number(r.rating) > 0 && Number(r.rating) <= 5 ? Math.round(Number(r.rating) * 10) / 10 : null;
+    const reviews = rOk && rating !== null && Number(r.review_count) > 0 ? Math.min(1_000_000, Math.round(Number(r.review_count))) : null;
     const why = !company ? "no name"
       : !source ? "no source link"
       : blockedUrl(source) ? "source site does not allow collection"
       : !seenPages.has(urlKey(source)) ? "source link was not among the pages searched"
       : names.has(nameKey(company)) ? "repeated in the same reply"
+      : signal === "no_website" && ownSite ? "has a website of its own"
+      : signal === "no_website" && rating === null ? "no rating on a retrieved page"
+      : signal === "weak_seo" && !ownSite ? "no website of its own to check"
       : ok.length >= max ? "over the number asked for" : "";
     if (why) { rejected.push({ company: company || "(unnamed)", why }); continue; }
     names.add(nameKey(company));
@@ -87,6 +114,7 @@ export function checkProspects(raw: Record<string, unknown>[], retrieved: string
       need: Math.max(0, Math.min(3, Math.round(Number(r.need) || 0))),
       contact_name: str(r.contact_name, 80), contact_role: str(r.contact_role, 80),
       email: normEmail(r.email), phone: normPhone(r.phone),
+      rating, review_count: reviews, review_source: rating !== null ? rSource : null,
     });
   }
   return { ok, rejected };

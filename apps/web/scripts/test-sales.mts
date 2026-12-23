@@ -6,6 +6,8 @@ process.env.ANTHROPIC_API_KEY = "test-key";
 process.env.SUPABASE_URL = "http://x"; process.env.SUPABASE_SERVICE_ROLE_KEY = "x";
 const { setDbForTests } = await import("../lib/db.ts");
 const store = await import("../lib/salesStore.ts");
+const outreach = await import("../lib/salesOutreach.ts");
+const { todayIst } = await import("../lib/salesRules.ts");
 
 // ---- minimal in-memory stand-in for the supabase-js calls the store uses ----
 const T: Record<string, any[]> = {};
@@ -13,6 +15,7 @@ let failNext: string | null = null;
 let seq = 0;
 const uniq: Record<string, (r: any, rows: any[]) => boolean> = {
   sales_accounts: (r, rows) => rows.some((x) => x.brand_id === r.brand_id && x.name_key === r.name_key && x.city_key === r.city_key),
+  sales_outreach_drafts: (r, rows) => ["pending", "approved"].includes(r.status) && rows.some((x) => x.opportunity_id === r.opportunity_id && ["pending", "approved"].includes(x.status)),
   sales_finder_runs: (r, rows) => r.status === "running" && rows.some((x) => x.segment_id === r.segment_id && x.status === "running"),
 };
 class Q {
@@ -23,6 +26,7 @@ class Q {
   update(p: any) { this.op = "update"; this.payload = p; return this; }
   delete() { this.op = "delete"; return this; }
   eq(k: string, v: any) { this.f.push((r) => r[k] === v); return this; }
+  in(k: string, v: any[]) { this.f.push((r) => v.includes(r[k])); return this; }
   lt(k: string, v: any) { this.f.push((r) => r[k] < v); return this; }
   gte(k: string, v: any) { this.f.push((r) => r[k] >= v); return this; }
   ilike(k: string, v: string) { this.f.push((r) => String(r[k]).toLowerCase() === v.toLowerCase()); return this; }
@@ -36,7 +40,8 @@ class Q {
     const rows = T[this.t];
     if (failNext === this.t && this.op === "insert") { failNext = null; return { data: null, error: { message: "boom", code: "XX" } }; }
     if (this.op === "insert") {
-      const list = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((p) => ({ id: `id${++seq}`, created_at: new Date().toISOString(), status: this.t === "sales_finder_runs" ? "running" : undefined, started_at: new Date().toISOString(), ...Object.fromEntries(Object.entries(p)) }));
+      const dflt = this.t === "sales_outreach_drafts" ? { status: "pending" } : this.t === "sales_opportunities" ? { stage: "found" } : {};
+      const list = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((p) => ({ ...dflt, id: `id${++seq}`, created_at: new Date().toISOString(), ...(this.t === "sales_finder_runs" ? { status: "running" } : {}), started_at: new Date().toISOString(), ...Object.fromEntries(Object.entries(p)) }));
       for (const r of list) { if (uniq[this.t]?.(r, rows)) return { data: null, error: { message: "dup", code: "23505" } }; rows.push(r); }
       return { data: this.ret ? (this.one ? list[0] : list) : null, error: null };
     }
@@ -55,6 +60,8 @@ setDbForTests({ from: (t: string) => new Q(t) });
 
 // ---- fake Claude (web search) and fake business pages ----
 let claudeText = "";
+import { setResolverForTests } from "../lib/salesAudit.ts";
+setResolverForTests(async () => ["93.184.216.34"]); // fake sites resolve to a public address
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: any) => {
   const u = String(url);
@@ -65,9 +72,13 @@ globalThis.fetch = (async (url: any) => {
   }
   if (u.startsWith("https://good.example")) return new Response("<p>Call us: +91 98300-00001 or mail hello@good.example</p>");
   if (u.startsWith("https://nophone.example")) return new Response("<p>Welcome</p>");
+  if (u.startsWith("https://strong.example/robots.txt")) return new Response("User-agent: *\nAllow: /");
+  if (u.startsWith("https://strong.example/sitemap.xml")) return new Response("<urlset/>");
+  if (u.startsWith("https://strong.example")) return new Response(STRONG_HTML);
   return new Response("", { status: 404 });
 }) as typeof fetch;
 
+const STRONG_HTML = `<html lang="en"><head><title>Strong Dental Care Kolkata</title><meta name="description" content="Family dental clinic in Kolkata offering check-ups, braces and implants with evening appointments."><meta name="viewport" content="width=device-width"><link rel="canonical" href="https://strong.example/"><meta property="og:title" content="Strong"><meta property="og:image" content="https://strong.example/a.png"><script type="application/ld+json">{"@type":"Dentist"}</script></head><body><h1>Strong Dental</h1><img src="a.png" alt="Clinic"></body></html>`;
 let pass = 0;
 const t = async (n: string, f: () => unknown) => { await f(); console.log(`ok ${++pass} ${n}`); };
 
@@ -209,6 +220,128 @@ await t("manual add contact: blocked email, phone or email domain is refused; ex
   assert.equal(await store.addManualContact(acc.id, c({ email: "second@twounit.example" })), "duplicate");
   assert.equal(await store.addManualContact(acc.id, c({ phone: "+919830000111" })), "duplicate");   // the phone saved at import
   assert.equal(T.sales_contacts.filter((x) => x.account_id === acc.id).length, n + 1);
+});
+
+// ---- Phase 2a: lead signals ----
+await t("no-website signal: keeps only well-rated businesses with no site and a rating on a retrieved page", async () => {
+  T.sales_segments.push({ id: "seg2", brand_id: "affiqube", offer: "Website", sector: "Well-rated, no website", city: "Kolkata", country: "India", ideal: "", status: "active", signal: "no_website" });
+  claudeText = '```json\n{"businesses":[' + [
+    { company: "No Site Salon", source_url: "https://nophone.example/", evidence: "Listing only", need: 1, phone: "9830000301", rating: 4.6, review_count: 85, review_source: "https://nophone.example/" },
+    { company: "Has Site Salon", website: "https://good.example", source_url: "https://good.example/contact", need: 1, rating: 4.8, review_count: 90, review_source: "https://good.example/contact" },
+    { company: "No Rating Salon", source_url: "https://dup.example/", need: 1 },
+    { company: "Unseen Rating Salon", source_url: "https://dup.example/", need: 1, rating: 4.9, review_count: 200, review_source: "https://never-seen.example/" },
+  ].map((x) => JSON.stringify(x)).join(",") + "]}\n```";
+  const r: any = await store.startRun("seg2", 5);
+  await store.executeRun(r.runId);
+  const run = T.sales_finder_runs.find((x) => x.id === r.runId);
+  assert.deepEqual([run.status, run.added, run.rejected.length], ["done", 1, 3]);
+  const a = T.sales_accounts.find((x) => x.company === "No Site Salon");
+  assert.deepEqual([a.rating, a.review_count, a.site_score], [4.6, 85, null]);
+  assert.equal(T.sales_opportunities.find((o) => o.account_id === a.id).score >= 45, true);   // need 3 counts for 45 points
+});
+
+await t("weak-search signal: a thin site is kept with its score, a well set-up site is left out", async () => {
+  T.sales_segments.push({ id: "seg3", brand_id: "accelpro", offer: "Search set-up", sector: "Weak site", city: "Kolkata", country: "India", ideal: "", status: "active", signal: "weak_seo" });
+  claudeText = '```json\n{"businesses":[' + [
+    { company: "Thin Site Clinic", website: "https://good.example", source_url: "https://good.example/contact", need: 1 },
+    { company: "Strong Site Clinic", website: "https://strong.example", source_url: "https://dup.example/", need: 1 },
+    { company: "No Site Clinic", source_url: "https://nophone.example/", need: 1 },
+  ].map((x) => JSON.stringify(x)).join(",") + "]}\n```";
+  const r: any = await store.startRun("seg3", 5);
+  await store.executeRun(r.runId);
+  const run = T.sales_finder_runs.find((x) => x.id === r.runId);
+  assert.deepEqual([run.status, run.added, run.rejected.length], ["done", 1, 2]);
+  const a = T.sales_accounts.find((x) => x.company === "Thin Site Clinic");
+  assert.equal(a.site_score < 50, true);
+  assert.ok(a.site_audit.issues.length > 3);
+  assert.ok(run.rejected.some((x: any) => /already well set up \(score 100\)/.test(x.why)));
+});
+
+// ---- Phase 2: outreach drafts (nothing is sent) ----
+const GOOD = '```json\n{"subject":"quick note on bookings","body":"Hello Dr Good, I run a small consultancy in Kolkata and noticed your clinic has no online booking. We set up a simple page with a WhatsApp booking button for clinics like yours, usually in a week. Would it help to see a one-page example for a clinic near you?"}\n```';
+const oppOf = (company: string) => T.sales_opportunities.find((o) => o.account_id === T.sales_accounts.find((a) => a.company === company).id);
+const today = todayIst();
+
+await t("a first draft is written, passes the checks and waits; a second one is refused while it waits", async () => {
+  claudeText = GOOD;
+  const o = oppOf("Good Dental Care");
+  const r: any = await outreach.draftOutreach(o.id);
+  assert.ok(r.id, JSON.stringify(r));
+  const d = T.sales_outreach_drafts[0];
+  assert.deepEqual([d.status, d.step, d.to_email], ["pending", 1, "hello@good.example"]);
+  assert.match((await outreach.draftOutreach(o.id) as any).error, /already waiting/);
+});
+
+await t("a draft that breaks the writing rules is retried once, then refused", async () => {
+  claudeText = '```json\n{"subject":"Great offer!","body":"I hope this email finds you well. Visit www.example.com now!"}\n```';
+  const o = oppOf("No Phone Clinic");
+  T.sales_contacts.push({ id: "cn", account_id: o.account_id, name: "", role: "", email: "front@nophone.example", phone: null });
+  const r: any = await outreach.draftOutreach(o.id);
+  assert.match(r.error, /did not pass the writing checks/);
+  assert.equal(T.sales_outreach_drafts.length, 1);
+});
+
+await t("approve, then mark sent by hand: lead becomes Contacted and the next email falls due in 3 days", async () => {
+  const d = T.sales_outreach_drafts[0];
+  assert.equal(await outreach.decideDraft(d.id, true), "approved");
+  assert.equal(await outreach.decideDraft(d.id, true), "not_pending");
+  const r: any = await outreach.markSent(d.id);
+  const o = oppOf("Good Dental Care");
+  assert.deepEqual([o.stage, r.next === o.next_action_on], ["contacted", true]);
+  assert.ok(o.next_action_on > today);
+  assert.ok(T.sales_activities.some((a) => a.kind === "email" && /Email 1 of 3/.test(a.note)));
+  assert.match(((await outreach.draftOutreach(o.id)) as any).error, /next email is due/);      // follow-up not due yet
+});
+
+await t("the follow-up is a new draft once it is due; it is blocked after a reply or when all three are sent", async () => {
+  const o = oppOf("Good Dental Care");
+  o.next_action_on = today;
+  claudeText = GOOD.replace("quick note on bookings", "online booking idea").replace("Hello Dr Good, I run", "Dr Good, I run");
+  assert.ok((await outreach.draftOutreach(o.id) as any).id);
+  const d2 = T.sales_outreach_drafts.find((d) => d.step === 2);
+  assert.equal(d2.status, "pending");
+  await outreach.decideDraft(d2.id, true); await outreach.markSent(d2.id);
+  o.next_action_on = today;
+  claudeText = '```json\n{"subject":"last note","body":"Dr Good, this is my last email so I will not fill your inbox again. If online booking ever becomes a priority for the clinic, reply here and I will pick it up, and if someone else handles this, a name would help a lot."}\n```';
+  assert.ok((await outreach.draftOutreach(o.id) as any).id);
+  const d3 = T.sales_outreach_drafts.find((d) => d.step === 3);
+  await outreach.decideDraft(d3.id, true); await outreach.markSent(d3.id);
+  assert.match(((await outreach.draftOutreach(o.id)) as any).error, /All three emails/);
+  const o2 = oppOf("Fresh Clinic"); o2.stage = "replied";
+  assert.match(((await outreach.draftOutreach(o2.id)) as any).error, /replied or is closed/);
+});
+
+await t("opt-out: no draft for a blocked business; an approved draft cannot be marked sent after an opt-out", async () => {
+  claudeText = GOOD;
+  const o = oppOf("Slow Clinic 5");
+  assert.match(((await outreach.draftOutreach(o.id)) as any).error, /No email address/);
+  const o3 = oppOf("Two Unit Clinic");   // has owner@twounit.example (consulting) and a suppressed company domain below
+  const r: any = await outreach.draftOutreach(o3.id);
+  assert.ok(r.id, JSON.stringify(r));
+  const d = T.sales_outreach_drafts.find((x) => x.id === r.id);
+  await outreach.decideDraft(d.id, true);
+  T.sales_suppressions.push({ kind: "email", value: "owner@twounit.example" });
+  assert.match(((await outreach.markSent(d.id)) as any).error, /do-not-contact/);
+  assert.equal(d.status, "approved");
+});
+
+await t("a draft for a business that opts out before approval is rejected on approve", async () => {
+  claudeText = GOOD;
+  const o = oppOf("Fresh Clinic"); o.stage = "found";
+  T.sales_contacts.push({ id: "cn2", account_id: o.account_id, name: "", role: "", email: "fresh@fresh.example", phone: null });
+  const r: any = await outreach.draftOutreach(o.id);
+  assert.ok(r.id, JSON.stringify(r));
+  T.sales_suppressions.push({ kind: "email", value: "fresh@fresh.example" });
+  assert.equal(await outreach.decideDraft(r.id, true), "suppressed");
+  assert.equal(T.sales_outreach_drafts.find((d) => d.id === r.id).status, "rejected");
+});
+
+await t("daily draft limit stops new drafts", async () => {
+  const before = T.sales_outreach_drafts.length;
+  for (let i = before; i < outreach.MAX_DRAFTS_PER_DAY; i++) T.sales_outreach_drafts.push({ id: `fill${i}`, opportunity_id: `x${i}`, status: "rejected", created_at: new Date().toISOString(), step: 1 });
+  const o = oppOf("Thin Site Clinic");
+  T.sales_contacts.push({ id: "cn3", account_id: o.account_id, name: "", role: "", email: "thin@good.example", phone: null });
+  assert.match(((await outreach.draftOutreach(o.id)) as any).error, /Daily limit/);
 });
 
 globalThis.fetch = realFetch;

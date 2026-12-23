@@ -91,3 +91,112 @@ test("web search check says on, off or unusable, and a failed run shows the plai
   assert.equal(plainError("Claude API 400: The web search tool is not enabled"), WEB_SEARCH_FIX);
   assert.equal(plainError("Claude API 500: oops"), "Claude API 500: oops");
 });
+
+// ---- Phase 2: signals, site check, outreach rules ----
+import { auditHtml } from "./salesAudit.ts";
+import { checkDraft, fullText } from "./salesWriting.ts";
+import { needFromSignal } from "./salesRules.ts";
+
+const GOOD_PAGE = `<html lang="en"><head><title>Dental Care Kolkata</title><meta name="description" content="Family dental clinic in Kolkata offering check-ups, braces and implants with evening appointments."><meta name="viewport" content="width=device-width"><link rel="canonical" href="https://a.example/"><meta property="og:title" content="x"><meta property="og:image" content="y"><script type="application/ld+json">{"@type":"Dentist"}</script></head><body><h1>Dental</h1><img src="a" alt="a"></body></html>`;
+
+test("site check: a well set-up page scores 100, an empty one scores low and lists what is missing", () => {
+  assert.equal(auditHtml(GOOD_PAGE, "https://a.example/", { robotsBlocksAll: false, hasSitemap: true }).score, 100);
+  const bad = auditHtml("<html><body><p>hi</p><img src=a.png></body></html>", "http://a.example/", { robotsBlocksAll: true, hasSitemap: false });
+  assert.ok(bad.score <= 15);
+  assert.ok(bad.issues.some((i) => /https/.test(i)) && bad.issues.some((i) => /sitemap/.test(i)) && bad.issues.some((i) => /robots/.test(i)));
+});
+
+test("need from signals is set by facts we hold, not by the searcher", () => {
+  const x = { need: 0, hasSite: false, rating: 4.6, reviews: 85, siteScore: null };
+  assert.equal(needFromSignal("no_website", x), 3);
+  assert.equal(needFromSignal("no_website", { ...x, reviews: 12 }), 2);
+  assert.equal(needFromSignal("no_website", { ...x, hasSite: true }), 0);
+  assert.equal(needFromSignal("weak_seo", { ...x, hasSite: true, siteScore: 40 }), 3);
+  assert.equal(needFromSignal("weak_seo", { ...x, hasSite: true, siteScore: 65 }), 2);
+  assert.equal(needFromSignal("weak_seo", { ...x, hasSite: true, siteScore: 90 }), 0);
+  assert.equal(needFromSignal("any", { ...x, need: 2 }), 2);
+});
+
+test("a rating only counts when its page was retrieved and is not Google Maps or a social site", () => {
+  const raw = [{ company: "A", source_url: "https://p.example/a", rating: 4.5, review_count: 50, review_source: "https://p.example/a" },
+    { company: "B", source_url: "https://p.example/a", rating: 4.5, review_count: 50, review_source: "https://www.google.com/maps/place/x" },
+    { company: "C", source_url: "https://p.example/a", rating: 9, review_count: 50, review_source: "https://p.example/a" }];
+  const r = checkProspects(raw, ["https://p.example/a"], 10, "no_website");
+  assert.deepEqual(r.ok.map((x) => x.company), ["A"]);
+  assert.equal(r.rejected.length, 2);
+});
+
+const MAIL = (s: string, b: string) => JSON.stringify({ subject: s, body: b });
+const BODY = "Hello, I run a small consultancy in Kolkata and noticed your clinic has no online booking. We set up a simple page with a WhatsApp booking button, usually in a week. Would it help to see a one-page example for a clinic near you?";
+
+test("outreach writing rules: a plain short email passes; links, hype, placeholders and no question are refused", () => {
+  assert.equal(checkDraft(MAIL("quick note", BODY), 1).ok, true);
+  for (const bad of [
+    MAIL("quick note", BODY + " See www.example.com"), MAIL("Great Offer!", BODY), MAIL("quick note", "I hope this email finds you well. " + BODY),
+    MAIL("quick note", BODY.replace("Hello", "Hello [Name]")), MAIL("quick note", "Too short?"), MAIL("quick note", BODY.replace("?", ".")),
+    MAIL("re: quick note", BODY), "not json",
+  ]) assert.equal(checkDraft(bad, 1).ok, false, bad);
+  assert.equal(checkDraft(MAIL("last note", BODY.replace("?", ".")), 3).ok, true);   // the last email needs no question
+});
+
+test("the signature and opt-out line are added after the body, not written by the model", () => {
+  const t = fullText("Body.", "AccelSmith");
+  assert.match(t, /^Body\.\n\n--\nAmit Chakraborty, AccelSmith\nVividha Enterprise Private Limited, Kolkata, India\nNot interested\? Reply "stop"/);
+});
+
+// ---- Site check safety: redirects and private addresses ----
+import { auditSite, isPrivateIp } from "./salesAudit.ts";
+
+const PUBLIC = async () => ["93.184.216.34"];
+const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
+
+test("private, loopback, link-local and CGNAT addresses are refused, public ones are not", () => {
+  for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "::", "fc00::1", "fd12::1", "fe80::1", "::ffff:127.0.0.1"])
+    assert.equal(isPrivateIp(ip), true, ip);
+  for (const ip of ["93.184.216.34", "172.32.0.1", "100.128.0.1", "8.8.8.8", "2606:4700::1111"]) assert.equal(isPrivateIp(ip), false, ip);
+});
+
+test("site check refuses a redirect to 127.0.0.1 and never requests it", async () => {
+  const seen: string[] = [];
+  const f = (async (u: string) => { seen.push(String(u)); return String(u).startsWith("http://127.0.0.1") ? new Response("secret") : redirect("http://127.0.0.1/admin"); }) as unknown as typeof fetch;
+  const r = await auditSite("https://clinic.example/", f, PUBLIC);
+  assert.deepEqual(r, { error: "not a public web address" });
+  assert.deepEqual(seen, ["https://clinic.example/"]);
+});
+
+test("site check refuses a hostname that resolves to a private address, also when reached by redirect", async () => {
+  let calls = 0;
+  const f = (async () => { calls++; return new Response("x"); }) as unknown as typeof fetch;
+  assert.deepEqual(await auditSite("https://internal.example/", f, async () => ["10.0.0.5"]), { error: "not a public web address" });
+  assert.deepEqual(await auditSite("https://mixed.example/", f, async () => ["93.184.216.34", "192.168.0.9"]), { error: "not a public web address" });
+  assert.equal(calls, 0);
+  const res = async (h: string) => (h === "evil.example" ? ["169.254.169.254"] : ["93.184.216.34"]);
+  const seen: string[] = [];
+  const g = (async (u: string) => { seen.push(String(u)); return redirect("https://evil.example/meta"); }) as unknown as typeof fetch;
+  assert.deepEqual(await auditSite("https://ok.example/", g, res), { error: "not a public web address" });
+  assert.deepEqual(seen, ["https://ok.example/"]);
+});
+
+test("site check follows at most 3 redirects, each one checked", async () => {
+  let n = 0;
+  const loop = (async () => { n++; return redirect(`https://h${n}.example/`); }) as unknown as typeof fetch;
+  assert.deepEqual(await auditSite("https://start.example/", loop, PUBLIC), { error: "too many redirects" });
+  assert.equal(n, 4);   // the first request plus 3 redirects
+  const ok = (async (u: string) => (String(u) === "https://a.example/" ? redirect("https://b.example/") : new Response(GOOD_PAGE))) as unknown as typeof fetch;
+  const r = await auditSite("https://a.example/", ok, PUBLIC);
+  assert.ok("score" in r);
+});
+
+import { buildDraftPrompt, sourceName } from "./salesWriting.ts";
+test("a rating in the prompt is named with its source, and the word range is 40 to 110", () => {
+  const f = { company: "A", city: "Kolkata", sector: "", offer: "Website", evidence: "", signal: "no_website", rating: 4.5, review_count: 80, review_source: "https://www.justdial.com/Kolkata/a", site_score: null, site_issues: [], contact_name: "", contact_role: "", sender_unit: "AccelSmith", earlier_subjects: [] };
+  assert.equal(sourceName(f.review_source), "Justdial");
+  const u = buildDraftPrompt(f, 1).user;
+  assert.match(u, /rated 4\.5 from 80 ratings on Justdial/);
+  assert.match(u, /never call it a Google review/);
+  const body = (n: number) => JSON.stringify({ subject: "quick note", body: Array(n).fill("word").join(" ").replace(/word$/, "word?") });
+  assert.equal(checkDraft(body(39), 1).ok, false);
+  assert.equal(checkDraft(body(40), 1).ok, true);
+  assert.equal(checkDraft(body(110), 1).ok, true);
+  assert.equal(checkDraft(body(111), 1).ok, false);
+});
