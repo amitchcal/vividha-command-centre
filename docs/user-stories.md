@@ -85,3 +85,13 @@ As the CEO, I want a newsletter researched from the week's AI developments and s
 | S-03 | As the CEO, I want a do-not-contact list, so that opt-outs are respected. | Checked before a lead is added; flagged on the board. Drafting and sending checks arrive in phase 2. |
 | S-10 | As the CEO, I want businesses found for a sector and city, so that I can build a lead list quickly. | Public pages only; each lead has a source link that was actually retrieved and a capture date; unconfirmed contacts are marked. Sector ranking is not part of this release. |
 | S-12 | As the CEO, I want sectors and cities as settings, so that I can test demand. | Add, edit, pause and resume in the app. |
+
+
+## Sales phase 2
+
+| ID | Story | Acceptance |
+|---|---|---|
+| SAL-20 | As the CEO, I want to find well-rated businesses with no website, so that I can offer them a site. | Segment signal "no_website" keeps only businesses with a rating on a retrieved public page and no site found. |
+| SAL-21 | As the CEO, I want to find businesses whose website is weakly set up for search, so that I can offer a fix. | Segment signal "weak_seo" fetches the site, shows a score out of 100 and the issues; 90 and above is rejected. |
+| SAL-22 | As the CEO, I want a draft email per prospect that I approve, so that nothing goes out unseen. | Draft is pending until approved; plain text; one ask; no links; opt-out rechecked at draft, approve and mark-sent. |
+| SAL-23 | As the CEO, I want follow-ups listed by due date, so that I send them on time. | Follow-up 2 after 3 days, 3 after 5 more; none after a reply, an opt-out or three emails. |

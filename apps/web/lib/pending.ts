@@ -4,7 +4,7 @@ import { agentDivisions, listDivisions } from "./divisions";
 import { canSeeBrand, canSeeDivision, currentUser } from "./session";
 
 export type PendingRow = {
-  id: string; division_id: string; kind: "approval" | "failed" | "week"; href?: string; review?: boolean;
+  id: string; division_id: string; kind: "approval" | "failed" | "week" | "sales"; href?: string; review?: boolean;
   division: string; brand: string; agent: string;
   what: string; preview: string; channel: string; type: string;
   requested_at: string; error: string | null;
@@ -36,6 +36,16 @@ export async function loadPending(limit = 50): Promise<PendingRow[]> {
     preview: `Week from ${w.start_date}: ${(w.topics as { title: string }[])[0]?.title ?? "seven topics"} …`,
     channel: "week", type: "week_plan", requested_at: w.created_at, error: null,
   }));
+  // Sales outreach drafts wait on their own page (no marketing table is used); they show here so one inbox covers everything (D1).
+  const { data: sd } = canSeeDivision(user, "sales")
+    ? await db().from("sales_outreach_drafts").select("id,brand_id,step,subject,created_at,sales_accounts(company)").eq("status", "pending").order("created_at", { ascending: true }).limit(50)
+    : { data: [] as { id: string; brand_id: string; step: number; subject: string; created_at: string; sales_accounts: { company: string } | { company: string }[] | null }[] };
+  const salesRows: PendingRow[] = (sd ?? []).filter((d) => canSeeBrand(user, d.brand_id)).map((d) => ({
+    id: d.id, division_id: "sales", kind: "sales", href: "/sales/outreach", division: divName.sales ?? "Sales",
+    brand: brandName[d.brand_id] ?? d.brand_id, agent: "AG-14 Outreach Writer", what: `email · step ${d.step} of 3`,
+    preview: `${(Array.isArray(d.sales_accounts) ? d.sales_accounts[0] : d.sales_accounts)?.company ?? "Lead"}: ${d.subject}`,
+    channel: "email", type: "sales_outreach", requested_at: d.created_at, error: null,
+  }));
   const itemRows: PendingRow[] = (items ?? []).filter((i) => canSeeBrand(user, i.brand_id) && canSeeDivision(user, agentDiv[i.agent_id ?? ""] ?? "marketing")).map((i) => ({
     id: i.id, division_id: agentDiv[i.agent_id ?? ""] ?? "marketing",
     kind: i.status === "failed" ? "failed" : "approval",
@@ -50,7 +60,7 @@ export async function loadPending(limit = 50): Promise<PendingRow[]> {
     requested_at: i.status === "failed" ? i.updated_at : i.created_at,
     error: i.last_error,
   }));
-  return [...itemRows, ...weekRows].sort((a, b) => a.requested_at.localeCompare(b.requested_at));
+  return [...itemRows, ...weekRows, ...salesRows].sort((a, b) => a.requested_at.localeCompare(b.requested_at));
 }
 
 // Internal reports (weekly report, competitor brief): read, not decided (UX review M2). Unread = still "needs approval".

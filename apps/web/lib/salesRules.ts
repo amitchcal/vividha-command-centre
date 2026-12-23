@@ -163,3 +163,18 @@ export function readCsvLeads(text: string): { rows: CsvLead[]; problems: string[
 export const todayIst = (now = Date.now()) => new Date(now + 330 * 60_000).toISOString().slice(0, 10);
 export const isOverdue = (on: string | null, stage: string, today = todayIst()) =>
   !!on && on < today && !["won", "lost", "parked"].includes(stage);
+
+// Need (0 to 3) from facts the server holds, not from the searcher's opinion. Used for the two small-business signals.
+export function needFromSignal(signal: string, x: { need: number; hasSite: boolean; rating: number | null; reviews: number | null; siteScore: number | null; auditFailed?: boolean }): number {
+  if (signal === "no_website") {
+    if (x.hasSite || x.rating === null) return 0;
+    const n = x.reviews ?? 0;
+    return x.rating >= 4 && n >= 20 ? 3 : x.rating >= 4 && n >= 10 ? 2 : 1;
+  }
+  if (signal === "weak_seo") {
+    if (!x.hasSite) return 0;
+    if (x.auditFailed || x.siteScore === null) return 1;
+    return x.siteScore < 50 ? 3 : x.siteScore < 70 ? 2 : 0;
+  }
+  return x.need;
+}

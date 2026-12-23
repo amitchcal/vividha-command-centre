@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { listSegments, MAX_PER_RUN, STALE_MS, type Run, type Segment } from "@/lib/salesStore";
 import { Flash, Title, ist } from "../../ui";
 import { plainError } from "@/lib/salesFinder";
-import { checkWebSearch, deleteSegment, findProspects, saveSegment, setSegmentStatus, suggestSectors, useIdea } from "../actions";
+import { addPresets, checkWebSearch, deleteSegment, findProspects, saveSegment, setSegmentStatus, suggestSectors, useIdea } from "../actions";
 import Tabs from "../Tabs";
 
 export const maxDuration = 300; // the search runs after the response, inside this route's time limit
@@ -20,6 +20,13 @@ function Fields({ seg, brands }: { seg?: Segment; brands: { id: string; name: st
       <label>Sector<input name="sector" required maxLength={120} defaultValue={seg?.sector} placeholder="e.g. Dental clinics" /></label>
       <label>City<input name="city" required maxLength={80} defaultValue={seg?.city} placeholder="e.g. Kolkata" /></label>
       <label>Country<input name="country" maxLength={60} defaultValue={seg?.country ?? "India"} /></label>
+      <label>Look for
+        <select name="signal" defaultValue={seg?.signal ?? "any"}>
+          <option value="any">Any business in this sector</option>
+          <option value="no_website">Well rated, no website of its own</option>
+          <option value="weak_seo">Has a website, weak search set-up</option>
+        </select>
+      </label>
       <label>Who is a good fit (optional)<textarea name="ideal" rows={2} maxLength={600} defaultValue={seg?.ideal} placeholder="e.g. Independent clinic with no website or an outdated one" /></label>
     </>
   );
@@ -59,10 +66,21 @@ export default async function Finder({ searchParams }: { searchParams: Promise<{
         <p className="muted small">Run this once before the first search. It makes one small test call and tells you whether web search is on for the Anthropic key.</p>
         <form action={checkWebSearch}><button className="btn">Check web search</button></form>
       </section>
+      <section className="card" style={{ marginBottom: 14 }}>
+        <h2>Small and medium businesses that can pay</h2>
+        <p className="muted small">Adds two searches for a city: well-rated businesses with no website, and businesses with a website that is weak for search. Ratings come from public listing pages (not Google Maps); the website check is run by us on their own site.</p>
+        <form action={addPresets} className="form">
+          <label>Unit that sells<select name="brand_id" defaultValue="consulting">{brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+          <label>City<input name="city" required maxLength={80} placeholder="e.g. Kolkata" /></label>
+          <label>Country<input name="country" maxLength={60} defaultValue="India" /></label>
+          <label>Offer<input name="offer" maxLength={120} defaultValue="Website, search set-up and WhatsApp mini CRM" /></label>
+          <button className="btn primary">Add both searches</button>
+        </form>
+      </section>
       {segments.map((seg) => (
         <section key={seg.id} className="card" style={{ marginBottom: 14 }}>
           <h2>{seg.sector} · {seg.city} {seg.status === "paused" && <span className="tag">paused</span>}</h2>
-          <p className="muted small">{seg.offer} · {brands.find((b) => b.id === seg.brand_id)?.name} · {n(seg.id)} on the list</p>
+          <p className="muted small">{seg.signal === "no_website" ? "No website, well rated · " : seg.signal === "weak_seo" ? "Weak website search set-up · " : ""}{seg.offer} · {brands.find((b) => b.id === seg.brand_id)?.name} · {n(seg.id)} on the list</p>
           <div className="row">
             {seg.status === "active" && (
               <form action={findProspects} className="row" style={{ margin: 0 }}>

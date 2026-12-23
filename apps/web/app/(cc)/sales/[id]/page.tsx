@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { isSuppressed, STAGE_LABEL, STAGES } from "@/lib/salesRules";
 import { listSuppressions } from "@/lib/salesStore";
 import { Flash, Title, ist } from "../../ui";
-import { addContact, addNote, deleteAccount, doNotContact, saveOpportunity } from "../actions";
+import { addContact, addNote, deleteAccount, doNotContact, draftEmail, saveOpportunity } from "../actions";
 import Tabs from "../Tabs";
 
 export default async function Account({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
@@ -34,6 +34,7 @@ export default async function Account({ params, searchParams }: { params: Promis
             <section key={o.id} className="card">
               <h2>{o.offer}</h2>
               <p className="muted small">Score {o.score}: {(o.score_reasons as string[]).join(", ") || "no signals"}</p>
+              {!blocked && <form action={draftEmail}><input type="hidden" name="opportunity_id" value={o.id} /><button className="btn small-btn">Write email draft</button></form>}
               <form action={saveOpportunity} className="form">
                 <input type="hidden" name="id" value={o.id} />
                 <label>Stage<select name="stage" defaultValue={o.stage}>{STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select></label>
@@ -58,6 +59,12 @@ export default async function Account({ params, searchParams }: { params: Promis
             <h2>Source</h2>
             <p className="small">{a.source_url ? <a href={a.source_url} target="_blank" rel="noreferrer noopener">{a.source_url}</a> : a.source_note}</p>
             <p className="muted small">Captured {a.captured_on} by {a.added_by}.</p>
+            {a.rating != null && <p className="small">Rating {a.rating}{a.review_count ? ` from ${a.review_count} ratings` : ""}, read by AG-17 on <a href={a.review_source} target="_blank" rel="noreferrer noopener">this listing</a>. Check it before you rely on it.</p>}
+            {a.site_audit && (
+              <details className="small"><summary>Website search check: {a.site_score}/100</summary>
+                <ul>{((a.site_audit as { issues: string[] }).issues ?? []).map((i: string) => <li key={i}>{i}</li>)}</ul>
+              </details>
+            )}
             {a.website && <p className="small">Website: <a href={a.website} target="_blank" rel="noreferrer noopener">{a.domain ?? a.website}</a></p>}
           </section>
           <section className="card">
