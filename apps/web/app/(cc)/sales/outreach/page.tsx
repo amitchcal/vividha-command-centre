@@ -2,11 +2,29 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { fullText, MAX_DRAFTS_PER_DAY, type DraftRow } from "@/lib/salesOutreach";
+import type { Facts } from "@/lib/salesWriting";
+import { sourceName } from "@/lib/salesWriting";
 import { isSuppressed } from "@/lib/salesRules";
 import { listSuppressions } from "@/lib/salesStore";
 import { Flash, Title, ist } from "../../ui";
 import { approveDraft, draftEmail, markDraftSent, rejectDraft, saveDraft } from "../actions";
 import Tabs from "../Tabs";
+
+// What the draft was allowed to use, shown beside it so the CEO can check each fact at its source before approving.
+function Basis({ facts, accountId }: { facts: Partial<Facts> | null; accountId: string }) {
+  const f = facts ?? {};
+  const src = f.review_source && /^https?:\/\//.test(f.review_source) ? f.review_source : null;
+  const has = f.rating || f.site_score != null || (f.site_issues ?? []).length > 0;
+  return (
+    <div className="muted small" style={{ borderLeft: "3px solid var(--line, #ddd)", paddingLeft: 10, margin: "8px 0" }}>
+      <strong>Check before you approve</strong>
+      {f.rating ? <div>Rating {f.rating}{f.review_count ? ` from ${f.review_count} ratings` : ""}, read on {src ? <a href={src} target="_blank" rel="noreferrer noopener">{sourceName(src) || "the listing"}</a> : "a listing (link missing)"}. Open it and confirm.</div> : null}
+      {f.site_score != null ? <div>Website check scored {f.site_score} out of 100.{(f.site_issues ?? []).length ? ` Gaps found: ${(f.site_issues ?? []).join("; ")}.` : ""}</div> : null}
+      {!has && <div>No rating or website check was used. The email rests on the lead note only.</div>}
+      <div><Link href={`/sales/${accountId}`}>Open the lead</Link></div>
+    </div>
+  );
+}
 
 type Ready = { id: string; score: number; offer: string; sales_accounts: { id: string; company: string; city: string; website: string | null; sales_contacts: { email: string | null; phone: string | null }[] } };
 
@@ -40,6 +58,7 @@ export default async function Outreach({ searchParams }: { searchParams: Promise
         {waiting.map((d) => (
           <article key={d.id} className="lead">
             <strong>{d.sales_accounts?.company}</strong> <span className="muted small">email {d.step} of 3 · to {d.to_email} · {unit[d.brand_id] ?? d.brand_id} · {ist(d.created_at)}</span>
+            <Basis facts={d.facts as Partial<Facts> | null} accountId={d.account_id} />
             <form action={saveDraft} className="form">
               <input type="hidden" name="id" value={d.id} />
               <label>Subject<input name="subject" maxLength={80} defaultValue={d.subject} /></label>
@@ -62,6 +81,7 @@ export default async function Outreach({ searchParams }: { searchParams: Promise
           <article key={d.id} className="lead">
             <strong>{d.sales_accounts?.company}</strong> <span className="muted small">email {d.step} of 3 · to {d.to_email}</span>
             <p className="small"><strong>Subject:</strong> {d.subject}</p>
+            <Basis facts={d.facts as Partial<Facts> | null} accountId={d.account_id} />
             <pre className="small" style={{ whiteSpace: "pre-wrap" }}>{fullText(d.body, unit[d.brand_id] ?? d.brand_id)}</pre>
             <form action={markDraftSent}><input type="hidden" name="id" value={d.id} /><button className="btn primary">I sent this, mark sent</button></form>
             <p className="muted small">Send it from the outreach mailbox, plain text, at most 5 a day per mailbox. Then press the button so the follow-up date is set.</p>

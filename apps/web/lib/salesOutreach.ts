@@ -26,7 +26,7 @@ async function ask(system: string, user: string, f: typeof fetch = fetch): Promi
 
 export type DraftRow = {
   id: string; opportunity_id: string; account_id: string; brand_id: string; step: number; to_email: string; subject: string; body: string;
-  status: "pending" | "approved" | "rejected" | "sent_by_hand"; reject_reason: string | null; created_at: string; sent_at: string | null;
+  facts?: unknown; status: "pending" | "approved" | "rejected" | "sent_by_hand"; reject_reason: string | null; created_at: string; sent_at: string | null;
 };
 
 // Writes the next email for one opportunity. Refuses when it would be wrong to write: opt-out, no email, a draft already waiting,
@@ -38,7 +38,7 @@ export async function draftOutreach(opportunityId: string, now = Date.now()): Pr
   if (!o) return { error: "Opportunity not found." };
   if (!["found", "qualified", "contacted"].includes(o.stage)) return { error: "This lead has replied or is closed. No more emails." };
   const [{ data: a }, { data: contacts }, { data: drafts }, blocks] = await Promise.all([
-    db().from("sales_accounts").select("company,city,sector,website,segment_id,rating,review_count,site_score,site_audit").eq("id", o.account_id).maybeSingle(),
+    db().from("sales_accounts").select("company,city,sector,website,segment_id,rating,review_count,review_source,site_score,site_audit").eq("id", o.account_id).maybeSingle(),
     db().from("sales_contacts").select("id,name,role,email,phone").eq("account_id", o.account_id).order("created_at"),
     db().from("sales_outreach_drafts").select("id,step,status,subject").eq("opportunity_id", o.id),
     listSuppressions(),
@@ -71,7 +71,7 @@ export async function draftOutreach(opportunityId: string, now = Date.now()): Pr
   const audit = a.site_audit as { issues?: string[] } | null;
   const facts: Facts = {
     company: a.company, city: a.city, sector: a.sector, offer: o.offer, evidence: ((first ?? [])[0] as { note?: string } | undefined)?.note ?? "",
-    signal: (seg as { signal?: string } | null)?.signal ?? "any", rating: a.rating ?? null, review_count: a.review_count ?? null,
+    signal: (seg as { signal?: string } | null)?.signal ?? "any", rating: a.rating ?? null, review_count: a.review_count ?? null, review_source: (a as { review_source?: string | null }).review_source ?? null,
     site_score: a.site_score ?? null, site_issues: audit?.issues ?? [], contact_name: to.name, contact_role: to.role, sender_unit: unit,
     earlier_subjects: mine.map((d) => d.subject),
   };

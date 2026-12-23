@@ -143,3 +143,60 @@ test("the signature and opt-out line are added after the body, not written by th
   const t = fullText("Body.", "AccelSmith");
   assert.match(t, /^Body\.\n\n--\nAmit Chakraborty, AccelSmith\nVividha Enterprise Private Limited, Kolkata, India\nNot interested\? Reply "stop"/);
 });
+
+// ---- Site check safety: redirects and private addresses ----
+import { auditSite, isPrivateIp } from "./salesAudit.ts";
+
+const PUBLIC = async () => ["93.184.216.34"];
+const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
+
+test("private, loopback, link-local and CGNAT addresses are refused, public ones are not", () => {
+  for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "::", "fc00::1", "fd12::1", "fe80::1", "::ffff:127.0.0.1"])
+    assert.equal(isPrivateIp(ip), true, ip);
+  for (const ip of ["93.184.216.34", "172.32.0.1", "100.128.0.1", "8.8.8.8", "2606:4700::1111"]) assert.equal(isPrivateIp(ip), false, ip);
+});
+
+test("site check refuses a redirect to 127.0.0.1 and never requests it", async () => {
+  const seen: string[] = [];
+  const f = (async (u: string) => { seen.push(String(u)); return String(u).startsWith("http://127.0.0.1") ? new Response("secret") : redirect("http://127.0.0.1/admin"); }) as unknown as typeof fetch;
+  const r = await auditSite("https://clinic.example/", f, PUBLIC);
+  assert.deepEqual(r, { error: "not a public web address" });
+  assert.deepEqual(seen, ["https://clinic.example/"]);
+});
+
+test("site check refuses a hostname that resolves to a private address, also when reached by redirect", async () => {
+  let calls = 0;
+  const f = (async () => { calls++; return new Response("x"); }) as unknown as typeof fetch;
+  assert.deepEqual(await auditSite("https://internal.example/", f, async () => ["10.0.0.5"]), { error: "not a public web address" });
+  assert.deepEqual(await auditSite("https://mixed.example/", f, async () => ["93.184.216.34", "192.168.0.9"]), { error: "not a public web address" });
+  assert.equal(calls, 0);
+  const res = async (h: string) => (h === "evil.example" ? ["169.254.169.254"] : ["93.184.216.34"]);
+  const seen: string[] = [];
+  const g = (async (u: string) => { seen.push(String(u)); return redirect("https://evil.example/meta"); }) as unknown as typeof fetch;
+  assert.deepEqual(await auditSite("https://ok.example/", g, res), { error: "not a public web address" });
+  assert.deepEqual(seen, ["https://ok.example/"]);
+});
+
+test("site check follows at most 3 redirects, each one checked", async () => {
+  let n = 0;
+  const loop = (async () => { n++; return redirect(`https://h${n}.example/`); }) as unknown as typeof fetch;
+  assert.deepEqual(await auditSite("https://start.example/", loop, PUBLIC), { error: "too many redirects" });
+  assert.equal(n, 4);   // the first request plus 3 redirects
+  const ok = (async (u: string) => (String(u) === "https://a.example/" ? redirect("https://b.example/") : new Response(GOOD_PAGE))) as unknown as typeof fetch;
+  const r = await auditSite("https://a.example/", ok, PUBLIC);
+  assert.ok("score" in r);
+});
+
+import { buildDraftPrompt, sourceName } from "./salesWriting.ts";
+test("a rating in the prompt is named with its source, and the word range is 40 to 110", () => {
+  const f = { company: "A", city: "Kolkata", sector: "", offer: "Website", evidence: "", signal: "no_website", rating: 4.5, review_count: 80, review_source: "https://www.justdial.com/Kolkata/a", site_score: null, site_issues: [], contact_name: "", contact_role: "", sender_unit: "AccelSmith", earlier_subjects: [] };
+  assert.equal(sourceName(f.review_source), "Justdial");
+  const u = buildDraftPrompt(f, 1).user;
+  assert.match(u, /rated 4\.5 from 80 ratings on Justdial/);
+  assert.match(u, /never call it a Google review/);
+  const body = (n: number) => JSON.stringify({ subject: "quick note", body: Array(n).fill("word").join(" ").replace(/word$/, "word?") });
+  assert.equal(checkDraft(body(39), 1).ok, false);
+  assert.equal(checkDraft(body(40), 1).ok, true);
+  assert.equal(checkDraft(body(110), 1).ok, true);
+  assert.equal(checkDraft(body(111), 1).ok, false);
+});

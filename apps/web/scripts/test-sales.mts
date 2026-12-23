@@ -60,6 +60,8 @@ setDbForTests({ from: (t: string) => new Q(t) });
 
 // ---- fake Claude (web search) and fake business pages ----
 let claudeText = "";
+import { setResolverForTests } from "../lib/salesAudit.ts";
+setResolverForTests(async () => ["93.184.216.34"]); // fake sites resolve to a public address
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: any) => {
   const u = String(url);

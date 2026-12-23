@@ -7,9 +7,14 @@ export const MAX_STEP = 3;
 
 export type Facts = {
   company: string; city: string; sector: string; offer: string; evidence: string; signal: string;
-  rating: number | null; review_count: number | null; site_score: number | null; site_issues: string[];
+  rating: number | null; review_count: number | null; review_source: string | null; site_score: number | null; site_issues: string[];
   contact_name: string; contact_role: string; sender_unit: string; earlier_subjects: string[];
 };
+
+// "https://www.justdial.com/x" -> "Justdial"; used so a rating is always named with where it was read.
+export function sourceName(url: string | null): string {
+  try { const h = new URL(url ?? "").hostname.replace(/^www\./, "").split(".")[0]; return h ? h[0].toUpperCase() + h.slice(1) : ""; } catch { return ""; }
+}
 
 export const footer = (unit: string) =>
   `\n\n--\nAmit Chakraborty, ${unit}\nVividha Enterprise Private Limited, Kolkata, India\nNot interested? Reply "stop" and I will not write again.`;
@@ -40,7 +45,8 @@ export function buildDraftPrompt(f: Facts, step: number) {
     f.contact_name ? `Write to: ${f.contact_name}${f.contact_role ? `, ${f.contact_role}` : ""}.` : "Write to the owner (no name known; open without a name).",
     `What we offer them: ${f.offer} (from ${f.sender_unit}).`,
     `What we saw: ${f.evidence || "nothing specific"}`,
-    f.signal === "no_website" && f.rating ? `Fact: they are rated ${f.rating}${f.review_count ? ` from ${f.review_count} ratings` : ""} on a public listing, and we found no website of their own.` : "",
+    f.signal === "no_website" && f.rating
+      ? `Fact: they are rated ${f.rating}${f.review_count ? ` from ${f.review_count} ratings` : ""}${sourceName(f.review_source) ? ` on ${sourceName(f.review_source)}` : " on a public listing"}, and we found no website of their own. If you mention the rating, say where it was read (for example "rated ${f.rating} on ${sourceName(f.review_source) || "a listing site"}"); never present it as a general fact and never call it a Google review.` : "",
     f.signal === "weak_seo" && f.site_score !== null ? `Fact: we ran a basic search-readiness check on their website; it scored ${f.site_score} out of 100. Gaps: ${f.site_issues.slice(0, 3).join("; ") || "none listed"}.` : "",
     f.earlier_subjects.length ? `Earlier subjects (do not repeat): ${f.earlier_subjects.join("; ")}` : "",
     'Reply with one JSON object in a ```json block: {"subject":"","body":""}',
@@ -61,7 +67,7 @@ export function checkDraft(text: string, step: number): { ok: true; subject: str
   if (subject.length < 3 || subject.length > 60 || subject.split(/\s+/).length > 7) return { ok: false, why: "Subject should be 2 to 6 words." };
   if (/^(re|fwd?):/i.test(subject) || /[!?]/.test(subject) || subject === subject.toUpperCase()) return { ok: false, why: "Subject looks like a fake reply, a question or shouting." };
   const words = body.split(/\s+/).length;
-  if (words < 25 || words > 120) return { ok: false, why: `Body is ${words} words; it must be 40 to 110.` };
+  if (words < 40 || words > 110) return { ok: false, why: `Body is ${words} words; it must be 40 to 110.` };
   if (/https?:|www\.|\.com\b|\.in\b/i.test(body)) return { ok: false, why: "Body must not contain links or web addresses." };
   if (/[[\]{}<>]|\{\{/.test(body + subject)) return { ok: false, why: "Body or subject contains a placeholder or markup." };
   if (/!|\p{Extended_Pictographic}/u.test(body)) return { ok: false, why: "No exclamation marks or emojis." };

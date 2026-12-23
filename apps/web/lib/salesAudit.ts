@@ -2,6 +2,9 @@
 // Weighted 0-100 score in the style of the vault's seo-audit health score. Used by the "weak_seo" lead signal.
 // It reads one public page plus robots.txt and sitemap.xml; it never logs in or submits anything.
 
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+
 export type SiteAudit = { score: number; issues: string[]; checked_at: string };
 export type AuditFailure = { error: string };
 
@@ -43,25 +46,67 @@ export function auditHtml(html: string, url: string, extra: { robotsBlocksAll: b
 
 const SAFE_HOST = (host: string) => !(/^[\d.]+$|^\[|localhost$|\.local$|\.internal$/i.test(host));
 
-export async function auditSite(url: string, f: typeof fetch = fetch): Promise<SiteAudit | AuditFailure> {
+// ---- Address safety: a site check must never reach our own network or a private address. ----
+const v4 = (ip: string) => ip.split(".").map(Number);
+export function isPrivateIp(ip: string): boolean {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return isPrivateIp(mapped[1]);
+  if (isIP(ip) === 4) {
+    const [a, b] = v4(ip);
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  if (isIP(ip) === 6) {
+    const x = ip.toLowerCase();
+    return x === "::1" || x === "::" || /^f[cd][0-9a-f]{2}:/.test(x) || /^fe[89ab][0-9a-f]:/.test(x);
+  }
+  return true; // not an address we understand: refuse
+}
+
+export type Resolver = (host: string) => Promise<string[]>;
+const dnsResolve: Resolver = async (host) => (await lookup(host, { all: true })).map((r) => r.address);
+let resolver: Resolver = dnsResolve;
+export const setResolverForTests = (r: Resolver | null) => { resolver = r ?? dnsResolve; };
+
+class Blocked extends Error { constructor() { super("not a public web address"); this.name = "Blocked"; } }
+
+async function assertPublic(u: URL, res: Resolver) {
+  if (!/^https?:$/.test(u.protocol) || !SAFE_HOST(u.hostname)) throw new Blocked();
+  let addrs: string[];
+  try { addrs = await res(u.hostname); } catch { throw new Blocked(); }
+  if (!addrs.length || addrs.some(isPrivateIp)) throw new Blocked();
+}
+
+const MAX_REDIRECTS = 3;
+// Fetches with redirects followed by hand: every hop is checked before it is requested.
+async function safeGet(start: string, ms: number, f: typeof fetch, res: Resolver): Promise<{ res: Response; url: string }> {
+  let cur = new URL(start);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    await assertPublic(cur, res);
+    const r = await f(cur.toString(), { signal: AbortSignal.timeout(ms), redirect: "manual", headers: { "user-agent": "VividhaCommandCentre/1.0 (site check)" } });
+    const loc = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+    if (!loc) return { res: r, url: cur.toString() };
+    try { cur = new URL(loc, cur); } catch { throw new Blocked(); }
+  }
+  throw new Error("too many redirects");
+}
+
+export async function auditSite(url: string, f: typeof fetch = fetch, res: Resolver = resolver): Promise<SiteAudit | AuditFailure> {
   let u: URL;
   try { u = new URL(url); } catch { return { error: "not a web address" }; }
-  if (!/^https?:$/.test(u.protocol) || !SAFE_HOST(u.hostname)) return { error: "not a public web address" };
-  const get = async (p: string, ms: number) => {
-    const res = await f(new URL(p, u.origin).toString(), { signal: AbortSignal.timeout(ms), redirect: "follow", headers: { "user-agent": "VividhaCommandCentre/1.0 (site check)" } });
-    return res;
-  };
   try {
-    const home = await get(u.pathname === "/" ? "/" : u.toString(), 8000);
-    if (!home.ok) return { error: `the site answered ${home.status}` };
-    const html = await home.text();
+    const home = await safeGet(u.toString(), 8000, f, res);
+    if (!home.res.ok) return { error: `the site answered ${home.res.status}` };
+    const html = await home.res.text();
+    const origin = new URL(home.url).origin;
     const [robots, sitemap] = await Promise.all([
-      get("/robots.txt", 5000).then(async (r) => (r.ok ? await r.text() : "")).catch(() => ""),
-      get("/sitemap.xml", 5000).then((r) => r.ok).catch(() => false),
+      safeGet(`${origin}/robots.txt`, 5000, f, res).then(async (r) => (r.res.ok ? await r.res.text() : "")).catch(() => ""),
+      safeGet(`${origin}/sitemap.xml`, 5000, f, res).then((r) => r.res.ok).catch(() => false),
     ]);
     const blocksAll = /user-agent:\s*\*[\s\S]*?disallow:\s*\/\s*$/im.test(robots.slice(0, 20_000));
-    return auditHtml(html, home.url || url, { robotsBlocksAll: blocksAll, hasSitemap: sitemap });
+    return auditHtml(html, home.url, { robotsBlocksAll: blocksAll, hasSitemap: sitemap });
   } catch (e) {
+    if (e instanceof Blocked) return { error: "not a public web address" };
+    if (e instanceof Error && e.message === "too many redirects") return { error: "too many redirects" };
     return { error: e instanceof Error && e.name === "TimeoutError" ? "the site did not answer in time" : "the site could not be opened" };
   }
 }

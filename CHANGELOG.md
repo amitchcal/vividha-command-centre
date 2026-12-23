@@ -4,6 +4,7 @@
 - **Lead signals:** a segment can now look for (a) well-rated local businesses with no website of their own, or (b) businesses whose own website is weakly set up for search. Ratings come from public listing pages (not Google Maps) and are labelled "check at source". The site check scores 12 weighted items out of 100.
 - **Outreach drafts (AG-14):** one click writes a plain-text email draft for an opportunity. Drafts wait in Pending and the Outreach tab. Approve, then send by hand and mark sent. Follow-ups after 3 and 5 days, at most 3 emails, the last one a short close. Nothing is sent by the system. Opt-out is rechecked at draft, approve and mark-sent. Daily cap of 30 drafts.
 - **Database:** migrations `20261224000032_sales_signals` (columns only) and `20261224000033_sales_outreach` (new table `sales_outreach_drafts`). No marketing table changed.
+- **Safety fixes before merge:** the site check follows at most 3 redirects by hand and checks every hop; hostnames are resolved and loopback, private, link-local, CGNAT and IPv6 equivalents are refused. The Outreach page shows the rating source link and site-check gaps beside each draft. Ratings in drafts are named with their source. Draft word range is 40 to 110.
 - **Reused from the OTK Vault:** `cold-email` (writing rules and cadence), `seo-audit` (weighted health score).
 
 ## 0.9.1 · 22 Dec 2026 (branch sales/phase-1b)
