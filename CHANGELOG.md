@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.3 — 24 Dec 2026
+- Sign-up page redesigned for sharing: black and gold, two columns on desktop (what you get, author) with the form card; on phones the form comes right after the headline. Optional phone fields grouped; social icons and AccelSmith/AccelPro links in the footer.
+
 ## 0.11.2 — 24 Dec 2026
 - Unsubscribe record: everyone who leaves the newsletter is synced from Brevo every 6 hours (and on "Check Brevo now"), shown on the Subscribers page with join and leave times; rejoins are kept as history. CSV export adds mobile, WhatsApp, offers consent and unsubscribed time.
 
