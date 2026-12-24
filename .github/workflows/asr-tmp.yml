@@ -1,4 +1,4 @@
-# Temporary: upload newsletter email assets (logo, social icons) to public storage
+# Temporary: upload newsletter email web icon to public storage
 name: asr-tmp
 on:
   push:
