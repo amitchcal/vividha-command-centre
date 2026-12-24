@@ -1,22 +1,17 @@
-# Temporary: upload newsletter email web icon to public storage
+# Temporary: check email DNS (SPF, DKIM, DMARC, MX) for the sending domains
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
     paths: [".github/workflows/asr-tmp.yml"]
 jobs:
-  upload:
+  dns:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SK: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          for f in tmp-asr/email/*.png; do
-            n=$(basename $f)
-            code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SUPABASE_URL/storage/v1/object/media/brand/email/$n" \
-              -H "apikey: $SK" -H "authorization: Bearer $SK" -H "content-type: image/png" -H "x-upsert: true" --data-binary @$f)
-            echo "$n HTTP $code"; test "$code" = "200"
+      - run: |
+          for d in vividhaenterprise.com accelpro.academy accelsmith.com; do
+            echo "== $d"; echo "TXT:"; dig +short TXT $d; echo "DMARC:"; dig +short TXT _dmarc.$d
+            echo "DKIM brevo1:"; dig +short brevo1._domainkey.$d; echo "DKIM brevo2:"; dig +short brevo2._domainkey.$d
+            echo "MX:"; dig +short MX $d
           done
