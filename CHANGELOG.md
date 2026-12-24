@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.2 — 24 Dec 2026
+- Unsubscribe record: everyone who leaves the newsletter is synced from Brevo every 6 hours (and on "Check Brevo now"), shown on the Subscribers page with join and leave times; rejoins are kept as history. CSV export adds mobile, WhatsApp, offers consent and unsubscribed time.
+
 ## 0.11.1 · 24 Dec 2026
 - **Sign-up form:** optional mobile and WhatsApp numbers ("same as mobile" tick box; 10-digit numbers saved as +91), and a separate, optional tick box to receive offers from Vividha Enterprise, AccelPro Academy and AccelSmith (never bundled with the newsletter consent). Stored with the time of consent; shown on the Subscribers page and in the new-subscriber note. Migration `20261224000035_subscriber_phone_marketing`.
 

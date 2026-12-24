@@ -463,3 +463,12 @@ export async function addSubscriber(f: FormData) {
   revalidatePath("/subscribers");
   back("/subscribers", r.already ? "Already on the list" : r.message, r.ok ? "ok" : "err");
 }
+
+// Unsubscribe record (CEO, 24 Dec): sync now instead of waiting for the 6-hourly run.
+export async function syncUnsubscribesNow() {
+  await guard();
+  const { syncUnsubscribes } = await import("@/lib/unsubSync");
+  const r = await syncUnsubscribes();
+  if (!r.ok) return back("/subscribers", `Could not check Brevo: ${r.note ?? "unknown error"}`, "err");
+  return back("/subscribers", `Checked ${r.checked} contacts: ${r.newlyLeft} newly unsubscribed, ${r.back} rejoined.`, "ok");
+}
