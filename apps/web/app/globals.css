@@ -229,3 +229,14 @@ details > summary { cursor: pointer; margin: 6px 0; }
 .board-col h3 { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; margin: 0; }
 .lead { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; justify-items: start; }
 .lead.late { border-color: var(--work); }
+
+/* Pending banner: shown at the top of every page while anything waits for the CEO. */
+.pending-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px;
+  background: #fff4d6; border: 1px solid #e8b931; color: #3a2a00; text-decoration: none; animation: pending-pulse 1.6s ease-in-out infinite; }
+.pending-banner:hover { background: #ffecb3; }
+.pending-banner .pending-cta { margin-left: auto; font-weight: 600; }
+.pending-dot { width: 10px; height: 10px; border-radius: 50%; background: #d93025; flex: none; animation: pending-blink 1s steps(2, start) infinite; }
+@keyframes pending-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(232, 185, 49, 0.55); } 50% { box-shadow: 0 0 0 6px rgba(232, 185, 49, 0); } }
+@keyframes pending-blink { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .pending-banner, .pending-dot { animation: none; } }
+.pending-first { border: 2px solid #e8b931; }

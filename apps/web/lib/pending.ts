@@ -12,9 +12,10 @@ export type PendingRow = {
 
 export async function loadPending(limit = 50): Promise<PendingRow[]> {
   const [{ data: items }, { data: brands }, agentDiv, divisions, { data: agents }] = await Promise.all([
-    db().from("content_items").select("id,brand_id,agent_id,channel,type,title,body,status,created_at,updated_at,last_error")
-      // Week-plan drafts are approved as a week, but a failed automatic post from a week plan still shows here (P3).
-      .in("status", ["needs_approval", "failed"]).neq("channel", "internal").or("week_plan_id.is.null,status.eq.failed")
+    db().from("content_items").select("id,brand_id,agent_id,channel,type,title,body,status,created_at,updated_at,last_error,week_plan_id,plan_day")
+      // Week-plan drafts are approved as a week. A failed automatic post from a week plan shows here (P3), and so does a single
+      // week item sent back for approval after the week was approved (for example when the day's video is attached).
+      .in("status", ["needs_approval", "failed"]).neq("channel", "internal")
       .order("created_at", { ascending: true }).limit(limit),
     db().from("brands").select("id,name"),
     agentDivisions(),
@@ -46,7 +47,10 @@ export async function loadPending(limit = 50): Promise<PendingRow[]> {
     preview: `${(Array.isArray(d.sales_accounts) ? d.sales_accounts[0] : d.sales_accounts)?.company ?? "Lead"}: ${d.subject}`,
     channel: "email", type: "sales_outreach", requested_at: d.created_at, error: null,
   }));
-  const itemRows: PendingRow[] = (items ?? []).filter((i) => canSeeBrand(user, i.brand_id) && canSeeDivision(user, agentDiv[i.agent_id ?? ""] ?? "marketing")).map((i) => ({
+  // Items of a week that is itself still waiting are decided on the week page, so they are not listed one by one.
+  const pendingWeeks = new Set((weeks ?? []).map((w) => w.id));
+  const itemRows: PendingRow[] = (items ?? []).filter((i) => !(i.week_plan_id && i.status === "needs_approval" && pendingWeeks.has(i.week_plan_id)))
+    .filter((i) => canSeeBrand(user, i.brand_id) && canSeeDivision(user, agentDiv[i.agent_id ?? ""] ?? "marketing")).map((i) => ({
     id: i.id, division_id: agentDiv[i.agent_id ?? ""] ?? "marketing",
     kind: i.status === "failed" ? "failed" : "approval",
     // Newsletters are reviewed as a full email before approval (CEO, 20 Dec), never approved in one click here.
@@ -54,13 +58,20 @@ export async function loadPending(limit = 50): Promise<PendingRow[]> {
     division: divName[agentDiv[i.agent_id ?? ""] ?? "marketing"] ?? "Marketing",   // manual posts belong to Marketing
     brand: brandName[i.brand_id] ?? i.brand_id,
     agent: i.agent_id ? `${i.agent_id} ${agentName[i.agent_id] ?? ""}`.trim() : "You",
-    what: `${i.channel} · ${i.type.replace(/_/g, " ")}`,
+    what: `${i.channel} · ${i.type.replace(/_/g, " ")}${i.week_plan_id && i.plan_day ? ` · week plan, day ${i.plan_day}` : ""}`,
     preview: i.title || firstLine(i.body) || "(untitled)",
     channel: i.channel, type: i.type,
     requested_at: i.status === "failed" ? i.updated_at : i.created_at,
     error: i.last_error,
   }));
   return [...itemRows, ...weekRows, ...salesRows].sort((a, b) => a.requested_at.localeCompare(b.requested_at));
+}
+
+// The number shown in the sidebar and in the banner on every page: everything waiting for the CEO, in every unit.
+export async function pendingCount(): Promise<{ approvals: number; failed: number }> {
+  const rows = await loadPending(500);
+  const failed = rows.filter((r) => r.kind === "failed").length;
+  return { approvals: rows.length - failed, failed };
 }
 
 // Internal reports (weekly report, competitor brief): read, not decided (UX review M2). Unread = still "needs approval".

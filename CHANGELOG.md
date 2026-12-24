@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 · 24 Dec 2026
+- **CEO approvals first:** CEO Home opens with "Waiting for your decision": every item from every unit and division (marketing posts, email replies, Sales drafts, week plans, failed posts), with Approve/Reject in place.
+- **Blinking banner:** while anything waits, a banner blinks at the top of every Command Centre page until all is decided (no motion for people who turn motion off).
+- **Week items sent back for approval** (for example when a day's video is attached) now appear in Pending and on Home one by one; the sidebar count, the banner and the Pending page use one source, so the numbers agree.
+- **WhatsApp digest:** every 2 hours from 09:00 to 21:00 IST a schedule calls `/api/whatsapp/digest`; it sends the owner one "N items waiting" message with a link to Pending, only when the waiting set changed. Inactive until the WhatsApp settings and the `approvals_waiting` template are set up. Migration `20261224000034_wa_digest`.
+
 ## 0.10.0 · 23 Dec 2026 (branch sales/phase-2)
 - **Lead signals:** a segment can now look for (a) well-rated local businesses with no website of their own, or (b) businesses whose own website is weakly set up for search. Ratings come from public listing pages (not Google Maps) and are labelled "check at source". The site check scores 12 weighted items out of 100.
 - **Outreach drafts (AG-14):** one click writes a plain-text email draft for an opportunity. Drafts wait in Pending and the Outreach tab. Approve, then send by hand and mark sent. Follow-ups after 3 and 5 days, at most 3 emails, the last one a short close. Nothing is sent by the system. Opt-out is rechecked at draft, approve and mark-sent. Daily cap of 30 drafts.

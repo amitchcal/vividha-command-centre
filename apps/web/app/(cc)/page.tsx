@@ -44,6 +44,16 @@ export default async function Home() {
   return (
     <>
       <Title eyebrow="CEO Home" title="Vividha" em="Command Centre" sub="Every division and business unit in one place. Decide what is pending, then see what is going out." />
+      {/* Approvals first: the CEO lands on what needs a decision, from every unit and division (CEO, 23 Dec). */}
+      <section className={`card ${pending.length ? "pending-first" : ""}`}>
+        <div className="row between">
+          <h2>Waiting for your decision <span className="scope">all units · {pending.length}</span></h2>
+          <Link href="/pending" className="btn">Open Pending</Link>
+        </div>
+        <PendingActions rows={pending.slice(0, 12)} />
+        {pending.length > 12 && <p className="muted small">{pending.length - 12} more on the Pending page.</p>}
+      </section>
+
       <div className="divisions">
         {divisions.map((d) => (
           <Link key={d.id} href={`/d/${d.id}`} className={`card div-card s-${d.status}`} title="Pending counts cover all units">
@@ -62,10 +72,6 @@ export default async function Home() {
 
       <div className="grid">
         <div className="col-left">
-          <section className="card">
-            <div className="row between"><h2>Pending actions <span className="scope">all units</span></h2><Link href="/pending" className="btn">All</Link></div>
-            <PendingActions rows={pending.slice(0, 6)} compact />
-          </section>
           <section className="card">
             <div className="row between"><h2>Ready to publish and failed</h2><Link href="/content/new" className="btn primary">New post</Link></div>
             <ItemList items={ready} empty="No posts queued. Approve a post to queue it." />
