@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { CONSENT_TEXT, signUp } from "@/lib/subscribe";
+import { CONSENT_TEXT, MARKETING_TEXT, signUp } from "@/lib/subscribe";
 import { ConsentSubmit } from "./ConsentSubmit";
 
 // Link preview (WhatsApp, LinkedIn, email): shows an invitation card instead of a bare address.
@@ -27,7 +27,8 @@ async function subscribe(f: FormData) {
   const h = await headers();
   const r = await signUp({
     brand: BRAND, email: String(f.get("email") || ""), firstName: String(f.get("first_name") || ""), role: String(f.get("role") || ""),
-    consent: f.get("consent") === "yes", ip: (h.get("x-forwarded-for") || "").split(",")[0], ua: h.get("user-agent") || "",
+    consent: f.get("consent") === "yes", mobile: String(f.get("mobile") || ""), whatsapp: String(f.get("whatsapp") || ""),
+    whatsappSame: f.get("whatsapp_same") === "yes", marketing: f.get("marketing") === "yes", ip: (h.get("x-forwarded-for") || "").split(",")[0], ua: h.get("user-agent") || "",
   });
   redirect(r.already ? "/subscribe?already=1" : r.ok ? "/subscribe?done=1" : `/subscribe?err=${encodeURIComponent(r.message)}`);
 }
@@ -76,12 +77,23 @@ export default async function Subscribe({ searchParams }: { searchParams: Promis
               <input style={input} id="email" name="email" type="email" required autoComplete="email" maxLength={254} />
               <label style={label} htmlFor="role">What do you do? <span style={{ fontWeight: 400, color: "#6b7280" }}>(optional)</span></label>
               <input style={input} id="role" name="role" placeholder="e.g. project manager, business owner, student" maxLength={80} />
+              <label style={label} htmlFor="mobile">Mobile number <span style={{ fontWeight: 400, color: "#6b7280" }}>(optional)</span></label>
+              <input style={input} id="mobile" name="mobile" type="tel" inputMode="tel" autoComplete="tel" placeholder="e.g. 98300 12345 or +44 7700 900123" maxLength={20} />
+              <label style={label} htmlFor="whatsapp">WhatsApp number <span style={{ fontWeight: 400, color: "#6b7280" }}>(optional)</span></label>
+              <input style={input} id="whatsapp" name="whatsapp" type="tel" inputMode="tel" placeholder="Leave empty if same as mobile and tick below" maxLength={20} />
+              <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, fontSize: 14, color: "#1f2937", cursor: "pointer" }}>
+                <input type="checkbox" name="whatsapp_same" value="yes" style={{ width: 16, height: 16, accentColor: black }} /> Same as my mobile number
+              </label>
+              <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 20, fontSize: 14, lineHeight: 1.5, color: "#374151", cursor: "pointer" }}>
+                <input type="checkbox" name="marketing" value="yes" style={{ marginTop: 3, width: 18, height: 18, accentColor: black }} />
+                <span>{MARKETING_TEXT}</span>
+              </label>
               <div style={{ position: "absolute", left: "-9999px" }} aria-hidden="true">
                 <label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
               </div>
               <ConsentSubmit consentText={CONSENT_TEXT} />
               <p style={{ fontSize: 13, lineHeight: 1.6, color: "#6b7280", margin: "16px 0 0" }}>
-                You can unsubscribe at any time by clicking the unsubscribe link at the bottom of every email. We never share your email address.
+                You can unsubscribe at any time by clicking the unsubscribe link at the bottom of every email. We never share your email address or phone numbers.
               </p>
             </form>
           )}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.1 · 24 Dec 2026
+- **Sign-up form:** optional mobile and WhatsApp numbers ("same as mobile" tick box; 10-digit numbers saved as +91), and a separate, optional tick box to receive offers from Vividha Enterprise, AccelPro Academy and AccelSmith (never bundled with the newsletter consent). Stored with the time of consent; shown on the Subscribers page and in the new-subscriber note. Migration `20261224000035_subscriber_phone_marketing`.
+
 ## 0.11.0 · 24 Dec 2026
 - **CEO approvals first:** CEO Home opens with "Waiting for your decision": every item from every unit and division (marketing posts, email replies, Sales drafts, week plans, failed posts), with Approve/Reject in place.
 - **Blinking banner:** while anything waits, a banner blinks at the top of every Command Centre page until all is decided (no motion for people who turn motion off).

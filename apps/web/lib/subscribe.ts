@@ -3,11 +3,25 @@ import { db } from "./db";
 import { cfg } from "./config";
 
 export const CONSENT_TEXT = "I agree to receive AI brief this week by email from Amit Chakraborty, Vividha Enterprise.";
+// Separate and optional (CEO, 24 Dec): offers are never bundled with the newsletter consent.
+export const MARKETING_TEXT = "Optional: I also agree to receive information about services, training and offers from Vividha Enterprise and its brands (AccelPro Academy, AccelSmith) by email, phone or WhatsApp. I can withdraw this consent at any time.";
+// Phone: digits with an optional leading +, 10 to 15 digits. A bare 10-digit number is taken as Indian (+91).
+export function normalisePhone(raw: string): string | null | "bad" {
+  const t = raw.trim();
+  if (!t) return null;
+  const digits = t.replace(/[\s\-().]/g, "");
+  if (!/^\+?\d{10,15}$/.test(digits)) return "bad";
+  if (digits.startsWith("+")) return digits;
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith("91")) return `+${digits}`;
+  return `+${digits}`;
+}
 const BREVO = "https://api.brevo.com/v3";
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 const SITE = "https://vividha-command-centre.vercel.app";
 
-export interface SignUp { brand: string; email: string; firstName: string; role: string; consent: boolean; ip?: string; ua?: string; source?: string; consentText?: string }
+export interface SignUp { brand: string; email: string; firstName: string; role: string; consent: boolean; ip?: string; ua?: string; source?: string; consentText?: string;
+  mobile?: string; whatsapp?: string; whatsappSame?: boolean; marketing?: boolean }
 
 type BrevoSettings = { list_ids?: number[]; sender_email?: string; sender_name?: string; reply_to?: string };
 
@@ -56,6 +70,14 @@ export async function signUp(s: SignUp): Promise<{ ok: boolean; already?: boolea
   const role = s.role.trim().slice(0, 80);
   if (!EMAIL.test(email)) return { ok: false, message: "Please enter a valid email address." };
   if (!s.consent) return { ok: false, message: "Please tick the consent box to subscribe." };
+  const mobile = normalisePhone(s.mobile ?? "");
+  const whatsapp = s.whatsappSame ? mobile : normalisePhone(s.whatsapp ?? "");
+  if (mobile === "bad") return { ok: false, message: "Please enter a valid mobile number (10 digits, or with country code)." };
+  if (whatsapp === "bad") return { ok: false, message: "Please enter a valid WhatsApp number (10 digits, or with country code)." };
+  const contact = {
+    ...(mobile ? { mobile } : {}), ...(whatsapp ? { whatsapp } : {}),
+    ...(s.marketing ? { marketing_consent: true, marketing_consent_text: MARKETING_TEXT, marketing_consent_at: new Date().toISOString() } : {}),
+  };
   if (!cfg.brevoKey) return { ok: false, message: "Sign-up is not switched on yet. Please try again later." };
 
   const { data: profile } = await db().from("brand_profiles").select("extras").eq("brand_id", s.brand).maybeSingle();
@@ -74,13 +96,15 @@ export async function signUp(s: SignUp): Promise<{ ok: boolean; already?: boolea
       inList = !!c.listIds?.includes(listId) && !c.emailBlacklisted;
     }
   }
+  // Already registered: still keep any new phone numbers or offers consent they gave now.
+  if (inList && Object.keys(contact).length && known) await db().from("newsletter_subscribers").update({ ...contact, updated_at: new Date().toISOString() }).eq("brand_id", s.brand).eq("email", email);
   if (inList) return { ok: true, already: true, message: "You're already registered with this email address. Your next issue arrives on Sunday." };
 
   // Our consent record first, so it exists even if Brevo is unreachable.
   const now = new Date().toISOString();
   await db().from("newsletter_subscribers").upsert({
     brand_id: s.brand, email, first_name: firstName || null, role: role || null, consent_text: s.consentText || CONSENT_TEXT, consent_at: now, source: s.source || "subscribe_page",
-    ip: s.ip?.slice(0, 64) ?? null, user_agent: s.ua?.slice(0, 300) ?? null, updated_at: now,
+    ip: s.ip?.slice(0, 64) ?? null, user_agent: s.ua?.slice(0, 300) ?? null, updated_at: now, ...contact,
   }, { onConflict: "brand_id,email" });
 
   const add = await brevo("/contacts", { email, attributes: firstName ? { FIRSTNAME: firstName } : {}, listIds: [listId], updateEnabled: true, emailBlacklisted: false });
@@ -114,6 +138,9 @@ export async function signUp(s: SignUp): Promise<{ ok: boolean; already?: boolea
 <tr><td><b>Name</b></td><td>${escHtml(firstName || "(not given)")}</td></tr>
 <tr><td><b>Email</b></td><td>${escHtml(email)}</td></tr>
 <tr><td><b>Role</b></td><td>${escHtml(role || "(not given)")}</td></tr>
+<tr><td><b>Mobile</b></td><td>${escHtml(mobile || "(not given)")}</td></tr>
+<tr><td><b>WhatsApp</b></td><td>${escHtml(whatsapp || "(not given)")}</td></tr>
+<tr><td><b>Offers</b></td><td>${s.marketing ? "agreed" : "not agreed"}</td></tr>
 <tr><td><b>Joined</b></td><td>${escHtml(when)} IST</td></tr>
 <tr><td><b>Welcome email</b></td><td>${welcome.ok ? "sent" : "not sent (see Command Centre)"}</td></tr></table>`,
     tags: ["new-subscriber"],
