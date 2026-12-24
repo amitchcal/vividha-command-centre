@@ -1,57 +1,43 @@
-# Temporary: transcribe a voice-over and cut out the speaker (deleted after use)
+# Temporary: eye landmarks per frame for glasses-glare reduction (deleted after use)
 name: asr-tmp
 on:
   push:
     branches: [asr-tmp]
-    paths: ["tmp-asr/*.mp4", "tmp-asr/*.wav", ".github/workflows/asr-tmp.yml"]
+    paths: [".github/workflows/asr-tmp.yml"]
 permissions:
   contents: write
 jobs:
-  work:
+  eyes:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgles2 libgl1
-      - run: pip install -q faster-whisper mediapipe opencv-python-headless
-      - name: Transcribe with word timings
-        run: |
+      - run: pip install -q mediapipe opencv-python-headless
+      - run: |
+          curl -sSL -o fl.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
           python - <<'PY'
-          import json
-          from faster_whisper import WhisperModel
-          m = WhisperModel("small.en", device="cpu", compute_type="int8")
-          segs, _ = m.transcribe("tmp-asr/voice.wav", word_timestamps=True, beam_size=5,
-              vad_filter=False, condition_on_previous_text=False)
-          out = [{"s": w.start, "e": w.end, "w": w.word, "p": w.probability} for s in segs for w in s.words]
-          json.dump(out, open("tmp-asr/words.json", "w"))
-          PY
-      - name: Person mask (MediaPipe selfie segmenter)
-        run: |
-          curl -sSL -o seg.tflite https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
-          python - <<'PY'
-          import cv2, numpy as np, mediapipe as mp
+          import cv2, json, mediapipe as mp
           from mediapipe.tasks import python as mpt
           from mediapipe.tasks.python import vision
-          seg = vision.ImageSegmenter.create_from_options(vision.ImageSegmenterOptions(
-              base_options=mpt.BaseOptions(model_asset_path="seg.tflite"),
-              running_mode=vision.RunningMode.VIDEO, output_confidence_masks=True))
-          cap = cv2.VideoCapture("tmp-asr/face600.mp4"); fps = cap.get(5)
-          out = cv2.VideoWriter("tmp-asr/mask.mp4", cv2.VideoWriter_fourcc(*"mp4v"), fps, (600, 600), False)
-          i = 0; prev = None
+          lm = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(
+              base_options=mpt.BaseOptions(model_asset_path="fl.task"), running_mode=vision.RunningMode.VIDEO, num_faces=1))
+          cap = cv2.VideoCapture("tmp-asr/face600.mp4"); fps = cap.get(5); out = []; i = 0
+          IDX = {"L": [33, 133, 159, 145, 70, 105, 107, 116], "R": [362, 263, 386, 374, 300, 334, 336, 345]}
           while True:
               ok, f = cap.read()
               if not ok: break
-              img = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
-              m = seg.segment_for_video(img, int(i * 1000 / fps)).confidence_masks[0].numpy_view()
-              m = np.clip(m, 0, 1)
-              prev = m if prev is None else 0.6 * m + 0.4 * prev   # temporal smoothing
-              out.write((prev * 255).astype(np.uint8)); i += 1
-          out.release(); print("frames", i)
+              r = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB)), int(i * 1000 / fps))
+              if r.face_landmarks:
+                  p = r.face_landmarks[0]
+                  out.append({k: [[round(p[j].x * 600, 1), round(p[j].y * 600, 1)] for j in v] for k, v in IDX.items()})
+              else:
+                  out.append(None)
+              i += 1
+          json.dump(out, open("tmp-asr/eyes.json", "w")); print("frames", i, "found", sum(x is not None for x in out))
           PY
-      - name: Save results to branch
-        run: |
+      - run: |
           git config user.name "asr-bot"; git config user.email "asr-bot@users.noreply.github.com"
-          git add tmp-asr/words.json tmp-asr/mask.mp4
-          git commit -m "tmp: results [skip ci]"; git push
+          git add tmp-asr/eyes.json; git commit -m "tmp: eyes [skip ci]"; git push
