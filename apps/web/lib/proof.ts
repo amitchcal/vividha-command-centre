@@ -28,17 +28,23 @@ export async function sendProof(itemId: string, opts: { force?: boolean } = {}):
   if (!html.startsWith("<!DOCTYPE html>")) return { ok: false, note: "This issue has no designed HTML to send" };
   const { data: profile } = await db().from("brand_profiles").select("extras").eq("brand_id", item.brand_id).maybeSingle();
   const bv = ((profile?.extras as { brevo?: BrevoSettings } | null)?.brevo ?? {}) as BrevoSettings;
-  const to = bv.proof_to || bv.reply_to || bv.sender_email;
-  if (!to || !bv.sender_email) return { ok: false, note: "No sender or proof address in the brand's Brevo settings" };
-  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST", cache: "no-store",
-    headers: { "api-key": cfg.brevoKey, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      sender: { name: bv.sender_name || "AI brief this week", email: bv.sender_email }, to: [{ email: to }],
-      subject: `[Proof] ${item.title || "This week's issue"}`, htmlContent: withBanner(html, item.id), tags: ["proof"],
-    }),
-  });
-  if (!r.ok) return { ok: false, note: `Brevo ${r.status}: ${(await r.text()).slice(0, 200)}` };
-  await db().from("content_items").update({ meta: { ...(item.meta ?? {}), proof_sent_at: new Date().toISOString(), proof_to: to } }).eq("id", item.id);
-  return { ok: true, note: `Proof sent to ${to}` };
+  // proof_to may list several addresses, comma-separated (CEO, 25 Dec: domain, Gmail and Yahoo inbox tests).
+  // Each gets its own email, so each inbox is tested on its own.
+  const list = (bv.proof_to || bv.reply_to || bv.sender_email || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (!list.length || !bv.sender_email) return { ok: false, note: "No sender or proof address in the brand's Brevo settings" };
+  const sent: string[] = [], failed: string[] = [];
+  for (const to of list) {
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST", cache: "no-store",
+      headers: { "api-key": cfg.brevoKey, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { name: bv.sender_name || "AI brief this week", email: bv.sender_email }, to: [{ email: to }],
+        subject: `[Proof] ${item.title || "This week's issue"}`, htmlContent: withBanner(html, item.id), tags: ["proof"],
+      }),
+    });
+    if (r.ok) sent.push(to); else failed.push(`${to} (Brevo ${r.status}: ${(await r.text()).slice(0, 120)})`);
+  }
+  if (!sent.length) return { ok: false, note: `Proof not sent: ${failed.join("; ")}` };
+  await db().from("content_items").update({ meta: { ...(item.meta ?? {}), proof_sent_at: new Date().toISOString(), proof_to: sent.join(", ") } }).eq("id", item.id);
+  return { ok: true, note: `Proof sent to ${sent.join(", ")}${failed.length ? `; failed: ${failed.join("; ")}` : ""}` };
 }
