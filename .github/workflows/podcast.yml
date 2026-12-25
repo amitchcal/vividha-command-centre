@@ -1,0 +1,30 @@
+# Weekly AI news podcast (CEO, 25 Dec): script -> Amit's cloned voice (ElevenLabs) -> audio/video -> Approvals.
+# Never publishes by itself: the CEO approves in the Command Centre.
+name: Weekly podcast
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = short voice check; build = full episode"
+        default: "test"
+        required: true
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: tools/podcast
+    env:
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - name: Voice test
+        if: ${{ inputs.mode == 'test' }}
+        run: python3 test_voice.py
