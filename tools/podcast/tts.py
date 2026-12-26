@@ -9,7 +9,7 @@ SETTINGS = {"stability": 0.50, "similarity_boost": 0.85}
 
 
 def _req(path, data=None, accept="application/json"):
-    key = os.environ["ELEVENLABS_API_KEY"]
+    key = os.environ["ELEVENLABS_API_KEY"].strip()
     req = urllib.request.Request(API + path, data=json.dumps(data).encode() if data is not None else None,
                                  headers={"xi-api-key": key, "content-type": "application/json", "accept": accept})
     with urllib.request.urlopen(req, timeout=300) as r:

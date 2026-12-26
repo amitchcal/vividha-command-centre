@@ -3,7 +3,7 @@ One episode, labelled as AI voice. Never publishes anywhere: the CEO reviews it 
 import json, os, re, urllib.request
 from tts import speak_any
 
-SB, KEY = os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+SB, KEY = os.environ["SUPABASE_URL"].strip(), os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()  # secrets may end in a newline
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 
 
@@ -43,7 +43,7 @@ NEWSLETTER:
 def write_script(body):
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", method="POST", data=json.dumps({
         "model": MODEL, "max_tokens": 4000, "messages": [{"role": "user", "content": PROMPT + body}]}).encode(),
-        headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01", "content-type": "application/json"})
+        headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"].strip(), "anthropic-version": "2023-06-01", "content-type": "application/json"})
     res = json.load(urllib.request.urlopen(req, timeout=600))
     return "".join(b.get("text", "") for b in res["content"]).strip()
 
