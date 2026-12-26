@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.4 — 26 Dec 2026
+- Newsletter generator: "Read the source" buttons (never "Read the full story"); an **In 30 seconds** three-bullet summary in the Introduction; Big Story opens with **Why you should care**; headlines and subject lines lead with the consequence for the reader and a sourced number where there is one.
+- Email shell moved to the v3 design: About us with AccelSmith/AccelPro logos linking to their sites (wording as on the sites), icon-only social row. New weekly extras slot (`templates/extras.html`): podcast card and "From our workshop" video cards.
+- `/go/<slug>` short links (table `short_links`) so a sent email's podcast/video links can be switched to YouTube after posting.
+
 ## 0.11.3 — 24 Dec 2026
 - Sign-up page redesigned for sharing: black and gold, two columns on desktop (what you get, author) with the form card; on phones the form comes right after the headline. Optional phone fields grouped; social icons and AccelSmith/AccelPro links in the footer.
 

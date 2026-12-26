@@ -4,7 +4,7 @@
 ## Big Story
 (Headline-level development. Two short paragraphs: what happened, why it matters.)
 
-[Read the full story →](URL from research)
+[Read the source →](URL from research)
 
 ## Quick Updates
 ### Update title
