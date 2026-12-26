@@ -42,9 +42,11 @@ NEWSLETTER:
 
 def write_script(body):
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", method="POST", data=json.dumps({
-        "model": MODEL, "max_tokens": 4000, "messages": [{"role": "user", "content": PROMPT + body}]}).encode(),
+        "model": MODEL, "max_tokens": 16000, "messages": [{"role": "user", "content": PROMPT + body}]}).encode(),
         headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"].strip(), "anthropic-version": "2023-06-01", "content-type": "application/json"})
     res = json.load(urllib.request.urlopen(req, timeout=600))
+    if res.get("stop_reason") != "end_turn":   # 26 Dec: a cut-off script was recorded; never voice a partial script
+        raise RuntimeError(f"Script incomplete (stop_reason {res.get('stop_reason')})")
     return "".join(b.get("text", "") for b in res["content"]).strip()
 
 
