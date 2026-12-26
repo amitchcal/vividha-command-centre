@@ -48,7 +48,8 @@ export async function runStage3(deps: Deps, date: string, log: Log): Promise<voi
   }
   // Weekly extras block (podcast, "From our workshop" videos), edited per issue; missing file = no block (CEO, 26 Dec).
   const extras = await fs.readFile(path.join(ROOT, "templates", "extras.html"), "utf8").catch(() => "");
-  const shell = (await fs.readFile(path.join(ROOT, "templates", "email_shell.html"), "utf8")).split("%%EXTRAS%%").join(extras);
+  const listen = await fs.readFile(path.join(ROOT, "templates", "listen.html"), "utf8").catch(() => "");
+  const shell = (await fs.readFile(path.join(ROOT, "templates", "email_shell.html"), "utf8")).split("%%EXTRAS%%").join(extras).split("%%TOC%%").join("%%TOC%%" + listen);
   const unsubscribe = deps.env.UNSUBSCRIBE_URL;
   const input = { md, subject, name: deps.env.NEWSLETTER_NAME, unsubscribe };
   const html = renderEmailHtml({ ...input, shell, preheader, date, logoUrl: deps.env.NEWSLETTER_LOGO_URL, contact: deps.env.NEWSLETTER_CONTACT, signature: deps.env.NEWSLETTER_SIGNATURE });
