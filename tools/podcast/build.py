@@ -70,5 +70,6 @@ for i, part in enumerate(chunks(spoken), 1):
     mp3, model = speak_any(part)
     print(f"chunk {i}: {len(part)} chars, model {model}")
     audio += mp3                                              # same format (44.1 kHz/128 kbps) MP3 chunks join cleanly
-print("SCRIPT_URL", upload(f"vividha/podcast/{issue}.txt", script.encode(), "text/plain; charset=utf-8"))
 print("EPISODE_URL", upload(f"vividha/podcast/{issue}.mp3", audio, "audio/mpeg"))
+# The media bucket accepts images, video and audio only, so the script goes to the run log for review.
+print("----- SCRIPT -----\n" + script + "\n----- END SCRIPT -----")
