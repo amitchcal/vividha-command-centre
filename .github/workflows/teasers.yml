@@ -1,0 +1,33 @@
+# Faceless workshop teasers (CEO, 26 Dec): kinetic text + Amit's cloned voice, 9:16. Uploads to storage for review; never posts.
+name: Workshop teasers
+on:
+  workflow_dispatch:
+    inputs:
+      keys:
+        description: "Space-separated keys from tools/teasers/scripts.json"
+        default: "2026-W52-accelpro 2026-W52-accelsmith"
+permissions:
+  contents: read
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: tools/teasers
+    env:
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y -q fonts-dejavu-core ffmpeg >/dev/null && pip install -q pillow
+      - name: Make and upload
+        run: |
+          for k in ${{ inputs.keys }}; do
+            python3 make.py "$k"
+            SB=$(echo -n "$SUPABASE_URL" | tr -d '\n'); KEY=$(echo -n "$SUPABASE_SERVICE_ROLE_KEY" | tr -d '\n')
+            curl -sf -X POST "$SB/storage/v1/object/media/vividha/teasers/$k.mp4" -H "authorization: Bearer $KEY" \
+              -H "content-type: video/mp4" -H "x-upsert: true" --data-binary @"$k.mp4" >/dev/null
+            echo "TEASER_URL $SB/storage/v1/object/public/media/vividha/teasers/$k.mp4"
+          done
