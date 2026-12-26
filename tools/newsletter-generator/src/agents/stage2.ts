@@ -35,14 +35,14 @@ export async function runStage2(deps: Deps, date: string, log: Log): Promise<voi
 
   const system = readPrompt("stage2");
   log("Generating final_draft.md");
-  let draft = await deps.llm.complete({ purpose: "draft", system, user, maxTokens: 8000 });
+  let draft = await deps.llm.complete({ purpose: "draft", system, user, maxTokens: 12000 });
   let issues = validateDraft(draft);
   if (issues.length) {
     log(`Draft failed structure check (${issues.join(" ")}); retrying once`);
     draft = await deps.llm.complete({
       purpose: "draft", system,
       user: `${user}\n\nYour previous draft was rejected for these reasons:\n${issues.join("\n")}\nReturn the corrected full draft only.`,
-      maxTokens: 8000,
+      maxTokens: 12000,
     });
     issues = validateDraft(draft);
     if (issues.length) throw new Error(`Draft is invalid after retry: ${issues.join(" ")}`);

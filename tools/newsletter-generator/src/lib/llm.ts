@@ -36,12 +36,10 @@ export class AnthropicLLM implements LLM {
     // stage 3 reply), ask again once with three times the room before giving up.
     let limit = maxTokens;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await this.api.messages.create({
-        model: this.model,
-        max_tokens: limit,
-        system,
-        messages: [{ role: "user", content: user }],
-      });
+      // Streamed so long replies are allowed: the SDK refuses non-streamed calls with large max_tokens (26 Dec run).
+      const res = await this.api.messages
+        .stream({ model: this.model, max_tokens: limit, system, messages: [{ role: "user", content: user }] })
+        .finalMessage();
       const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
       if (res.stop_reason !== "max_tokens" || attempt === 1) {
         if (!text.trim()) console.warn(`Model returned no text (stop_reason ${res.stop_reason}, blocks: ${res.content.map((b) => b.type).join(",") || "none"})`);
