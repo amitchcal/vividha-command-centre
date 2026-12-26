@@ -1,32 +1,122 @@
 {
-  "2026-W52-accelpro": {
-    "brand": "AccelPro Academy", "logo": "assets/accelpro.png", "accent": "#f4d37f",
-    "scenes": [
-      {"kicker": "For executives and managers", "title": "Three tasks quietly eating your week", "body": "And how managers now hand them over.",
-       "say": "Three tasks quietly eat into every manager's week. Here is how managers are now handing them over."},
-      {"num": "1", "title": "The weekly status report", "body": "Updates from email and chat, pulled into a one-page summary in minutes.",
-       "say": "One. The weekly status report. Instead of chasing updates, you get a one-page summary pulled together from email and chat, in minutes."},
-      {"num": "2", "title": "Meeting notes and actions", "body": "Decisions, owners and dates captured while you talk.",
-       "say": "Two. Meeting notes and actions. Decisions, owners and dates are captured while you talk, and sent out before you leave the room."},
-      {"num": "3", "title": "First drafts", "body": "Reviews, emails and proposals start from a solid draft, not a blank page.",
-       "say": "Three. First drafts. Reviews, emails and proposals start from a solid draft, so you spend your time on judgement, not typing."},
-      {"cta": true, "kicker": "AccelPro Academy", "title": "AI for executives and managers", "body": "Automate your everyday work.  accelpro.academy",
-       "say": "AccelPro Academy. AI for executives and managers: automate your everyday work. Find us at accelpro dot academy."}
-    ]
-  },
-  "2026-W52-accelsmith": {
-    "brand": "AccelSmith", "logo": "assets/accelsmith-logo.png", "accent": "#f4d37f",
-    "scenes": [
-      {"kicker": "For sales teams", "title": "Many deals are lost after the meeting", "body": "Not in it. Usually, nobody followed up.",
-       "say": "Many deals are not lost in the meeting. They are lost after it, because nobody followed up."},
-      {"num": "1", "title": "Every enquiry answered in minutes", "body": "Day or night, with the right details and a next step.",
-       "say": "One. Every enquiry gets an answer within minutes, day or night, with the right details and a clear next step."},
-      {"num": "2", "title": "Reminders until a decision", "body": "To the buyer, politely. To your salesperson, every day.",
-       "say": "Two. Reminders continue until there is a decision. Polite ones to the buyer, and a daily list for your salesperson."},
-      {"num": "3", "title": "One view of who to call today", "body": "Hot leads first, so no buyer is forgotten.",
-       "say": "Three. One view of who to call today, with the most interested buyers first, so nobody is forgotten."},
-      {"cta": true, "kicker": "AccelSmith", "title": "We automate the work that slows your team down", "body": "Free AI audit:  accelsmith.com",
-       "say": "AccelSmith. We automate the work that slows your team down. Ask for a free AI audit at accelsmith dot com."}
-    ]
-  }
+ "2026-W52-accelpro": {
+  "brand": "AccelPro Academy",
+  "logo": "assets/accelpro.png",
+  "accent": "#f4d37f",
+  "scenes": [
+   {
+    "kicker": "For executives and managers",
+    "title": "Three tasks quietly eating your week",
+    "body": "And how managers now hand them over.",
+    "say": "Three tasks quietly eat into every manager's week. Here is how managers are now handing them over."
+   },
+   {
+    "num": "1",
+    "title": "The weekly status report",
+    "body": "Updates from email and chat, pulled into a one-page summary in minutes.",
+    "say": "One. The weekly status report. Instead of chasing updates, you get a one-page summary pulled together from email and chat, in minutes."
+   },
+   {
+    "num": "2",
+    "title": "Meeting notes and actions",
+    "body": "Decisions, owners and dates captured while you talk.",
+    "say": "Two. Meeting notes and actions. Decisions, owners and dates are captured while you talk, and sent out before you leave the room."
+   },
+   {
+    "num": "3",
+    "title": "First drafts",
+    "body": "Reviews, emails and proposals start from a solid draft, not a blank page.",
+    "say": "Three. First drafts. Reviews, emails and proposals start from a solid draft, so you spend your time on judgement, not typing."
+   },
+   {
+    "cta": true,
+    "kicker": "AccelPro Academy",
+    "title": "AI for executives and managers",
+    "body": "Automate your everyday work.  accelpro.academy",
+    "say": "AccelPro Academy. AI for executives and managers: automate your everyday work. Find us at accelpro dot academy."
+   }
+  ]
+ },
+ "2026-W52-accelsmith": {
+  "brand": "AccelSmith",
+  "logo": "assets/accelsmith-logo.png",
+  "accent": "#f4d37f",
+  "scenes": [
+   {
+    "kicker": "For sales teams",
+    "title": "Many deals are lost after the meeting",
+    "body": "Not in it. Usually, nobody followed up.",
+    "say": "Many deals are not lost in the meeting. They are lost after it, because nobody followed up."
+   },
+   {
+    "num": "1",
+    "title": "Every enquiry answered in minutes",
+    "body": "Day or night, with the right details and a next step.",
+    "say": "One. Every enquiry gets an answer within minutes, day or night, with the right details and a clear next step."
+   },
+   {
+    "num": "2",
+    "title": "Reminders until a decision",
+    "body": "To the buyer, politely. To your salesperson, every day.",
+    "say": "Two. Reminders continue until there is a decision. Polite ones to the buyer, and a daily list for your salesperson."
+   },
+   {
+    "num": "3",
+    "title": "One view of who to call today",
+    "body": "Hot leads first, so no buyer is forgotten.",
+    "say": "Three. One view of who to call today, with the most interested buyers first, so nobody is forgotten."
+   },
+   {
+    "cta": true,
+    "kicker": "AccelSmith",
+    "title": "We automate the work that slows your team down",
+    "body": "Free AI audit:  accelsmith.com",
+    "say": "AccelSmith. We automate the work that slows your team down. Ask for a free AI audit at accelsmith dot com."
+   }
+  ]
+ },
+ "2026-W52-aibrief": {
+  "brand": "AI brief this week",
+  "logo": "assets/vividha-logo.png",
+  "accent": "#f4d37f",
+  "scenes": [
+   {
+    "kicker": "AI brief this week · 27 Dec",
+    "title": "This week in AI, in one minute",
+    "body": "Four things worth your attention.",
+    "say": "This is AI brief this week, in one minute. Four things worth your attention."
+   },
+   {
+    "num": "1",
+    "title": "OpenAI paused some of its agents",
+    "body": "A setup mistake removed their monitoring. Tools that act need someone watching.",
+    "say": "One. OpenAI paused some experimental agents after a setup mistake removed their monitoring. The lesson: any AI tool that can act on its own needs someone watching it."
+   },
+   {
+    "num": "2",
+    "title": "Human review can miss whole kinds of mistakes",
+    "body": "Checking only the most suspicious items leaves gaps.",
+    "say": "Two. A new study shows that if reviewers check only the most suspicious items, whole kinds of mistakes can go unchecked."
+   },
+   {
+    "num": "3",
+    "title": "Gemini Agent has a new default model",
+    "body": "Helium, listed at $1.50 per million input tokens. Test it on your own task.",
+    "say": "Three. Gemini Agent has a new default model, Helium, listed at one dollar fifty per million input tokens. Test it on one of your own tasks before you switch."
+   },
+   {
+    "num": "4",
+    "title": "Your five-minute check",
+    "body": "List every AI tool that can act, and who checks its output.",
+    "say": "Four. This week's five-minute check: list every AI tool at work that can act, not just answer, and who checks its output."
+   },
+   {
+    "cta": true,
+    "kicker": "AI brief this week",
+    "title": "Read or listen to the full issue",
+    "body": "Every Sunday in your inbox.  vividhaenterprise.com",
+    "say": "For the full issue and the podcast, look for AI brief this week in your inbox every Sunday."
+   }
+  ]
+ }
 }
