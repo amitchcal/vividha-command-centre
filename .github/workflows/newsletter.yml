@@ -45,24 +45,37 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: tools/newsletter-generator/package-lock.json
+      # 26 Dec: GitHub ran the 10:17 schedule six hours late, after a manual build, and a second issue was made.
+      # A scheduled run now stops if this brand already has an issue from the last 3 days.
+      - name: Skip if this week's issue already exists
+        id: guard
+        if: ${{ github.event_name == 'schedule' }}
+        run: |
+          SB=$(echo -n "$SUPABASE_URL" | tr -d '\n'); KEY=$(echo -n "$SUPABASE_SERVICE_ROLE_KEY" | tr -d '\n')
+          SINCE=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          N=$(curl -sf "$SB/rest/v1/content_items?select=id&brand_id=eq.$CC_BRAND_ID&type=eq.newsletter&created_at=gte.$SINCE" -H "apikey: $KEY" -H "authorization: Bearer $KEY" | grep -o '"id"' | wc -l)
+          echo "existing=$N" >> "$GITHUB_OUTPUT"
+          if [ "$N" -gt 0 ]; then echo "::notice::An issue already exists for this week; skipping the scheduled build."; fi
       - run: npm ci
+        if: ${{ steps.guard.outputs.existing == '' || steps.guard.outputs.existing == '0' }}
       - run: npm test
+        if: ${{ steps.guard.outputs.existing == '' || steps.guard.outputs.existing == '0' }}
       - run: npm run stage -- all
-        if: ${{ !inputs.newsletter_item_id }}
+        if: ${{ !inputs.newsletter_item_id && (steps.guard.outputs.existing == '' || steps.guard.outputs.existing == '0') }}
       - run: npm run topics
-        if: ${{ !inputs.newsletter_item_id }}
+        if: ${{ !inputs.newsletter_item_id && (steps.guard.outputs.existing == '' || steps.guard.outputs.existing == '0') }}
       - run: npm run handoff
-        if: ${{ !inputs.newsletter_item_id }}
+        if: ${{ !inputs.newsletter_item_id && (steps.guard.outputs.existing == '' || steps.guard.outputs.existing == '0') }}
       # Mail the CEO a proof of the issue (CEO, 20 Dec); a failure here never stops the run.
       - name: Send proof email
-        if: ${{ !inputs.newsletter_item_id }}
+        if: ${{ !inputs.newsletter_item_id && (steps.guard.outputs.existing == '' || steps.guard.outputs.existing == '0') }}
         continue-on-error: true
         run: |
           id=$(node -e "console.log(require('./output/'+require('fs').readdirSync('output').sort().pop()+'/handoff.json').newsletter_item_id)")
           curl -fsS -X POST -H 'content-type: application/json' -d "{\"id\":\"$id\"}" https://vividha-command-centre.vercel.app/api/proof
       # WhatsApp review message to Amit (option 3); does nothing until WhatsApp is set up in Vercel.
       - name: WhatsApp review message
-        if: ${{ !inputs.newsletter_item_id }}
+        if: ${{ !inputs.newsletter_item_id && (steps.guard.outputs.existing == '' || steps.guard.outputs.existing == '0') }}
         continue-on-error: true
         run: |
           id=$(node -e "console.log(require('./output/'+require('fs').readdirSync('output').sort().pop()+'/handoff.json').newsletter_item_id)")
